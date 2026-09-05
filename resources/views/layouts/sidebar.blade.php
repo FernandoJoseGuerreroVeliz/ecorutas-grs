@@ -1,0 +1,123 @@
+<aside class="app-sidebar" id="appSidebar">
+    <!-- Navigation Menu -->
+    <nav class="sidebar-nav">
+        <!-- Dashboard Item (Activo como en la imagen) -->
+        <a href="{{ url('/dashboard') }}" class="nav-item nav-item-pill {{ request()->is('dashboard') || request()->is('/') ? 'active' : '' }}">
+            <span class="nav-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="currentColor" viewBox="0 0 16 16">
+                    <path d="M1 2.5A1.5 1.5 0 0 1 2.5 1h3A1.5 1.5 0 0 1 7 2.5v3A1.5 1.5 0 0 1 5.5 7h-3A1.5 1.5 0 0 1 1 5.5v-3zm8 0A1.5 1.5 0 0 1 10.5 1h3A1.5 1.5 0 0 1 15 2.5v3A1.5 1.5 0 0 1 13.5 7h-3A1.5 1.5 0 0 1 9 5.5v-3zm-8 8A1.5 1.5 0 0 1 2.5 9h3A1.5 1.5 0 0 1 7 10.5v3A1.5 1.5 0 0 1 5.5 15h-3A1.5 1.5 0 0 1 1 13.5v-3zm8 0A1.5 1.5 0 0 1 10.5 9h3a1.5 1.5 0 0 1 1.5 1.5v3a1.5 1.5 0 0 1-1.5 1.5h-3A1.5 1.5 0 0 1 9 13.5v-3z"/>
+                </svg>
+            </span>
+            <span class="nav-label">Dashboard</span>
+        </a>
+
+        <!-- 1. Vehículos -->
+        <div class="nav-dropdown open">
+            <a href="#" class="nav-item nav-dropdown-toggle">
+                <span class="nav-icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 17a2 2 0 100-4 2 2 0 000 4zm10 0a2 2 0 100-4 2 2 0 000 4zM3 9h12v7H3V9zm12 3h4l2 3v1h-6v-4z" />
+                    </svg>
+                </span>
+                <span class="nav-label">Vehículos</span>
+                <span class="dropdown-arrow">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"/>
+                    </svg>
+                </span>
+            </a>
+            <div class="nav-submenu">
+                <a href="#" class="nav-submenu-item">Catálogos Base</a>
+                <a href="#" class="nav-submenu-item">Registro de Vehículos</a>
+            </div>
+        </div>
+
+        <!-- 2. Personal -->
+        <div class="nav-dropdown open">
+            <a href="#" class="nav-item nav-dropdown-toggle">
+                <span class="nav-icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                    </svg>
+                </span>
+                <span class="nav-label">Personal</span>
+                <span class="dropdown-arrow">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"/>
+                    </svg>
+                </span>
+            </a>
+            <div class="nav-submenu">
+                <a href="#" class="nav-submenu-item">Personal</a>
+                <a href="#" class="nav-submenu-item">Contratos</a>
+                <a href="#" class="nav-submenu-item">Vacaciones</a>
+                <a href="#" class="nav-submenu-item">Funciones</a>
+                <a href="#" class="nav-submenu-item">Asistencias</a>
+            </div>
+        </div>
+
+        <!-- 3. Zonas y Rutas -->
+        <div class="nav-dropdown open">
+            <a href="#" class="nav-item nav-dropdown-toggle">
+                <span class="nav-icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+                    </svg>
+                </span>
+                <span class="nav-label">Zonas y Rutas</span>
+                <span class="dropdown-arrow">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"/>
+                    </svg>
+                </span>
+            </a>
+            <div class="nav-submenu">
+                <a href="#" class="nav-submenu-item">Zonas y Perímetros</a>
+                <a href="#" class="nav-submenu-item">Rutas de Recojo</a>
+            </div>
+        </div>
+
+        <!-- 4. Programación -->
+        <div class="nav-dropdown open">
+            <a href="#" class="nav-item nav-dropdown-toggle">
+                <span class="nav-icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                </span>
+                <span class="nav-label">Programación</span>
+                <span class="dropdown-arrow">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"/>
+                    </svg>
+                </span>
+            </a>
+            <div class="nav-submenu">
+                <a href="#" class="nav-submenu-item">Turnos Operativos</a>
+                <a href="#" class="nav-submenu-item">Programaciones</a>
+                <a href="#" class="nav-submenu-item">Iniciar Recorrido</a>
+            </div>
+        </div>
+
+        <!-- 5. Comentarios y Reportes -->
+        <div class="nav-dropdown open">
+            <a href="#" class="nav-item nav-dropdown-toggle">
+                <span class="nav-icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                    </svg>
+                </span>
+                <span class="nav-label">Comentarios y Reportes</span>
+                <span class="dropdown-arrow">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"/>
+                    </svg>
+                </span>
+            </a>
+            <div class="nav-submenu">
+                <a href="#" class="nav-submenu-item">Comentarios de Ciudadanos</a>
+                <a href="#" class="nav-submenu-item">Reportes de Trabajadores</a>
+            </div>
+        </div>
+    </nav>
+</aside>

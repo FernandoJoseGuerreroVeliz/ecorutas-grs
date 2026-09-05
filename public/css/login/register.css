@@ -1,0 +1,49 @@
+@import './login.css';
+
+/* Estilos específicos adicionales para el formulario de registro */
+.form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+}
+
+@media (max-width: 480px) {
+    .form-row {
+        grid-template-columns: 1fr;
+    }
+}
+
+.password-requirements {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin-top: 0.25rem;
+}
+
+.terms-label {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    cursor: pointer;
+    line-height: 1.4;
+    user-select: none;
+}
+
+.terms-label input[type="checkbox"] {
+    accent-color: var(--primary-color);
+    width: 1rem;
+    height: 1rem;
+    margin-top: 0.15rem;
+    cursor: pointer;
+}
+
+.terms-label a {
+    color: var(--primary-color);
+    text-decoration: none;
+    font-weight: 500;
+}
+
+.terms-label a:hover {
+    text-decoration: underline;
+}
