@@ -39,6 +39,12 @@
                 <p class="login-subtitle">Bienvenido a {{ config('app.name', 'EcoRutas') }}</p>
             </div>
 
+            @if (session('status'))
+                <div class="alert-success" style="background-color: #d1fae5; color: #065f46; border: 1px solid #a7f3d0; padding: 0.75rem 1rem; border-radius: 8px; margin-bottom: 1.25rem; font-size: 0.875rem; font-weight: 600;">
+                    {{ session('status') }}
+                </div>
+            @endif
+
             @if ($errors->any())
                 <div class="alert-error">
                     <ul>

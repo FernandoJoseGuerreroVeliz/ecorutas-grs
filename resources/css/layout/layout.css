@@ -322,6 +322,10 @@ html[data-font="outfit"] body {
     font-weight: 600;
     padding: 0.4rem 0.6rem;
     border-radius: 6px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
     transition: background-color 0.15s ease;
 }
 

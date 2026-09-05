@@ -47,15 +47,18 @@
     </div>
 
     <div class="header-right">
-        <!-- Avatar de Usuario (AD) -->
+        <!-- Avatar de Usuario -->
         <div class="header-user-badge" title="{{ auth()->user()->name ?? 'Administrador' }}">
-            <span>AD</span>
+            <span>{{ strtoupper(substr(auth()->user()->name ?? 'AD', 0, 2)) }}</span>
         </div>
 
         <!-- Botón Salir -->
-        <a href="{{ route('login') }}" class="header-logout-btn" title="Cerrar sesión">
-            Salir
-        </a>
+        <form action="{{ route('logout') }}" method="POST" class="header-logout-form" style="display: inline;">
+            @csrf
+            <button type="submit" class="header-logout-btn" title="Cerrar sesión">
+                Salir
+            </button>
+        </form>
 
         <!-- Botón Marcación Diaria -->
         <button type="button" class="btn-marcacion" id="btnMarcacionDiaria">
