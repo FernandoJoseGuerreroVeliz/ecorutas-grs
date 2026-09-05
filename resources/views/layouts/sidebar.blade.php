@@ -12,7 +12,7 @@
         </a>
 
         <!-- 1. Vehículos -->
-        <div class="nav-dropdown open">
+        <div class="nav-dropdown {{ request()->routeIs('vehiculos.*') ? 'open' : 'open' }}">
             <a href="#" class="nav-item nav-dropdown-toggle">
                 <span class="nav-icon">
                     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -27,13 +27,13 @@
                 </span>
             </a>
             <div class="nav-submenu">
-                <a href="#" class="nav-submenu-item">Catálogos Base</a>
-                <a href="#" class="nav-submenu-item">Registro de Vehículos</a>
+                <a href="{{ route('vehiculos.catalogos') }}" class="nav-submenu-item {{ request()->routeIs('vehiculos.catalogos') ? 'active' : '' }}">Catálogos Base</a>
+                <a href="{{ route('vehiculos.index') }}" class="nav-submenu-item {{ request()->routeIs('vehiculos.index') ? 'active' : '' }}">Registro de Vehículos</a>
             </div>
         </div>
 
         <!-- 2. Personal -->
-        <div class="nav-dropdown open">
+        <div class="nav-dropdown {{ request()->routeIs('personal.*') ? 'open' : 'open' }}">
             <a href="#" class="nav-item nav-dropdown-toggle">
                 <span class="nav-icon">
                     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -48,16 +48,16 @@
                 </span>
             </a>
             <div class="nav-submenu">
-                <a href="#" class="nav-submenu-item">Personal</a>
-                <a href="#" class="nav-submenu-item">Contratos</a>
-                <a href="#" class="nav-submenu-item">Vacaciones</a>
-                <a href="#" class="nav-submenu-item">Funciones</a>
-                <a href="#" class="nav-submenu-item">Asistencias</a>
+                <a href="{{ route('personal.index') }}" class="nav-submenu-item {{ request()->routeIs('personal.index') ? 'active' : '' }}">Personal</a>
+                <a href="{{ route('personal.index') }}" class="nav-submenu-item">Contratos</a>
+                <a href="{{ route('personal.index') }}" class="nav-submenu-item">Vacaciones</a>
+                <a href="{{ route('personal.index') }}" class="nav-submenu-item">Funciones</a>
+                <a href="{{ route('personal.asistencias') }}" class="nav-submenu-item {{ request()->routeIs('personal.asistencias') ? 'active' : '' }}">Asistencias</a>
             </div>
         </div>
 
         <!-- 3. Zonas y Rutas -->
-        <div class="nav-dropdown open">
+        <div class="nav-dropdown {{ request()->routeIs('zonas.*') ? 'open' : 'open' }}">
             <a href="#" class="nav-item nav-dropdown-toggle">
                 <span class="nav-icon">
                     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -72,13 +72,13 @@
                 </span>
             </a>
             <div class="nav-submenu">
-                <a href="#" class="nav-submenu-item">Zonas y Perímetros</a>
-                <a href="#" class="nav-submenu-item">Rutas de Recojo</a>
+                <a href="{{ route('zonas.index') }}" class="nav-submenu-item {{ request()->routeIs('zonas.index') ? 'active' : '' }}">Zonas y Perímetros</a>
+                <a href="{{ route('zonas.rutas') }}" class="nav-submenu-item {{ request()->routeIs('zonas.rutas') ? 'active' : '' }}">Rutas de Recojo</a>
             </div>
         </div>
 
         <!-- 4. Programación -->
-        <div class="nav-dropdown open">
+        <div class="nav-dropdown {{ request()->routeIs('programacion.*') ? 'open' : 'open' }}">
             <a href="#" class="nav-item nav-dropdown-toggle">
                 <span class="nav-icon">
                     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -93,14 +93,14 @@
                 </span>
             </a>
             <div class="nav-submenu">
-                <a href="#" class="nav-submenu-item">Turnos Operativos</a>
-                <a href="#" class="nav-submenu-item">Programaciones</a>
-                <a href="#" class="nav-submenu-item">Iniciar Recorrido</a>
+                <a href="{{ route('programacion.turnos') }}" class="nav-submenu-item {{ request()->routeIs('programacion.turnos') ? 'active' : '' }}">Turnos Operativos</a>
+                <a href="{{ route('programacion.index') }}" class="nav-submenu-item {{ request()->routeIs('programacion.index') ? 'active' : '' }}">Programaciones</a>
+                <a href="{{ route('programacion.iniciar') }}" class="nav-submenu-item {{ request()->routeIs('programacion.iniciar') ? 'active' : '' }}">Iniciar Recorrido</a>
             </div>
         </div>
 
         <!-- 5. Comentarios y Reportes -->
-        <div class="nav-dropdown open">
+        <div class="nav-dropdown {{ request()->routeIs('reportes.*') ? 'open' : 'open' }}">
             <a href="#" class="nav-item nav-dropdown-toggle">
                 <span class="nav-icon">
                     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -115,8 +115,8 @@
                 </span>
             </a>
             <div class="nav-submenu">
-                <a href="#" class="nav-submenu-item">Comentarios de Ciudadanos</a>
-                <a href="#" class="nav-submenu-item">Reportes de Trabajadores</a>
+                <a href="{{ route('reportes.ciudadanos') }}" class="nav-submenu-item {{ request()->routeIs('reportes.ciudadanos') ? 'active' : '' }}">Comentarios de Ciudadanos</a>
+                <a href="{{ route('reportes.trabajadores') }}" class="nav-submenu-item {{ request()->routeIs('reportes.trabajadores') ? 'active' : '' }}">Reportes de Trabajadores</a>
             </div>
         </div>
     </nav>

@@ -515,9 +515,11 @@ html[data-font="outfit"] body {
     transition: all 0.15s ease;
 }
 
-.nav-submenu-item:hover {
+.nav-submenu-item:hover,
+.nav-submenu-item.active {
     color: var(--text-primary);
     background-color: var(--sidebar-hover-bg);
+    font-weight: 700;
 }
 
 /* ==========================================================================

@@ -29,4 +29,16 @@ Route::middleware('auth')->group(function () {
     })->name('dashboard');
 
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+
+    /*
+    |--------------------------------------------------------------------------
+    | Módulos del Sistema (Estructurados según el menú del Layout)
+    |--------------------------------------------------------------------------
+    | Cada módulo gestiona sus propias rutas y controladores independientes.
+    */
+    require __DIR__.'/modules/vehiculos.php';
+    require __DIR__.'/modules/personal.php';
+    require __DIR__.'/modules/zonas-rutas.php';
+    require __DIR__.'/modules/programacion.php';
+    require __DIR__.'/modules/reportes.php';
 });
