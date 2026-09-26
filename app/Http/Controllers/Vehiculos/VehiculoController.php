@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Vehiculos;
 
 use App\Http\Controllers\Controller;
+use App\Models\Vehiculo;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 
@@ -24,30 +25,14 @@ class VehiculoController extends Controller
 {
     /**
      * Muestra el listado principal y registro de vehículos de la flota.
+     * Consulta la tabla `vehiculos` mediante el modelo Eloquent Vehiculo,
+     * ordenado por placa, en lugar de los datos de prueba usados anteriormente.
      * Vista: resources/views/vehiculos/index.blade.php
      * Ruta: GET /vehiculos (nombre: vehiculos.index)
      */
     public function index(Request $request): View
     {
-        // TODO: Reemplazar con modelo Vehiculo::paginate(10) o consulta a Supabase
-        $vehiculos = [
-            [
-                'id' => 1,
-                'placa' => 'EAC-204',
-                'modelo' => 'Volvo FMX Compactador 15m³',
-                'capacidad' => '15 m³',
-                'estado' => 'Operativo / En Ruta',
-                'conductor' => 'Juan José Pérez Ramos',
-            ],
-            [
-                'id' => 2,
-                'placa' => 'EAC-205',
-                'modelo' => 'Mercedes-Benz Atego 1726',
-                'capacidad' => '12 m³',
-                'estado' => 'En Mantenimiento',
-                'conductor' => 'Sin asignar',
-            ],
-        ];
+        $vehiculos = Vehiculo::orderBy('placa')->get();
 
         return view('vehiculos.index', compact('vehiculos'));
     }
