@@ -15,6 +15,8 @@ export default defineConfig({
                 'resources/js/login/register.js',
                 'resources/css/layout/layout.css',
                 'resources/js/layout/layout.js',
+                'resources/css/vehiculos/vehiculos.css',
+                'resources/js/vehiculos/vehiculos.js',
             ],
             refresh: true,
             fonts: [

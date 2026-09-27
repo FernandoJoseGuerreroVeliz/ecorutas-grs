@@ -6,44 +6,140 @@ use Database\Factories\VehiculoFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Carbon;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
-/**
- * MÓDULO: Vehículos
- *
- * Representa un vehículo de la flota (camiones compactadores y unidades de
- * recojo) dentro del sistema ecorutas-grs.
- *
- * @property int $id
- * @property string $placa Identificador único del vehículo.
- * @property string $modelo Modelo y/o especificación técnica del vehículo.
- * @property string $capacidad Capacidad de carga del vehículo (p. ej. "15 m³").
- * @property string $estado Estado operativo del vehículo (por defecto: 'Operativo').
- * @property string $conductor Nombre del conductor asignado; el accessor devuelve
- *                             "Sin asignar" cuando el valor almacenado en base de datos es null.
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
- */
 class Vehiculo extends Model
 {
     /** @use HasFactory<VehiculoFactory> */
     use HasFactory;
 
+    protected $table = 'vehiculos';
+
     /**
      * @var array<int, string>
      */
     protected $fillable = [
+        'codigo',
         'placa',
+        'marca_id',
+        'modelo_id',
         'modelo',
+        'color_id',
+        'color',
+        'tipo',
+        'anio',
         'capacidad',
         'estado',
-        'conductor',
     ];
 
-    protected function conductor(): Attribute
+    /**
+     * @var array<int, string>
+     */
+    protected $appends = [
+        'imagen_url',
+        'modelo_nombre',
+        'color_nombre',
+        'color_hex',
+    ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (Vehiculo $vehiculo): void {
+            if (empty($vehiculo->codigo)) {
+                $nextId = (static::max('id') ?? 0) + 1;
+                $vehiculo->codigo = sprintf('V-%03d', $nextId);
+            }
+            if (empty($vehiculo->estado)) {
+                $vehiculo->estado = 'Disponible';
+            }
+        });
+    }
+
+    public function imagenes(): HasMany
+    {
+        return $this->hasMany(VehiculoImagen::class, 'vehiculo_id')
+            ->orderByDesc('es_principal')
+            ->orderBy('orden')
+            ->orderBy('id');
+    }
+
+    public function marcaRelacion(): BelongsTo
+    {
+        return $this->belongsTo(Marca::class, 'marca_id');
+    }
+
+    public function modeloRelacion(): BelongsTo
+    {
+        return $this->belongsTo(Modelo::class, 'modelo_id');
+    }
+
+    public function colorRelacion(): BelongsTo
+    {
+        return $this->belongsTo(Color::class, 'color_id');
+    }
+
+    protected function modeloNombre(): Attribute
     {
         return Attribute::make(
-            get: fn (?string $value) => $value ?? 'Sin asignar',
+            get: fn () => $this->modeloRelacion?->nombre ?? $this->modelo ?? 'Sin especificar',
+        );
+    }
+
+    protected function colorNombre(): Attribute
+    {
+        return Attribute::make(
+            get: fn () => $this->colorRelacion?->nombre ?? $this->color ?? 'Verde Ecológico',
+        );
+    }
+
+    protected function colorHex(): Attribute
+    {
+        return Attribute::make(
+            get: fn () => $this->colorRelacion?->hex ?? '#16a34a',
+        );
+    }
+
+    protected function imagenUrl(): Attribute
+    {
+        return Attribute::make(
+            get: function () {
+                $principal = $this->imagenes->firstWhere('es_principal', true) ?? $this->imagenes->first();
+
+                if ($principal && ! empty($principal->url)) {
+                    return $principal->url;
+                }
+
+                return asset('storage/images/default-vehicle.jpg');
+            },
+        );
+    }
+
+    protected function capacidadNumero(): Attribute
+    {
+        return Attribute::make(
+            get: function () {
+                if (empty($this->capacidad)) {
+                    return '';
+                }
+
+                return trim(str_replace(['m³', 'm3', 'M³', 'M3'], '', $this->capacidad));
+            },
+        );
+    }
+
+    protected function capacidadFormateada(): Attribute
+    {
+        return Attribute::make(
+            get: function () {
+                if (empty($this->capacidad)) {
+                    return '0 m³';
+                }
+
+                $clean = trim(str_replace(['m³', 'm3', 'M³', 'M3'], '', $this->capacidad));
+
+                return $clean.' m³';
+            },
         );
     }
 }

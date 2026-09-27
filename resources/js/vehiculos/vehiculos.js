@@ -1,0 +1,615 @@
+document.addEventListener('DOMContentLoaded', function () {
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    const defaultImageUrl = '/storage/images/default-vehicle.jpg';
+
+    // Elementos de la barra de búsqueda y filtros
+    const searchInput = document.getElementById('searchVehiculosInput');
+    const filterPills = document.querySelectorAll('.filter-pill-btn');
+    const counterText = document.getElementById('vehiculosCounterText');
+    const cards = Array.from(document.querySelectorAll('.vehiculo-card'));
+    const searchEmptyState = document.getElementById('vehiculosSearchEmptyState');
+
+    let currentFilterStatus = 'Todos';
+    let currentSearchTerm = '';
+
+    // Filtrado en vivo de tarjetas
+    function applyFilters() {
+        let visibleCount = 0;
+        const query = currentSearchTerm.toLowerCase().trim();
+
+        cards.forEach(card => {
+            const status = card.getAttribute('data-status') || '';
+            const searchData = (card.getAttribute('data-search') || '').toLowerCase();
+
+            const matchesStatus = (currentFilterStatus === 'Todos' || status === currentFilterStatus);
+            const matchesSearch = (!query || searchData.includes(query));
+
+            if (matchesStatus && matchesSearch) {
+                card.style.display = '';
+                visibleCount++;
+            } else {
+                card.style.display = 'none';
+            }
+        });
+
+        if (counterText) {
+            counterText.textContent = `${visibleCount} de ${cards.length} vehículos`;
+        }
+
+        if (searchEmptyState) {
+            searchEmptyState.style.display = (visibleCount === 0 && cards.length > 0) ? 'block' : 'none';
+        }
+    }
+
+    if (searchInput) {
+        searchInput.addEventListener('input', function (e) {
+            currentSearchTerm = e.target.value;
+            applyFilters();
+        });
+    }
+
+    filterPills.forEach(pill => {
+        pill.addEventListener('click', function () {
+            filterPills.forEach(p => p.classList.remove('active'));
+            this.classList.add('active');
+            currentFilterStatus = this.getAttribute('data-filter') || 'Todos';
+            applyFilters();
+        });
+    });
+
+    // Modales
+    const modalVehiculo = document.getElementById('modalVehiculo');
+    const modalVehiculoForm = document.getElementById('modalVehiculoForm');
+    const modalTitle = document.getElementById('modalVehiculoTitle');
+    const modalMethodContainer = document.getElementById('modalMethodContainer');
+    const btnOpenCreate = document.getElementById('btnOpenCreateVehiculo');
+    const btnCloseModal = document.getElementById('btnCloseModalVehiculo');
+    const btnCancelModal = document.getElementById('btnCancelModalVehiculo');
+
+    // Campos técnicos del formulario
+    const inputId = document.getElementById('field_id');
+    const inputCodigo = document.getElementById('field_codigo');
+    const inputPlaca = document.getElementById('field_placa');
+    const selectModelo = document.getElementById('field_modelo_id');
+    const inputColorId = document.getElementById('field_color_id');
+    const inputTipo = document.getElementById('field_tipo');
+    const inputAnio = document.getElementById('field_anio');
+    const inputCapacidad = document.getElementById('field_capacidad');
+    const selectEstado = document.getElementById('field_estado');
+    const inputSetPrincipalId = document.getElementById('field_set_principal_imagen_id');
+
+    // Selector Personalizado de Color con círculo de muestra
+    const customColorSelect = document.getElementById('customColorSelect');
+    const customColorTrigger = document.getElementById('customColorTrigger');
+    const customColorMenu = document.getElementById('customColorMenu');
+    const selectedColorSwatch = document.getElementById('selectedColorSwatch');
+    const selectedColorName = document.getElementById('selectedColorName');
+    const colorOptionItems = document.querySelectorAll('.custom-color-option');
+
+    function setSelectedColor(colorId, colorNombre, colorHex) {
+        if (inputColorId) inputColorId.value = colorId || '';
+        if (selectedColorSwatch) {
+            selectedColorSwatch.style.backgroundColor = colorHex || '#cbd5e1';
+        }
+        if (selectedColorName) {
+            selectedColorName.textContent = colorNombre || '-- Seleccionar color --';
+        }
+        colorOptionItems.forEach(opt => {
+            const isMatch = colorId && opt.getAttribute('data-id') === String(colorId);
+            opt.classList.toggle('is-selected', Boolean(isMatch));
+        });
+    }
+
+    if (customColorTrigger && customColorSelect) {
+        customColorTrigger.addEventListener('click', function (e) {
+            e.stopPropagation();
+            customColorSelect.classList.toggle('is-open');
+            const isOpen = customColorSelect.classList.contains('is-open');
+            customColorTrigger.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        });
+    }
+
+    colorOptionItems.forEach(opt => {
+        opt.addEventListener('click', function (e) {
+            e.stopPropagation();
+            const id = this.getAttribute('data-id');
+            const nombre = this.getAttribute('data-nombre');
+            const hex = this.getAttribute('data-hex');
+            setSelectedColor(id, nombre, hex);
+            if (customColorSelect) {
+                customColorSelect.classList.remove('is-open');
+                customColorTrigger?.setAttribute('aria-expanded', 'false');
+            }
+        });
+    });
+
+    document.addEventListener('click', function (e) {
+        if (customColorSelect && !customColorSelect.contains(e.target)) {
+            customColorSelect.classList.remove('is-open');
+            customColorTrigger?.setAttribute('aria-expanded', 'false');
+        }
+    });
+
+    if (modalVehiculoForm) {
+        modalVehiculoForm.addEventListener('submit', function (e) {
+            if (inputColorId && !inputColorId.value) {
+                e.preventDefault();
+                mostrarToast('Por favor seleccione un color de identificación del catálogo.', 'error');
+                if (customColorSelect) {
+                    customColorSelect.classList.add('is-open');
+                    customColorTrigger?.focus();
+                }
+                return false;
+            }
+        });
+    }
+
+    // Galería 1:N en el modal
+    const modalImagePreview = document.getElementById('modalImagePreview');
+    const previewImageBadge = document.getElementById('previewImageBadge');
+    const modalGalleryTray = document.getElementById('modalGalleryTray');
+    const modalGalleryCount = document.getElementById('modalGalleryCount');
+    const dropzone = document.getElementById('modalDropzone');
+    const inputImagenes = document.getElementById('field_imagenes');
+    const btnResetDefaultImg = document.getElementById('btnResetDefaultImg');
+
+    let currentVehicleImages = [];
+    let currentActiveVehiculoId = null;
+
+    function openModal(modal) {
+        if (!modal) return;
+        modal.classList.add('active');
+        document.body.style.overflow = 'hidden';
+    }
+
+    function closeModal(modal) {
+        if (!modal) return;
+        modal.classList.remove('active');
+        document.body.style.overflow = '';
+        if (customColorSelect) {
+            customColorSelect.classList.remove('is-open');
+            customColorTrigger?.setAttribute('aria-expanded', 'false');
+        }
+    }
+
+    function resetFormToCreate() {
+        modalVehiculoForm.reset();
+        modalVehiculoForm.action = '/vehiculos';
+        modalMethodContainer.innerHTML = '';
+        modalTitle.textContent = 'Registrar Nuevo Vehículo';
+        currentActiveVehiculoId = null;
+        currentVehicleImages = [];
+
+        if (inputId) inputId.value = '';
+        if (inputSetPrincipalId) inputSetPrincipalId.value = '';
+        if (modalImagePreview) modalImagePreview.src = defaultImageUrl;
+        if (previewImageBadge) previewImageBadge.textContent = 'Foto Oficial';
+
+        setSelectedColor('', '', '');
+        if (customColorSelect) {
+            customColorSelect.classList.remove('is-open');
+            customColorTrigger?.setAttribute('aria-expanded', 'false');
+        }
+
+        // Estado por defecto
+        if (selectEstado) selectEstado.value = 'Disponible';
+        const radioDisponible = document.getElementById('status_modal_disponible');
+        if (radioDisponible) radioDisponible.checked = true;
+
+        renderModalGalleryTray();
+    }
+
+    if (btnOpenCreate) {
+        btnOpenCreate.addEventListener('click', function () {
+            resetFormToCreate();
+            openModal(modalVehiculo);
+        });
+    }
+
+    if (btnCloseModal) {
+        btnCloseModal.addEventListener('click', () => closeModal(modalVehiculo));
+    }
+
+    if (btnCancelModal) {
+        btnCancelModal.addEventListener('click', () => closeModal(modalVehiculo));
+    }
+
+    // Modal de confirmación de eliminación
+    const modalDelete = document.getElementById('modalDeleteConfirm');
+    const formDelete = document.getElementById('formDeleteVehiculo');
+    const deleteModalPlaca = document.getElementById('deleteModalPlaca');
+    const deleteModalModelo = document.getElementById('deleteModalModelo');
+    const btnCancelDelete = document.getElementById('btnCancelModalDelete');
+
+    if (btnCancelDelete) {
+        btnCancelDelete.addEventListener('click', () => closeModal(modalDelete));
+    }
+
+    // Eventos en tarjetas
+    document.addEventListener('click', function (e) {
+        // Abrir edición
+        const editBtn = e.target.closest('.btn-edit-vehiculo');
+        if (editBtn) {
+            const vehiculoId = editBtn.getAttribute('data-id');
+            cargarYEditarVehiculo(vehiculoId);
+            return;
+        }
+
+        // Abrir eliminación
+        const deleteBtn = e.target.closest('.btn-delete-vehiculo');
+        if (deleteBtn) {
+            const vehiculoId = deleteBtn.getAttribute('data-id');
+            const placa = deleteBtn.getAttribute('data-placa');
+            const modelo = deleteBtn.getAttribute('data-modelo');
+
+            if (deleteModalPlaca) deleteModalPlaca.textContent = placa;
+            if (deleteModalModelo) deleteModalModelo.textContent = modelo;
+            if (formDelete) formDelete.action = `/vehiculos/${vehiculoId}`;
+
+            openModal(modalDelete);
+            return;
+        }
+
+        // Cambio rápido de estado operativo
+        const statusBtn = e.target.closest('.btn-status-switch');
+        if (statusBtn && !statusBtn.disabled) {
+            const card = statusBtn.closest('.vehiculo-card');
+            const vehiculoId = card.getAttribute('data-id');
+            const nuevoEstado = statusBtn.getAttribute('data-status-target');
+
+            actualizarEstadoVehiculo(card, vehiculoId, nuevoEstado);
+            return;
+        }
+
+        // Clic en backdrop para cerrar
+        if (e.target.classList.contains('modal-overlay')) {
+            closeModal(e.target);
+        }
+    });
+
+    // Cargar datos y abrir modal de edición
+    function cargarYEditarVehiculo(id) {
+        fetch(`/vehiculos/${id}`, {
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (!data.success || !data.vehiculo) return;
+
+            const v = data.vehiculo;
+            currentActiveVehiculoId = v.id;
+            modalVehiculoForm.reset();
+            modalVehiculoForm.action = `/vehiculos/${v.id}`;
+            modalMethodContainer.innerHTML = '<input type="hidden" name="_method" value="PUT">';
+            modalTitle.textContent = `Editar Vehículo: ${v.placa}`;
+
+            if (inputId) inputId.value = v.id;
+            if (inputCodigo) inputCodigo.value = v.codigo || '';
+            if (inputPlaca) inputPlaca.value = v.placa || '';
+            if (selectModelo) selectModelo.value = v.modelo_id || '';
+
+            if (v.color_id) {
+                setSelectedColor(v.color_id, v.color, v.color_hex);
+            } else {
+                let matched = false;
+                colorOptionItems.forEach(opt => {
+                    if (opt.getAttribute('data-nombre') === v.color) {
+                        setSelectedColor(opt.getAttribute('data-id'), v.color, opt.getAttribute('data-hex'));
+                        matched = true;
+                    }
+                });
+                if (!matched) {
+                    setSelectedColor('', v.color || '', v.color_hex || '#cbd5e1');
+                }
+            }
+
+            if (inputTipo) inputTipo.value = v.tipo || '';
+            if (inputAnio) inputAnio.value = v.anio || '';
+            if (inputCapacidad) inputCapacidad.value = v.capacidad || '';
+            if (inputSetPrincipalId) inputSetPrincipalId.value = '';
+
+            // Estado
+            if (selectEstado) selectEstado.value = v.estado || 'Disponible';
+            const radio = document.querySelector(`input[name="estado"][value="${v.estado}"]`);
+            if (radio) radio.checked = true;
+
+            // Galería 1:N
+            currentVehicleImages = v.imagenes || [];
+            renderModalGalleryTray();
+
+            if (modalImagePreview) {
+                modalImagePreview.src = v.imagen_url || defaultImageUrl;
+            }
+            if (previewImageBadge) {
+                previewImageBadge.textContent = 'Foto Principal';
+            }
+
+            openModal(modalVehiculo);
+        })
+        .catch(err => {
+            console.error('Error cargando vehículo:', err);
+            mostrarToast('Error al obtener la información del vehículo.', 'error');
+        });
+    }
+
+    // Renderizar la bandeja de galería de imágenes dentro del modal
+    function renderModalGalleryTray() {
+        if (!modalGalleryTray) return;
+        modalGalleryTray.innerHTML = '';
+
+        if (modalGalleryCount) {
+            modalGalleryCount.textContent = `${currentVehicleImages.length} ${currentVehicleImages.length === 1 ? 'foto' : 'fotos'}`;
+        }
+
+        if (currentVehicleImages.length === 0) {
+            modalGalleryTray.innerHTML = `
+                <div style="font-size: 0.75rem; color: #7A7A5C; padding: 0.35rem;">
+                    Sin fotografías personalizadas (utilizando foto oficial estándar).
+                </div>
+            `;
+            return;
+        }
+
+        currentVehicleImages.forEach((img, idx) => {
+            const item = document.createElement('div');
+            item.className = `modal-gallery-item ${img.es_principal ? 'is-principal' : ''}`;
+            item.title = img.es_principal ? 'Foto de Portada' : 'Haga clic para ver o hacer portada';
+
+            item.innerHTML = `
+                <img src="${img.url}" alt="Foto ${idx + 1}" onerror="this.src='${defaultImageUrl}'">
+                ${img.es_principal ? '<span class="badge-principal-tag">Portada</span>' : ''}
+                ${currentActiveVehiculoId && !img.url?.includes('default-vehicle.jpg') ? `<button type="button" class="btn-remove-thumb" title="Eliminar foto" data-img-id="${img.id}">×</button>` : ''}
+            `;
+
+            // Clic en la foto para verla en grande y fijar como principal
+            item.addEventListener('click', function (e) {
+                if (e.target.classList.contains('btn-remove-thumb')) return;
+
+                if (modalImagePreview) {
+                    modalImagePreview.src = img.url;
+                }
+                if (previewImageBadge) {
+                    previewImageBadge.textContent = img.es_principal ? 'Foto de Portada' : 'Vista Previa';
+                }
+
+                if (currentActiveVehiculoId && !img.es_principal) {
+                    marcarImagenComoPrincipal(currentActiveVehiculoId, img.id);
+                }
+            });
+
+            // Botón eliminar foto
+            const removeBtn = item.querySelector('.btn-remove-thumb');
+            if (removeBtn) {
+                removeBtn.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    const imgId = this.getAttribute('data-img-id');
+                    eliminarFotoVehiculo(currentActiveVehiculoId, imgId);
+                });
+            }
+
+            modalGalleryTray.appendChild(item);
+        });
+    }
+
+    function marcarImagenComoPrincipal(vehiculoId, imagenId) {
+        fetch(`/vehiculos/${vehiculoId}/imagenes/${imagenId}/principal`, {
+            method: 'PATCH',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': csrfToken,
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                currentVehicleImages.forEach(im => im.es_principal = (im.id == imagenId));
+                renderModalGalleryTray();
+                if (modalImagePreview) modalImagePreview.src = data.url;
+                if (previewImageBadge) previewImageBadge.textContent = 'Portada Oficial';
+                mostrarToast('Foto de portada actualizada.', 'success');
+            }
+        })
+        .catch(err => {
+            console.error('Error fijando foto principal:', err);
+        });
+    }
+
+    function eliminarFotoVehiculo(vehiculoId, imagenId) {
+        if (!confirm('¿Desea eliminar esta fotografía del vehículo?')) return;
+
+        fetch(`/vehiculos/${vehiculoId}/imagenes/${imagenId}`, {
+            method: 'DELETE',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': csrfToken,
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                currentVehicleImages = currentVehicleImages.filter(im => im.id != imagenId);
+                if (currentVehicleImages.length > 0 && !currentVehicleImages.some(im => im.es_principal)) {
+                    currentVehicleImages[0].es_principal = true;
+                    if (modalImagePreview) modalImagePreview.src = currentVehicleImages[0].url;
+                } else if (currentVehicleImages.length === 0) {
+                    if (modalImagePreview) modalImagePreview.src = defaultImageUrl;
+                }
+                renderModalGalleryTray();
+                mostrarToast('Fotografía eliminada.', 'success');
+            }
+        })
+        .catch(err => {
+            console.error('Error eliminando foto:', err);
+        });
+    }
+
+    // Actualización de estado operativo con AJAX
+    function actualizarEstadoVehiculo(card, vehiculoId, nuevoEstado) {
+        const buttons = card.querySelectorAll('.btn-status-switch');
+        buttons.forEach(b => b.disabled = true);
+
+        fetch(`/vehiculos/${vehiculoId}/estado`, {
+            method: 'PATCH',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': csrfToken,
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: JSON.stringify({ estado: nuevoEstado })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                card.setAttribute('data-status', nuevoEstado);
+
+                const badge = card.querySelector('.vehiculo-status-badge');
+                if (badge) {
+                    badge.className = 'vehiculo-status-badge';
+                    if (nuevoEstado === 'Disponible') {
+                        badge.classList.add('status-disponible');
+                        badge.innerHTML = '<span class="vehiculo-status-dot"></span><span>Disponible</span>';
+                    } else if (nuevoEstado === 'En recorrido') {
+                        badge.classList.add('status-recorrido');
+                        badge.innerHTML = '<span class="vehiculo-status-dot"></span><span>En recorrido</span>';
+                    } else {
+                        badge.classList.add('status-mantenimiento');
+                        badge.innerHTML = '<span class="vehiculo-status-dot"></span><span>Mantenimiento</span>';
+                    }
+                }
+
+                buttons.forEach(btn => {
+                    btn.classList.remove('active-disponible', 'active-recorrido', 'active-mantenimiento');
+                    const target = btn.getAttribute('data-status-target');
+                    if (target === nuevoEstado) {
+                        if (target === 'Disponible') btn.classList.add('active-disponible');
+                        else if (target === 'En recorrido') btn.classList.add('active-recorrido');
+                        else if (target === 'Mantenimiento') btn.classList.add('active-mantenimiento');
+                    }
+                });
+
+                applyFilters();
+                mostrarToast(`Estado cambiado a "${nuevoEstado}" correctamente.`, 'success');
+            } else {
+                mostrarToast('No se pudo actualizar el estado.', 'error');
+            }
+        })
+        .catch(err => {
+            console.error('Error al cambiar estado:', err);
+            mostrarToast('Error de conexión al cambiar estado.', 'error');
+        })
+        .finally(() => {
+            buttons.forEach(b => b.disabled = false);
+        });
+    }
+
+    // Manejo de dropzone y selección múltiple de fotos
+    if (dropzone && inputImagenes) {
+        dropzone.addEventListener('click', () => inputImagenes.click());
+
+        dropzone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropzone.classList.add('dragover');
+        });
+
+        ['dragleave', 'dragend'].forEach(type => {
+            dropzone.addEventListener(type, () => dropzone.classList.remove('dragover'));
+        });
+
+        dropzone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropzone.classList.remove('dragover');
+            if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                inputImagenes.files = e.dataTransfer.files;
+                handleMultipleFilesSelected(e.dataTransfer.files);
+            }
+        });
+
+        inputImagenes.addEventListener('change', function () {
+            if (this.files && this.files.length > 0) {
+                handleMultipleFilesSelected(this.files);
+            }
+        });
+    }
+
+    function handleMultipleFilesSelected(fileList) {
+        const files = Array.from(fileList);
+        let firstLoaded = false;
+
+        files.forEach((file, i) => {
+            if (!file.type.startsWith('image/')) return;
+
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                const newImg = {
+                    id: 'temp_' + Date.now() + '_' + i,
+                    url: e.target.result,
+                    es_principal: (!firstLoaded && currentVehicleImages.length === 0),
+                };
+
+                if (!firstLoaded && currentVehicleImages.length === 0) {
+                    if (modalImagePreview) modalImagePreview.src = e.target.result;
+                    if (previewImageBadge) previewImageBadge.textContent = 'Nueva Portada';
+                    firstLoaded = true;
+                }
+
+                currentVehicleImages.push(newImg);
+                renderModalGalleryTray();
+            };
+            reader.readAsDataURL(file);
+        });
+
+        mostrarToast(`${files.length} ${files.length === 1 ? 'imagen lista' : 'imágenes listas'} para subir al guardar.`, 'success');
+    }
+
+    if (btnResetDefaultImg) {
+        btnResetDefaultImg.addEventListener('click', function () {
+            if (inputImagenes) inputImagenes.value = '';
+            currentVehicleImages = [];
+            renderModalGalleryTray();
+            if (modalImagePreview) modalImagePreview.src = defaultImageUrl;
+            if (previewImageBadge) previewImageBadge.textContent = 'Foto Oficial';
+            mostrarToast('Se asignará la fotografía oficial por defecto al guardar.', 'success');
+        });
+    }
+
+    // Cerrar con Escape
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+            closeModal(modalVehiculo);
+            closeModal(modalDelete);
+        }
+    });
+
+    // Toasts de notificación
+    function mostrarToast(mensaje, tipo = 'success') {
+        let container = document.getElementById('vehiculosToastContainer');
+        if (!container) {
+            container = document.createElement('div');
+            container.id = 'vehiculosToastContainer';
+            container.className = 'vehiculos-toast-container';
+            document.body.appendChild(container);
+        }
+
+        const toast = document.createElement('div');
+        toast.className = `vehiculos-toast toast-${tipo}`;
+        toast.textContent = mensaje;
+        container.appendChild(toast);
+
+        setTimeout(() => {
+            toast.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
+            toast.style.opacity = '0';
+            toast.style.transform = 'translateY(10px)';
+            setTimeout(() => toast.remove(), 300);
+        }, 3200);
+    }
+
+    window.mostrarVehiculoToast = mostrarToast;
+});

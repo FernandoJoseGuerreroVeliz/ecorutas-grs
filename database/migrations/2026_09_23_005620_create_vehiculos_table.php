@@ -11,13 +11,52 @@ return new class extends Migration
      */
     public function up(): void
     {
+        Schema::create('marcas', function (Blueprint $table) {
+            $table->id();
+            $table->string('nombre')->unique();
+            $table->string('pais', 60)->nullable();
+            $table->text('descripcion')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('colores', function (Blueprint $table) {
+            $table->id();
+            $table->string('nombre')->unique();
+            $table->string('hex', 20)->default('#16a34a');
+            $table->timestamps();
+        });
+
+        Schema::create('modelos', function (Blueprint $table) {
+            $table->id();
+            $table->string('nombre')->unique();
+            $table->foreignId('marca_id')->nullable()->constrained('marcas')->nullOnDelete();
+            $table->string('marca')->nullable();
+            $table->text('descripcion')->nullable();
+            $table->timestamps();
+        });
+
         Schema::create('vehiculos', function (Blueprint $table) {
             $table->id();
+            $table->string('codigo')->nullable()->unique();
             $table->string('placa')->unique();
-            $table->string('modelo');
+            $table->foreignId('marca_id')->nullable()->constrained('marcas')->nullOnDelete();
+            $table->foreignId('modelo_id')->nullable()->constrained('modelos')->nullOnDelete();
+            $table->string('modelo')->nullable();
+            $table->foreignId('color_id')->nullable()->constrained('colores')->nullOnDelete();
+            $table->string('color')->nullable();
+            $table->string('tipo')->nullable()->default('Compactador de Residuos');
+            $table->unsignedSmallInteger('anio')->nullable()->default(2024);
             $table->string('capacidad');
-            $table->string('estado')->default('Operativo');
-            $table->string('conductor')->nullable();
+            $table->string('estado')->default('Disponible');
+            $table->timestamps();
+        });
+
+        Schema::create('vehiculo_imagenes', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('vehiculo_id')->constrained('vehiculos')->cascadeOnDelete();
+            $table->string('ruta');
+            $table->boolean('es_principal')->default(false);
+            $table->unsignedSmallInteger('orden')->default(0);
             $table->timestamps();
         });
     }
@@ -27,6 +66,10 @@ return new class extends Migration
      */
     public function down(): void
     {
+        Schema::dropIfExists('vehiculo_imagenes');
         Schema::dropIfExists('vehiculos');
+        Schema::dropIfExists('modelos');
+        Schema::dropIfExists('colores');
+        Schema::dropIfExists('marcas');
     }
 };
