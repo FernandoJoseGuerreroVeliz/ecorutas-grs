@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Color;
 use App\Models\Marca;
 use App\Models\Modelo;
+use App\Models\TipoVehiculo;
 use App\Models\User;
 use App\Models\Vehiculo;
 use App\Models\VehiculoImagen;
@@ -146,6 +147,25 @@ class VehiculoControllerTest extends TestCase
         $this->assertDatabaseMissing('vehiculo_imagenes', ['id' => $img1->id]);
     }
 
+    public function test_user_can_delete_default_image_without_automatic_revival(): void
+    {
+        $user = User::factory()->create();
+        $vehiculo = Vehiculo::factory()->create();
+
+        $defaultImg = VehiculoImagen::create([
+            'vehiculo_id' => $vehiculo->id,
+            'ruta' => 'images/default-vehicle.jpg',
+            'es_principal' => true,
+            'orden' => 1,
+        ]);
+
+        $response = $this->actingAs($user)->deleteJson(route('vehiculos.imagenes.destroy', [$vehiculo, $defaultImg]));
+        $response->assertOk();
+        $this->assertDatabaseMissing('vehiculo_imagenes', ['id' => $defaultImg->id]);
+        $this->assertEquals(0, $vehiculo->fresh()->imagenes()->count());
+        $this->assertStringContainsString('default-vehicle.jpg', $vehiculo->fresh()->imagen_url);
+    }
+
     public function test_user_can_view_vehicle_details_as_json(): void
     {
         $user = User::factory()->create();
@@ -259,5 +279,156 @@ class VehiculoControllerTest extends TestCase
         ]);
         $resColor->assertRedirect(route('vehiculos.catalogos'));
         $this->assertDatabaseHas('colores', ['nombre' => 'Naranja Especial']);
+    }
+
+    public function test_placa_format_validation_accepts_valid_formats_and_rejects_invalid(): void
+    {
+        $user = User::factory()->create();
+
+        // Formatos válidos: XXXXXX, XX-XXXX, XXX-XXX
+        $validPlacas = ['ABC123', 'AB-4589', 'EAB-123'];
+        foreach ($validPlacas as $idx => $placa) {
+            $res = $this->actingAs($user)->post(route('vehiculos.store'), [
+                'codigo' => 'V-VAL-'.$idx,
+                'placa' => $placa,
+                'capacidad' => '15 m³',
+                'estado' => 'Disponible',
+            ]);
+            $res->assertSessionHasNoErrors();
+            $this->assertDatabaseHas('vehiculos', ['placa' => $placa]);
+        }
+
+        // Formatos inválidos
+        $invalidPlacas = ['123', 'ABC-12345', 'AB_1234', 'A-B-C', 'ABCD-12'];
+        foreach ($invalidPlacas as $placa) {
+            $res = $this->actingAs($user)->post(route('vehiculos.store'), [
+                'placa' => $placa,
+                'capacidad' => '15 m³',
+                'estado' => 'Disponible',
+            ]);
+            $res->assertSessionHasErrors('placa');
+        }
+    }
+
+    public function test_placa_and_codigo_must_be_unique_per_vehicle(): void
+    {
+        $user = User::factory()->create();
+        Vehiculo::factory()->create([
+            'codigo' => 'V-001',
+            'placa' => 'ABC-123',
+        ]);
+
+        // Intento con placa duplicada
+        $resDuplicatePlaca = $this->actingAs($user)->post(route('vehiculos.store'), [
+            'codigo' => 'V-002',
+            'placa' => 'ABC-123',
+            'capacidad' => '10 m³',
+            'estado' => 'Disponible',
+        ]);
+        $resDuplicatePlaca->assertSessionHasErrors('placa');
+
+        // Intento con código duplicado
+        $resDuplicateCodigo = $this->actingAs($user)->post(route('vehiculos.store'), [
+            'codigo' => 'V-001',
+            'placa' => 'XYZ-789',
+            'capacidad' => '10 m³',
+            'estado' => 'Disponible',
+        ]);
+        $resDuplicateCodigo->assertSessionHasErrors('codigo');
+    }
+
+    public function test_vehicle_year_must_be_less_than_or_equal_to_current_year(): void
+    {
+        $user = User::factory()->create();
+        $currentYear = (int) date('Y');
+
+        // Año futuro (inválido)
+        $resFutureYear = $this->actingAs($user)->post(route('vehiculos.store'), [
+            'placa' => 'ABC-123',
+            'anio' => $currentYear + 1,
+            'capacidad' => '15 m³',
+            'estado' => 'Disponible',
+        ]);
+        $resFutureYear->assertSessionHasErrors('anio');
+
+        // Año actual (válido)
+        $resCurrentYear = $this->actingAs($user)->post(route('vehiculos.store'), [
+            'placa' => 'ABC-123',
+            'anio' => $currentYear,
+            'capacidad' => '15 m³',
+            'estado' => 'Disponible',
+        ]);
+        $resCurrentYear->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('vehiculos', ['placa' => 'ABC-123', 'anio' => $currentYear]);
+    }
+
+    public function test_user_can_manage_brand_with_logo(): void
+    {
+        Storage::fake('public');
+        $user = User::factory()->create();
+
+        $logoFile = UploadedFile::fake()->image('scania-logo.png', 200, 200);
+
+        // Crear Marca con Logo
+        $resCreate = $this->actingAs($user)->post(route('vehiculos.marcas.store'), [
+            'nombre' => 'Scania Test',
+            'pais' => 'Suecia',
+            'logo' => $logoFile,
+        ]);
+        $resCreate->assertRedirect(route('vehiculos.catalogos'));
+
+        $marca = Marca::where('nombre', 'Scania Test')->first();
+        $this->assertNotNull($marca);
+        $this->assertNotNull($marca->logo);
+        Storage::disk('public')->assertExists($marca->logo);
+
+        // Actualizar Marca y eliminar Logo
+        $resUpdate = $this->actingAs($user)->put(route('vehiculos.marcas.update', $marca), [
+            'nombre' => 'Scania Updated',
+            'eliminar_logo' => true,
+        ]);
+        $resUpdate->assertRedirect(route('vehiculos.catalogos'));
+        $marca->refresh();
+        $this->assertNull($marca->logo);
+    }
+
+    public function test_user_can_manage_tipo_vehiculo_catalog_and_integration(): void
+    {
+        $user = User::factory()->create();
+
+        // 1. Crear Tipo de Vehículo
+        $resStore = $this->actingAs($user)->post(route('vehiculos.tipos.store'), [
+            'nombre' => 'Barredora Industrial',
+            'descripcion' => 'Unidad de limpieza vial',
+        ]);
+        $resStore->assertRedirect(route('vehiculos.catalogos'));
+        $this->assertDatabaseHas('tipos_vehiculo', ['nombre' => 'Barredora Industrial']);
+        $tipo = TipoVehiculo::where('nombre', 'Barredora Industrial')->first();
+
+        // 2. Crear vehículo asignando tipo_id
+        $resVehiculo = $this->actingAs($user)->post(route('vehiculos.store'), [
+            'placa' => 'BAR-001',
+            'tipo_id' => $tipo->id,
+            'capacidad' => '5 m³',
+            'estado' => 'Disponible',
+        ]);
+        $resVehiculo->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('vehiculos', [
+            'placa' => 'BAR-001',
+            'tipo_id' => $tipo->id,
+            'tipo' => 'Barredora Industrial',
+        ]);
+
+        // 3. Intentar eliminar Tipo con vehículo asociado (debe fallar)
+        $resDeleteFail = $this->actingAs($user)->deleteJson(route('vehiculos.tipos.destroy', $tipo));
+        $resDeleteFail->assertStatus(422);
+
+        // 4. Eliminar vehículo y luego eliminar Tipo (debe permitirlo)
+        $vehiculo = Vehiculo::where('placa', 'BAR-001')->first();
+        $vehiculo->delete();
+
+        $resDeleteOk = $this->actingAs($user)->delete(route('vehiculos.tipos.destroy', $tipo));
+        $resDeleteOk->assertRedirect(route('vehiculos.catalogos'));
+        $this->assertDatabaseMissing('tipos_vehiculo', ['id' => $tipo->id]);
     }
 }

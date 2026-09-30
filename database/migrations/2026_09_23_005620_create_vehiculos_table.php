@@ -16,6 +16,7 @@ return new class extends Migration
             $table->string('nombre')->unique();
             $table->string('pais', 60)->nullable();
             $table->text('descripcion')->nullable();
+            $table->string('logo')->nullable();
             $table->timestamps();
         });
 
@@ -23,6 +24,13 @@ return new class extends Migration
             $table->id();
             $table->string('nombre')->unique();
             $table->string('hex', 20)->default('#16a34a');
+            $table->timestamps();
+        });
+
+        Schema::create('tipos_vehiculo', function (Blueprint $table) {
+            $table->id();
+            $table->string('nombre')->unique();
+            $table->text('descripcion')->nullable();
             $table->timestamps();
         });
 
@@ -44,6 +52,7 @@ return new class extends Migration
             $table->string('modelo')->nullable();
             $table->foreignId('color_id')->nullable()->constrained('colores')->nullOnDelete();
             $table->string('color')->nullable();
+            $table->foreignId('tipo_id')->nullable()->constrained('tipos_vehiculo')->nullOnDelete();
             $table->string('tipo')->nullable()->default('Compactador de Residuos');
             $table->unsignedSmallInteger('anio')->nullable()->default(2024);
             $table->string('capacidad');
@@ -69,6 +78,7 @@ return new class extends Migration
         Schema::dropIfExists('vehiculo_imagenes');
         Schema::dropIfExists('vehiculos');
         Schema::dropIfExists('modelos');
+        Schema::dropIfExists('tipos_vehiculo');
         Schema::dropIfExists('colores');
         Schema::dropIfExists('marcas');
     }

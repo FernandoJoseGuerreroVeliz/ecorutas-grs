@@ -3,6 +3,7 @@
 use App\Http\Controllers\Vehiculos\ColorController;
 use App\Http\Controllers\Vehiculos\MarcaController;
 use App\Http\Controllers\Vehiculos\ModeloController;
+use App\Http\Controllers\Vehiculos\TipoVehiculoController;
 use App\Http\Controllers\Vehiculos\VehiculoController;
 use Illuminate\Support\Facades\Route;
 
@@ -17,7 +18,7 @@ Route::prefix('vehiculos')->name('vehiculos.')->group(function () {
     Route::post('/', [VehiculoController::class, 'store'])->name('store');
     Route::get('/catalogos', [VehiculoController::class, 'catalogos'])->name('catalogos');
 
-    // Catálogos Base (Marcas, Modelos y Colores)
+    // Catálogos Base (Marcas, Modelos, Colores y Tipos de Vehículo)
     Route::post('/catalogos/marcas', [MarcaController::class, 'store'])->name('marcas.store');
     Route::put('/catalogos/marcas/{marca}', [MarcaController::class, 'update'])->name('marcas.update');
     Route::delete('/catalogos/marcas/{marca}', [MarcaController::class, 'destroy'])->name('marcas.destroy');
@@ -29,6 +30,10 @@ Route::prefix('vehiculos')->name('vehiculos.')->group(function () {
     Route::post('/catalogos/colores', [ColorController::class, 'store'])->name('colores.store');
     Route::put('/catalogos/colores/{color}', [ColorController::class, 'update'])->name('colores.update');
     Route::delete('/catalogos/colores/{color}', [ColorController::class, 'destroy'])->name('colores.destroy');
+
+    Route::post('/catalogos/tipos', [TipoVehiculoController::class, 'store'])->name('tipos.store');
+    Route::put('/catalogos/tipos/{tipo}', [TipoVehiculoController::class, 'update'])->name('tipos.update');
+    Route::delete('/catalogos/tipos/{tipo}', [TipoVehiculoController::class, 'destroy'])->name('tipos.destroy');
 
     // Gestión individual de imágenes de vehículos (1:N)
     Route::delete('/{vehiculo}/imagenes/{imagen}', [VehiculoController::class, 'destroyImagen'])->name('imagenes.destroy');

@@ -114,7 +114,7 @@
                 <span class="status-dot"></span>
                 <span>MÓDULO VEHÍCULOS / CATÁLOGOS BASE</span>
             </div>
-            <h1 class="banner-title">Catálogos de Marcas, Modelos y Colores</h1>
+            <h1 class="banner-title">Catálogos de Marcas, Modelos, Colores y Tipos</h1>
             <p class="banner-subtitle">Parámetros maestros y clasificaciones técnicas para el parque vehicular municipal</p>
         </div>
         <div class="banner-action" style="display: flex; gap: 0.65rem; flex-wrap: wrap;">
@@ -136,13 +136,19 @@
                 </svg>
                 <span>Nuevo Color</span>
             </button>
+            <button type="button" class="btn-iniciar-recorrido" id="btnOpenCreateTipo" style="background-color: #ffffff; color: #2E3B23; border: 1px solid #d5e0cd;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
+                </svg>
+                <span>Nuevo Tipo</span>
+            </button>
         </div>
     </div>
 
     <!-- Mensajes de Sesión -->
-    @if (session('success_marca') || session('success_modelo') || session('success_color'))
+    @if (session('success_marca') || session('success_modelo') || session('success_color') || session('success_tipo'))
         <div style="background-color: #dcfce7; border: 1px solid #86efac; color: #166534; padding: 0.85rem 1.25rem; border-radius: 12px; margin-bottom: 1.25rem; font-weight: 600; font-size: 0.9rem;">
-            {{ session('success_marca') ?? session('success_modelo') ?? session('success_color') }}
+            {{ session('success_marca') ?? session('success_modelo') ?? session('success_color') ?? session('success_tipo') }}
         </div>
     @endif
 
@@ -167,6 +173,9 @@
         </button>
         <button type="button" class="catalogos-tab-btn" id="tabBtnColores" onclick="switchCatalogTab('colores')">
             Colores de Identificación ({{ count($colores) }})
+        </button>
+        <button type="button" class="catalogos-tab-btn" id="tabBtnTipos" onclick="switchCatalogTab('tipos')">
+            Tipos de Vehículo ({{ count($tipos) }})
         </button>
     </div>
 
@@ -193,6 +202,7 @@
             <table class="catalogos-table">
                 <thead>
                     <tr>
+                        <th style="width: 70px;">Logo</th>
                         <th>Marca</th>
                         <th>País de Origen</th>
                         <th>Descripción</th>
@@ -204,6 +214,13 @@
                 <tbody>
                     @forelse ($marcas as $ma)
                         <tr>
+                            <td>
+                                @if ($ma->logo_url)
+                                    <img src="{{ $ma->logo_url }}" alt="{{ $ma->nombre }}" style="width: 44px; height: 32px; object-fit: contain; border-radius: 6px; border: 1px solid #edebe1; background: #ffffff; padding: 2px;">
+                                @else
+                                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 32px; border-radius: 6px; background: #f1f5f9; color: #94a3b8; font-size: 0.7rem; font-weight: 700;">N/A</span>
+                                @endif
+                            </td>
                             <td>
                                 <strong>{{ $ma->nombre }}</strong>
                             </td>
@@ -220,7 +237,7 @@
                                     <button
                                         type="button"
                                         class="btn-action-edit"
-                                        onclick="editarMarca({{ $ma->id }}, '{{ addslashes($ma->nombre) }}', '{{ addslashes($ma->pais ?? '') }}', '{{ addslashes($ma->descripcion ?? '') }}')"
+                                        onclick="editarMarca({{ $ma->id }}, '{{ addslashes($ma->nombre) }}', '{{ addslashes($ma->pais ?? '') }}', '{{ addslashes($ma->descripcion ?? '') }}', '{{ $ma->logo_url ? addslashes($ma->logo_url) : '' }}')"
                                     >
                                         Editar
                                     </button>
@@ -236,7 +253,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" style="text-align: center; color: #7A7A5C; padding: 2rem;">
+                            <td colspan="7" style="text-align: center; color: #7A7A5C; padding: 2rem;">
                                 No hay marcas registradas. Inicie agregando una nueva marca.
                             </td>
                         </tr>
@@ -397,6 +414,77 @@
         </div>
     </div>
 
+    <!-- SECCIÓN 4: TIPOS DE VEHÍCULO -->
+    <div id="tabContentTipos" class="app-card" style="padding: 1.25rem; display: none;">
+        <div class="card-header-styled space-between">
+            <div class="header-info-group">
+                <div class="card-icon-amber">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0" />
+                    </svg>
+                </div>
+                <div>
+                    <h2 class="card-title-text">Tipos de Vehículo Registrados</h2>
+                    <p class="card-subtitle-text">Clasificación operativa y funcional de las unidades de la flota</p>
+                </div>
+            </div>
+            <button type="button" class="btn-action-edit" onclick="document.getElementById('btnOpenCreateTipo').click();">
+                + Agregar Tipo
+            </button>
+        </div>
+
+        <div class="catalogos-table-wrap">
+            <table class="catalogos-table">
+                <thead>
+                    <tr>
+                        <th>Tipo de Vehículo</th>
+                        <th>Descripción</th>
+                        <th>Vehículos Asignados</th>
+                        <th style="text-align: right;">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse ($tipos as $t)
+                        <tr>
+                            <td>
+                                <strong>{{ $t->nombre }}</strong>
+                            </td>
+                            <td style="color: #7A7A5C;">{{ $t->descripcion ?? 'Sin descripción adicional' }}</td>
+                            <td>
+                                <span class="badge-count-pill">{{ $t->vehiculos_count }} vehículos</span>
+                            </td>
+                            <td style="text-align: right;">
+                                <div style="display: inline-flex; gap: 0.4rem;">
+                                    <button
+                                        type="button"
+                                        class="btn-action-edit"
+                                        onclick="editarTipo({{ $t->id }}, '{{ addslashes($t->nombre) }}', '{{ addslashes($t->descripcion ?? '') }}')"
+                                    >
+                                        Editar
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="btn-action-delete"
+                                        onclick="eliminarTipo({{ $t->id }}, '{{ addslashes($t->nombre) }}')"
+                                    >
+                                        Eliminar
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="4" style="text-align: center; color: #7A7A5C; padding: 2rem;">
+                                No hay tipos de vehículo registrados. Inicie agregando uno nuevo.
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
+
     <!-- MODAL CREAR / EDITAR MARCA -->
     <div class="modal-overlay" id="modalMarca" role="dialog" aria-modal="true">
         <div class="modal-dialog-large" style="max-width: 500px;">
@@ -414,7 +502,7 @@
                 </div>
                 <button type="button" class="btn-close-modal" onclick="closeModalDirect('modalMarca')">×</button>
             </div>
-            <form id="formMarca" method="POST" action="{{ route('vehiculos.marcas.store') }}">
+            <form id="formMarca" method="POST" action="{{ route('vehiculos.marcas.store') }}" enctype="multipart/form-data">
                 @csrf
                 <div id="methodMarca"></div>
                 <div class="modal-body-scroll" style="display: flex; flex-direction: column; gap: 1rem;">
@@ -425,6 +513,23 @@
                     <div class="form-group-custom">
                         <label for="marca_pais" class="form-label-custom">País de Origen</label>
                         <input type="text" id="marca_pais" name="pais" class="form-control-custom" placeholder="Ej: Suecia, Alemania, Japón">
+                    </div>
+                    <div class="form-group-custom">
+                        <label for="marca_logo" class="form-label-custom">Logotipo / Imagen de la Marca</label>
+                        <div style="display: flex; gap: 0.75rem; align-items: center;">
+                            <div id="marca_logo_preview_wrap" style="width: 52px; height: 42px; border-radius: 8px; border: 1px solid #d5e0cd; display: flex; align-items: center; justify-content: center; background: #fafaf8; overflow: hidden; flex-shrink: 0;">
+                                <img id="marca_logo_preview" src="" alt="Vista previa" style="max-width: 100%; max-height: 100%; object-fit: contain; display: none;">
+                                <span id="marca_logo_placeholder" style="font-size: 0.7rem; color: #94a3b8; font-weight: 600;">Logo</span>
+                            </div>
+                            <input type="file" id="marca_logo" name="logo" class="form-control-custom" accept="image/png,image/jpeg,image/jpg,image/webp,image/svg+xml" style="flex: 1;">
+                        </div>
+                        <small style="color: #7A7A5C; font-size: 0.75rem; margin-top: 0.25rem; display: block;">Formatos: PNG, JPG, WEBP, SVG (máx. 2MB)</small>
+                        <div id="marca_eliminar_logo_wrap" style="display: none; margin-top: 0.35rem;">
+                            <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; color: #dc2626; cursor: pointer;">
+                                <input type="checkbox" id="marca_eliminar_logo" name="eliminar_logo" value="1">
+                                <span>Eliminar logotipo actual</span>
+                            </label>
+                        </div>
                     </div>
                     <div class="form-group-custom">
                         <label for="marca_descripcion" class="form-label-custom">Descripción / Especialidad</label>
@@ -527,6 +632,45 @@
         </div>
     </div>
 
+    <!-- MODAL CREAR / EDITAR TIPO DE VEHÍCULO -->
+    <div class="modal-overlay" id="modalTipo" role="dialog" aria-modal="true">
+        <div class="modal-dialog-large" style="max-width: 500px;">
+            <div class="modal-header-styled">
+                <div class="modal-header-info">
+                    <div class="modal-header-icon">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h2 class="modal-title-text" id="modalTipoTitle">Nuevo Tipo de Vehículo</h2>
+                        <p class="modal-subtitle-text">Definición de clasificación vehicular</p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close-modal" onclick="closeModalDirect('modalTipo')">×</button>
+            </div>
+            <form id="formTipo" method="POST" action="{{ route('vehiculos.tipos.store') }}">
+                @csrf
+                <div id="methodTipo"></div>
+                <div class="modal-body-scroll" style="display: flex; flex-direction: column; gap: 1rem;">
+                    <div class="form-group-custom">
+                        <label for="tipo_nombre" class="form-label-custom">Nombre del Tipo <span class="req">*</span></label>
+                        <input type="text" id="tipo_nombre" name="nombre" class="form-control-custom" placeholder="Ej: Compactador 15m³, Barredora Mecánica" required>
+                    </div>
+                    <div class="form-group-custom">
+                        <label for="tipo_descripcion" class="form-label-custom">Descripción / Especificación</label>
+                        <textarea id="tipo_descripcion" name="descripcion" class="form-control-custom" rows="2" placeholder="Detalles de la función operativa del tipo de vehículo"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer-styled">
+                    <button type="button" class="btn-modal-cancel" onclick="closeModalDirect('modalTipo')">Cancelar</button>
+                    <button type="submit" class="btn-modal-submit">Guardar Tipo</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- MODAL DE CONFIRMACIÓN DE ELIMINACIÓN -->
     <div class="modal-overlay" id="modalConfirmDelete" role="dialog" aria-modal="true">
         <div class="modal-dialog-confirm">
@@ -555,23 +699,35 @@
         const btnMa = document.getElementById('tabBtnMarcas');
         const btnM = document.getElementById('tabBtnModelos');
         const btnC = document.getElementById('tabBtnColores');
+        const btnT = document.getElementById('tabBtnTipos');
         const contMa = document.getElementById('tabContentMarcas');
         const contM = document.getElementById('tabContentModelos');
         const contC = document.getElementById('tabContentColores');
+        const contT = document.getElementById('tabContentTipos');
 
-        [btnMa, btnM, btnC].forEach(b => b?.classList.remove('active'));
-        [contMa, contM, contC].forEach(c => { if(c) c.style.display = 'none'; });
+        [btnMa, btnM, btnC, btnT].forEach(b => b?.classList.remove('active'));
+        [contMa, contM, contC, contT].forEach(c => { if(c) c.style.display = 'none'; });
 
         if (tab === 'marcas') {
-            btnMa.classList.add('active');
-            contMa.style.display = 'block';
+            btnMa?.classList.add('active');
+            if (contMa) contMa.style.display = 'block';
         } else if (tab === 'modelos') {
-            btnM.classList.add('active');
-            contM.style.display = 'block';
-        } else {
-            btnC.classList.add('active');
-            contC.style.display = 'block';
+            btnM?.classList.add('active');
+            if (contM) contM.style.display = 'block';
+        } else if (tab === 'colores') {
+            btnC?.classList.add('active');
+            if (contC) contC.style.display = 'block';
+        } else if (tab === 'tipos') {
+            btnT?.classList.add('active');
+            if (contT) contT.style.display = 'block';
         }
+    }
+
+    // Activar pestaña según parámetro de URL (?tab=...)
+    const urlParams = new URLSearchParams(window.location.search);
+    const tabParam = urlParams.get('tab');
+    if (tabParam && ['marcas', 'modelos', 'colores', 'tipos'].includes(tabParam)) {
+        switchCatalogTab(tabParam);
     }
 
     function openModalDirect(id) {
@@ -585,16 +741,46 @@
     }
 
     // Modal Marca
+    const inputMarcaLogo = document.getElementById('marca_logo');
+    const previewMarcaLogo = document.getElementById('marca_logo_preview');
+    const placeholderMarcaLogo = document.getElementById('marca_logo_placeholder');
+    const wrapEliminarLogo = document.getElementById('marca_eliminar_logo_wrap');
+    const checkEliminarLogo = document.getElementById('marca_eliminar_logo');
+
+    if (inputMarcaLogo) {
+        inputMarcaLogo.addEventListener('change', function() {
+            if (this.files && this.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    if (previewMarcaLogo) {
+                        previewMarcaLogo.src = e.target.result;
+                        previewMarcaLogo.style.display = 'block';
+                    }
+                    if (placeholderMarcaLogo) placeholderMarcaLogo.style.display = 'none';
+                    if (checkEliminarLogo) checkEliminarLogo.checked = false;
+                };
+                reader.readAsDataURL(this.files[0]);
+            }
+        });
+    }
+
     document.getElementById('btnOpenCreateMarca')?.addEventListener('click', function () {
         const form = document.getElementById('formMarca');
         form.reset();
         form.action = "{{ route('vehiculos.marcas.store') }}";
         document.getElementById('methodMarca').innerHTML = '';
         document.getElementById('modalMarcaTitle').textContent = 'Nueva Marca';
+        if (previewMarcaLogo) {
+            previewMarcaLogo.src = '';
+            previewMarcaLogo.style.display = 'none';
+        }
+        if (placeholderMarcaLogo) placeholderMarcaLogo.style.display = 'block';
+        if (wrapEliminarLogo) wrapEliminarLogo.style.display = 'none';
+        if (checkEliminarLogo) checkEliminarLogo.checked = false;
         openModalDirect('modalMarca');
     });
 
-    function editarMarca(id, nombre, pais, descripcion) {
+    function editarMarca(id, nombre, pais, descripcion, logoUrl) {
         const form = document.getElementById('formMarca');
         form.action = `/vehiculos/catalogos/marcas/${id}`;
         document.getElementById('methodMarca').innerHTML = '<input type="hidden" name="_method" value="PUT">';
@@ -602,6 +788,26 @@
         document.getElementById('marca_nombre').value = nombre;
         document.getElementById('marca_pais').value = pais;
         document.getElementById('marca_descripcion').value = descripcion;
+
+        if (inputMarcaLogo) inputMarcaLogo.value = '';
+        if (checkEliminarLogo) checkEliminarLogo.checked = false;
+
+        if (logoUrl) {
+            if (previewMarcaLogo) {
+                previewMarcaLogo.src = logoUrl;
+                previewMarcaLogo.style.display = 'block';
+            }
+            if (placeholderMarcaLogo) placeholderMarcaLogo.style.display = 'none';
+            if (wrapEliminarLogo) wrapEliminarLogo.style.display = 'block';
+        } else {
+            if (previewMarcaLogo) {
+                previewMarcaLogo.src = '';
+                previewMarcaLogo.style.display = 'none';
+            }
+            if (placeholderMarcaLogo) placeholderMarcaLogo.style.display = 'block';
+            if (wrapEliminarLogo) wrapEliminarLogo.style.display = 'none';
+        }
+
         openModalDirect('modalMarca');
     }
 
@@ -684,6 +890,34 @@
         form.action = `/vehiculos/catalogos/colores/${id}`;
         document.getElementById('confirmDeleteTitle').textContent = '¿Eliminar Color?';
         document.getElementById('confirmDeleteDesc').innerHTML = `Está a punto de eliminar el color <strong>${nombre}</strong>. Solo es posible si no tiene vehículos asociados.`;
+        openModalDirect('modalConfirmDelete');
+    }
+
+    // Modal Tipo de Vehículo
+    document.getElementById('btnOpenCreateTipo')?.addEventListener('click', function () {
+        const form = document.getElementById('formTipo');
+        form.reset();
+        form.action = "{{ route('vehiculos.tipos.store') }}";
+        document.getElementById('methodTipo').innerHTML = '';
+        document.getElementById('modalTipoTitle').textContent = 'Nuevo Tipo de Vehículo';
+        openModalDirect('modalTipo');
+    });
+
+    function editarTipo(id, nombre, descripcion) {
+        const form = document.getElementById('formTipo');
+        form.action = `/vehiculos/catalogos/tipos/${id}`;
+        document.getElementById('methodTipo').innerHTML = '<input type="hidden" name="_method" value="PUT">';
+        document.getElementById('modalTipoTitle').textContent = `Editar Tipo: ${nombre}`;
+        document.getElementById('tipo_nombre').value = nombre;
+        document.getElementById('tipo_descripcion').value = descripcion;
+        openModalDirect('modalTipo');
+    }
+
+    function eliminarTipo(id, nombre) {
+        const form = document.getElementById('formConfirmDelete');
+        form.action = `/vehiculos/catalogos/tipos/${id}`;
+        document.getElementById('confirmDeleteTitle').textContent = '¿Eliminar Tipo de Vehículo?';
+        document.getElementById('confirmDeleteDesc').innerHTML = `Está a punto de eliminar el tipo <strong>${nombre}</strong>. Solo es posible si no tiene vehículos asociados.`;
         openModalDirect('modalConfirmDelete');
     }
 

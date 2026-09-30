@@ -27,6 +27,7 @@ class Vehiculo extends Model
         'modelo',
         'color_id',
         'color',
+        'tipo_id',
         'tipo',
         'anio',
         'capacidad',
@@ -41,14 +42,18 @@ class Vehiculo extends Model
         'modelo_nombre',
         'color_nombre',
         'color_hex',
+        'tipo_nombre',
     ];
 
     protected static function booted(): void
     {
         static::creating(function (Vehiculo $vehiculo): void {
             if (empty($vehiculo->codigo)) {
-                $nextId = (static::max('id') ?? 0) + 1;
-                $vehiculo->codigo = sprintf('V-%03d', $nextId);
+                $num = (static::max('id') ?? 0) + 1;
+                do {
+                    $code = sprintf('V-%03d', $num++);
+                } while (static::where('codigo', $code)->exists());
+                $vehiculo->codigo = $code;
             }
             if (empty($vehiculo->estado)) {
                 $vehiculo->estado = 'Disponible';
@@ -77,6 +82,18 @@ class Vehiculo extends Model
     public function colorRelacion(): BelongsTo
     {
         return $this->belongsTo(Color::class, 'color_id');
+    }
+
+    public function tipoRelacion(): BelongsTo
+    {
+        return $this->belongsTo(TipoVehiculo::class, 'tipo_id');
+    }
+
+    protected function tipoNombre(): Attribute
+    {
+        return Attribute::make(
+            get: fn () => $this->tipoRelacion?->nombre ?? $this->tipo ?? 'Compactador de Residuos',
+        );
     }
 
     protected function modeloNombre(): Attribute

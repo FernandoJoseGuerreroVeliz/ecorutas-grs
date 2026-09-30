@@ -7,6 +7,7 @@ use App\Models\Marca;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class MarcaController extends Controller
 {
@@ -16,7 +17,12 @@ class MarcaController extends Controller
             'nombre' => ['required', 'string', 'max:80', 'unique:marcas,nombre'],
             'pais' => ['nullable', 'string', 'max:60'],
             'descripcion' => ['nullable', 'string', 'max:255'],
+            'logo' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp,svg', 'max:2048'],
         ]);
+
+        if ($request->hasFile('logo')) {
+            $validated['logo'] = $request->file('logo')->store('images/marcas', 'public');
+        }
 
         $marca = Marca::create($validated);
 
@@ -37,7 +43,17 @@ class MarcaController extends Controller
             'nombre' => ['required', 'string', 'max:80', 'unique:marcas,nombre,'.$marca->id],
             'pais' => ['nullable', 'string', 'max:60'],
             'descripcion' => ['nullable', 'string', 'max:255'],
+            'logo' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp,svg', 'max:2048'],
+            'eliminar_logo' => ['nullable', 'boolean'],
         ]);
+
+        if ($request->boolean('eliminar_logo') && $marca->logo) {
+            $this->borrarLogoArchivo($marca->logo);
+            $validated['logo'] = null;
+        } elseif ($request->hasFile('logo')) {
+            $this->borrarLogoArchivo($marca->logo);
+            $validated['logo'] = $request->file('logo')->store('images/marcas', 'public');
+        }
 
         $marca->update($validated);
 
@@ -63,6 +79,7 @@ class MarcaController extends Controller
             return redirect()->route('vehiculos.catalogos')->withErrors(['marca' => $msg]);
         }
 
+        $this->borrarLogoArchivo($marca->logo);
         $marca->delete();
 
         if ($request->wantsJson()) {
@@ -73,5 +90,12 @@ class MarcaController extends Controller
         }
 
         return redirect()->route('vehiculos.catalogos')->with('success_marca', 'Marca eliminada correctamente.');
+    }
+
+    private function borrarLogoArchivo(?string $path): void
+    {
+        if ($path && str_starts_with($path, 'images/marcas/') && Storage::disk('public')->exists($path)) {
+            Storage::disk('public')->delete($path);
+        }
     }
 }

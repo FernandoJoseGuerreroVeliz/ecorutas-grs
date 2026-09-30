@@ -97,7 +97,7 @@
                 class="vehiculo-card"
                 data-id="{{ $vehiculo->id }}"
                 data-status="{{ $vehiculo->estado }}"
-                data-search="{{ $vehiculo->codigo }} {{ $vehiculo->placa }} {{ $vehiculo->modelo_nombre }} {{ $vehiculo->tipo }} {{ $vehiculo->color_nombre }}"
+                data-search="{{ $vehiculo->codigo }} {{ $vehiculo->placa }} {{ $vehiculo->modelo_nombre }} {{ $vehiculo->tipo_nombre }} {{ $vehiculo->color_nombre }}"
             >
                 <!-- Cabecera de la Tarjeta con Foto y Badges -->
                 <div class="vehiculo-card-cover">
@@ -125,7 +125,7 @@
 
                     <!-- Subtítulo -->
                     <div class="vehiculo-card-subtitle">
-                        {{ $vehiculo->tipo ?? 'Compactador de Residuos' }} • Año {{ $vehiculo->anio ?? 2024 }}
+                        {{ $vehiculo->tipo_nombre }} • Año {{ $vehiculo->anio ?? date('Y') }}
                     </div>
 
                     <!-- Detalles del Vehículo (Color e Información Técnica) -->
@@ -195,6 +195,9 @@
                                         alt="Foto vehículo"
                                         onerror="this.src='{{ asset('storage/images/default-vehicle.jpg') }}'"
                                     >
+                                    @if($img->es_principal)
+                                        <span class="card-thumb-principal-star" title="Foto de Portada">★</span>
+                                    @endif
                                 </div>
                             @empty
                                 <div class="vehiculo-thumb-preview" title="Foto oficial por defecto">
@@ -293,6 +296,7 @@
                 <div id="modalMethodContainer"></div>
                 <input type="hidden" name="vehiculo_id" id="field_id">
                 <input type="hidden" name="set_principal_imagen_id" id="field_set_principal_imagen_id" value="">
+                <input type="hidden" name="principal_imagen_index" id="field_principal_imagen_index" value="0">
 
                 <div class="modal-body-scroll">
                     <div class="modal-form-grid">
@@ -307,8 +311,9 @@
                                         id="field_codigo"
                                         name="codigo"
                                         class="form-control-custom"
-                                        placeholder="Ej: V-001 (Automático)"
+                                        placeholder="Ej: V-001 (Automático si está vacío)"
                                         autocomplete="off"
+                                        style="text-transform: uppercase;"
                                     >
                                 </div>
                                 <div class="form-group-custom">
@@ -318,9 +323,12 @@
                                         id="field_placa"
                                         name="placa"
                                         class="form-control-custom"
-                                        placeholder="Ej: EAB-123"
+                                        placeholder="Ej: EAB-123 (XXXXXX, XX-XXXX, XXX-XXX)"
                                         required
                                         autocomplete="off"
+                                        style="text-transform: uppercase;"
+                                        pattern="^([A-Za-z0-9]{6}|[A-Za-z0-9]{2}-[A-Za-z0-9]{4}|[A-Za-z0-9]{3}-[A-Za-z0-9]{3})$"
+                                        title="Formatos válidos: XXXXXX, XX-XXXX o XXX-XXX"
                                     >
                                 </div>
                             </div>
@@ -330,7 +338,7 @@
                                 <div class="form-group-custom">
                                     <div class="form-label-header-flex">
                                         <label for="field_modelo_id" class="form-label-custom">Modelo de la Flota <span class="req">*</span></label>
-                                        <a href="{{ route('vehiculos.catalogos') }}" target="_blank" class="link-manage-catalog">+ Gestionar</a>
+                                        <a href="{{ route('vehiculos.catalogos') }}?tab=modelos" target="_blank" class="link-manage-catalog">+ Gestionar</a>
                                     </div>
                                     <select id="field_modelo_id" name="modelo_id" class="form-control-custom" required>
                                         <option value="">-- Seleccionar modelo --</option>
@@ -345,7 +353,7 @@
                                 <div class="form-group-custom">
                                     <div class="form-label-header-flex">
                                         <label class="form-label-custom">Color de Identificación <span class="req">*</span></label>
-                                        <a href="{{ route('vehiculos.catalogos') }}" target="_blank" class="link-manage-catalog">+ Gestionar</a>
+                                        <a href="{{ route('vehiculos.catalogos') }}?tab=colores" target="_blank" class="link-manage-catalog">+ Gestionar</a>
                                     </div>
                                     <div class="custom-color-select" id="customColorSelect">
                                         <input type="hidden" name="color_id" id="field_color_id" value="">
@@ -381,15 +389,15 @@
                             <!-- Fila 3: Tipo de Vehículo | Año de Fabricación -->
                             <div class="form-row-two">
                                 <div class="form-group-custom">
-                                    <label for="field_tipo" class="form-label-custom">Tipo de Vehículo</label>
-                                    <select id="field_tipo" name="tipo" class="form-control-custom">
-                                        <option value="Compactador de Residuos 15m³">Compactador 15m³</option>
-                                        <option value="Compactador de Residuos 12m³">Compactador 12m³</option>
-                                        <option value="Compactador de Residuos 10m³">Compactador 10m³</option>
-                                        <option value="Unidad Barredora Mecánica">Barredora Mecánica</option>
-                                        <option value="Camión Cisterna de Lavado">Camión Cisterna</option>
-                                        <option value="Camioneta de Supervisión">Camioneta Supervisión</option>
-                                        <option value="Furgón de Reciclaje">Furgón Reciclaje</option>
+                                    <div class="form-label-header-flex">
+                                        <label for="field_tipo_id" class="form-label-custom">Tipo de Vehículo</label>
+                                        <a href="{{ route('vehiculos.catalogos') }}?tab=tipos" target="_blank" class="link-manage-catalog">+ Gestionar</a>
+                                    </div>
+                                    <select id="field_tipo_id" name="tipo_id" class="form-control-custom">
+                                        <option value="">-- Seleccionar tipo --</option>
+                                        @foreach ($tipos as $t)
+                                            <option value="{{ $t->id }}">{{ $t->nombre }}</option>
+                                        @endforeach
                                     </select>
                                 </div>
                                 <div class="form-group-custom">
@@ -399,9 +407,9 @@
                                         id="field_anio"
                                         name="anio"
                                         class="form-control-custom"
-                                        placeholder="Ej: 2024"
-                                        min="1990"
-                                        max="2035"
+                                        placeholder="Ej: {{ date('Y') }}"
+                                        min="1950"
+                                        max="{{ date('Y') }}"
                                         value="{{ date('Y') }}"
                                     >
                                 </div>
@@ -444,7 +452,7 @@
                                 </div>
 
                                 <!-- Contenedor Grande de Imagen -->
-                                <div class="image-preview-box">
+                                <div class="image-preview-box" id="modalImagePreviewBox">
                                     <img
                                         id="modalImagePreview"
                                         class="image-preview-element"
@@ -452,6 +460,20 @@
                                         alt="Vista previa del vehículo"
                                         onerror="this.src='{{ asset('storage/images/default-vehicle.jpg') }}'"
                                     >
+                                    <div class="preview-actions-overlay" id="previewActionsOverlay">
+                                        <button type="button" class="btn-make-cover" id="btnMakeCover" style="display: none;">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 20 20" fill="currentColor">
+                                                <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                                            </svg>
+                                            <span>Establecer como Portada</span>
+                                        </button>
+                                        <div class="badge-current-cover" id="badgeCurrentCover" style="display: none;">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 20 20" fill="currentColor">
+                                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+                                            </svg>
+                                            <span>Foto de Portada Actual</span>
+                                        </div>
+                                    </div>
                                 </div>
 
                                 <!-- Galería de Fotos del Vehículo (Múltiples) -->
