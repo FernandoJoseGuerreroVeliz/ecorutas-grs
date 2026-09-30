@@ -49,6 +49,12 @@
                 </div>
             @endif
 
+            <div id="clientErrorBox" class="alert-error" style="display: none;">
+                <ul>
+                    <li id="clientErrorMessage"></li>
+                </ul>
+            </div>
+
             <form id="registerForm" method="POST" action="{{ Route::has('register.submit') ? route('register.submit') : url('/register') }}" class="login-form">
                 @csrf
 

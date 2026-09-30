@@ -61,6 +61,23 @@
         ?
     </button>
 
+    <!-- Modal Global del Sistema (Reemplazo de alert() y confirm() del navegador) -->
+    <div class="modal-overlay" id="globalAppModal" role="dialog" aria-modal="true" style="z-index: 2500;">
+        <div class="modal-dialog-confirm" style="max-width: 440px;">
+            <div class="confirm-icon-wrap" id="globalAppModalIconWrap">
+                <svg id="globalAppModalIcon" xmlns="http://www.w3.org/2000/svg" width="28" height="28" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+            </div>
+            <h3 class="confirm-title" id="globalAppModalTitle">Información</h3>
+            <p class="confirm-desc" id="globalAppModalMessage">Mensaje del sistema</p>
+            <div class="confirm-actions-row" id="globalAppModalActions">
+                <button type="button" class="btn-modal-cancel" id="btnGlobalAppModalCancel" style="display: none;">Cancelar</button>
+                <button type="button" class="btn-modal-submit" id="btnGlobalAppModalAccept">Entendido</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Scripts adicionales por página -->
     @stack('scripts')
 </body>

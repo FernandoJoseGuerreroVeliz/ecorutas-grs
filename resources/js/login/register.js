@@ -32,11 +32,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (registerForm) {
         registerForm.addEventListener('submit', (e) => {
+            const errorBox = document.getElementById('clientErrorBox');
+            const errorMsg = document.getElementById('clientErrorMessage');
+
             if (password && passwordConfirmation && password.value !== passwordConfirmation.value) {
                 e.preventDefault();
-                alert('Las contraseñas no coinciden. Por favor verifícalas.');
+                if (errorBox && errorMsg) {
+                    errorMsg.textContent = 'Las contraseñas no coinciden. Por favor verifícalas.';
+                    errorBox.style.display = 'block';
+                }
                 passwordConfirmation.focus();
                 return;
+            }
+
+            if (errorBox) {
+                errorBox.style.display = 'none';
             }
 
             if (submitBtn) {

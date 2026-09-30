@@ -28,7 +28,7 @@ Dónde trabajar:
             <p class="banner-subtitle">Padrón de conductores, ayudantes de recojo y cuadrillas operativas</p>
         </div>
         <div class="banner-action">
-            <button type="button" class="btn-iniciar-recorrido" onclick="alert('Formulario de nuevo trabajador')">
+            <button type="button" class="btn-iniciar-recorrido" onclick="mostrarAppModal({ title: 'Gestión de Personal', message: 'El módulo para registrar un nuevo trabajador está en fase de vinculación con la base de datos.', type: 'info' })">
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/>
                 </svg>

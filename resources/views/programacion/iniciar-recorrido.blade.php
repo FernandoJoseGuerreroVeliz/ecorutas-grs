@@ -37,7 +37,7 @@ Dónde trabajar:
         <p style="color: var(--text-subtitles); line-height: 1.6; margin-bottom: 1.5rem;">
             Antes de confirmar la salida, verifique que la cuadrilla asignada haya marcado asistencia en el sistema.
         </p>
-        <button type="button" class="btn-iniciar-recorrido" onclick="alert('Recorrido iniciado correctamente. GPS transmitiendo.')">
+        <button type="button" class="btn-iniciar-recorrido" onclick="mostrarAppModal({ title: 'Despacho de Unidad Confirmado', message: 'El recorrido ha sido iniciado correctamente y la unidad GPS se encuentra transmitiendo en tiempo real.', type: 'success' })">
             <span>Confirmar y Despachar Unidad</span>
         </button>
     </div>

@@ -226,11 +226,134 @@ document.addEventListener('DOMContentLoaded', function () {
     function closeModal(modal) {
         if (!modal) return;
         modal.classList.remove('active');
-        document.body.style.overflow = '';
+        if (!document.querySelector('.modal-overlay.active')) {
+            document.body.style.overflow = '';
+        }
         if (customColorSelect) {
             customColorSelect.classList.remove('is-open');
             customColorTrigger?.setAttribute('aria-expanded', 'false');
         }
+    }
+
+    // Modal de confirmación para fotografías
+    const modalConfirmFoto = document.getElementById('modalConfirmFoto');
+    const confirmFotoTitle = document.getElementById('confirmFotoTitle');
+    const confirmFotoDesc = document.getElementById('confirmFotoDesc');
+    const btnCancelConfirmFoto = document.getElementById('btnCancelConfirmFoto');
+    const btnAcceptConfirmFoto = document.getElementById('btnAcceptConfirmFoto');
+    let onConfirmFotoCallback = null;
+
+    function abrirModalConfirmFoto({ title, desc, btnText = 'Sí, eliminar', isDanger = true, onConfirm }) {
+        if (!modalConfirmFoto) {
+            if (typeof onConfirm === 'function') onConfirm();
+            return;
+        }
+        if (confirmFotoTitle) confirmFotoTitle.textContent = title;
+        if (confirmFotoDesc) confirmFotoDesc.textContent = desc;
+        if (btnAcceptConfirmFoto) {
+            btnAcceptConfirmFoto.textContent = btnText;
+            btnAcceptConfirmFoto.className = isDanger ? 'btn-confirm-delete' : 'btn-modal-submit';
+        }
+        onConfirmFotoCallback = onConfirm;
+        openModal(modalConfirmFoto);
+    }
+
+    if (btnCancelConfirmFoto) {
+        btnCancelConfirmFoto.addEventListener('click', () => {
+            closeModal(modalConfirmFoto);
+            onConfirmFotoCallback = null;
+        });
+    }
+
+    if (btnAcceptConfirmFoto) {
+        btnAcceptConfirmFoto.addEventListener('click', () => {
+            const callback = onConfirmFotoCallback;
+            onConfirmFotoCallback = null;
+            closeModal(modalConfirmFoto);
+            if (typeof callback === 'function') {
+                callback();
+            }
+        });
+    }
+
+    // Modal de confirmación para cambio de estado operativo
+    const modalConfirmEstado = document.getElementById('modalConfirmEstado');
+    const confirmEstadoTitle = document.getElementById('confirmEstadoTitle');
+    const confirmEstadoDesc = document.getElementById('confirmEstadoDesc');
+    const confirmEstadoIconWrap = document.getElementById('confirmEstadoIconWrap');
+    const btnCancelConfirmEstado = document.getElementById('btnCancelConfirmEstado');
+    const btnAcceptConfirmEstado = document.getElementById('btnAcceptConfirmEstado');
+    let onConfirmEstadoCallback = null;
+
+    function abrirModalConfirmEstado({ title, desc, nuevoEstado, onConfirm }) {
+        if (!modalConfirmEstado) {
+            if (typeof onConfirm === 'function') onConfirm();
+            return;
+        }
+
+        if (confirmEstadoTitle) confirmEstadoTitle.textContent = title || '¿Cambiar estado operativo?';
+        if (confirmEstadoDesc) confirmEstadoDesc.innerHTML = desc;
+
+        if (confirmEstadoIconWrap) {
+            if (nuevoEstado === 'Disponible') {
+                confirmEstadoIconWrap.style.backgroundColor = '#dcfce7';
+                confirmEstadoIconWrap.style.color = '#16a34a';
+                confirmEstadoIconWrap.innerHTML = `
+                    <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
+                    </svg>
+                `;
+            } else if (nuevoEstado === 'En recorrido') {
+                confirmEstadoIconWrap.style.backgroundColor = '#dbeafe';
+                confirmEstadoIconWrap.style.color = '#2563eb';
+                confirmEstadoIconWrap.innerHTML = `
+                    <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                    </svg>
+                `;
+            } else {
+                confirmEstadoIconWrap.style.backgroundColor = '#fef3c7';
+                confirmEstadoIconWrap.style.color = '#d97706';
+                confirmEstadoIconWrap.innerHTML = `
+                    <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                `;
+            }
+        }
+
+        if (btnAcceptConfirmEstado) {
+            btnAcceptConfirmEstado.textContent = `Cambiar a ${nuevoEstado}`;
+            if (nuevoEstado === 'Disponible') {
+                btnAcceptConfirmEstado.style.backgroundColor = '#16a34a';
+            } else if (nuevoEstado === 'En recorrido') {
+                btnAcceptConfirmEstado.style.backgroundColor = '#2563eb';
+            } else {
+                btnAcceptConfirmEstado.style.backgroundColor = '#d97706';
+            }
+        }
+
+        onConfirmEstadoCallback = onConfirm;
+        openModal(modalConfirmEstado);
+    }
+
+    if (btnCancelConfirmEstado) {
+        btnCancelConfirmEstado.addEventListener('click', () => {
+            closeModal(modalConfirmEstado);
+            onConfirmEstadoCallback = null;
+        });
+    }
+
+    if (btnAcceptConfirmEstado) {
+        btnAcceptConfirmEstado.addEventListener('click', () => {
+            const callback = onConfirmEstadoCallback;
+            onConfirmEstadoCallback = null;
+            closeModal(modalConfirmEstado);
+            if (typeof callback === 'function') {
+                callback();
+            }
+        });
     }
 
     function resetFormToCreate() {
@@ -313,14 +436,25 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
-        // Cambio rápido de estado operativo
+        // Cambio rápido de estado operativo con confirmación previa
         const statusBtn = e.target.closest('.btn-status-switch');
         if (statusBtn && !statusBtn.disabled) {
             const card = statusBtn.closest('.vehiculo-card');
             const vehiculoId = card.getAttribute('data-id');
+            const estadoActual = card.getAttribute('data-status');
             const nuevoEstado = statusBtn.getAttribute('data-status-target');
 
-            actualizarEstadoVehiculo(card, vehiculoId, nuevoEstado);
+            if (estadoActual === nuevoEstado) return;
+
+            const placaBadge = card.querySelector('.vehiculo-badge-placa')?.textContent?.replace('Placa:', '')?.trim() || '';
+            const modeloText = card.querySelector('.vehiculo-card-title')?.textContent?.trim() || '';
+
+            abrirModalConfirmEstado({
+                title: '¿Cambiar estado operativo?',
+                desc: `¿Desea cambiar el estado del vehículo <strong>${placaBadge}</strong>${modeloText ? ` (${modeloText})` : ''} de <strong>${estadoActual}</strong> a <strong>${nuevoEstado}</strong>?`,
+                nuevoEstado: nuevoEstado,
+                onConfirm: () => actualizarEstadoVehiculo(card, vehiculoId, nuevoEstado)
+            });
             return;
         }
 
@@ -528,23 +662,29 @@ document.addEventListener('DOMContentLoaded', function () {
         const targetImg = currentVehicleImages.find(im => im.id == imagenId);
         if (!targetImg) return;
 
-        if (!confirm('¿Desea eliminar esta fotografía del vehículo?')) return;
+        abrirModalConfirmFoto({
+            title: '¿Eliminar fotografía?',
+            desc: '¿Está seguro de que desea retirar esta fotografía del vehículo? Esta acción no se puede deshacer.',
+            btnText: 'Sí, eliminar',
+            isDanger: true,
+            onConfirm: () => {
+                if (String(targetImg.id).startsWith('temp_') || !currentActiveVehiculoId) {
+                    currentVehicleImages = currentVehicleImages.filter(im => im.id !== targetImg.id);
+                    if (targetImg.es_principal && currentVehicleImages.length > 0) {
+                        currentVehicleImages[0].es_principal = true;
+                    }
+                    if (currentPreviewedImage && currentPreviewedImage.id === targetImg.id) {
+                        currentPreviewedImage = currentVehicleImages.find(im => im.es_principal) || currentVehicleImages[0] || null;
+                    }
+                    renderModalGalleryTray();
+                    updatePreviewDisplay();
+                    mostrarToast('Fotografía retirada.', 'success');
+                    return;
+                }
 
-        if (String(targetImg.id).startsWith('temp_') || !currentActiveVehiculoId) {
-            currentVehicleImages = currentVehicleImages.filter(im => im.id !== targetImg.id);
-            if (targetImg.es_principal && currentVehicleImages.length > 0) {
-                currentVehicleImages[0].es_principal = true;
+                eliminarFotoVehiculo(currentActiveVehiculoId, targetImg.id);
             }
-            if (currentPreviewedImage && currentPreviewedImage.id === targetImg.id) {
-                currentPreviewedImage = currentVehicleImages.find(im => im.es_principal) || currentVehicleImages[0] || null;
-            }
-            renderModalGalleryTray();
-            updatePreviewDisplay();
-            mostrarToast('Fotografía retirada.', 'success');
-            return;
-        }
-
-        eliminarFotoVehiculo(currentActiveVehiculoId, targetImg.id);
+        });
     }
 
     function eliminarFotoVehiculo(vehiculoId, imagenId) {
@@ -737,45 +877,65 @@ document.addEventListener('DOMContentLoaded', function () {
 
     if (btnResetDefaultImg) {
         btnResetDefaultImg.addEventListener('click', function () {
-            if (!confirm('¿Desea restablecer las fotografías a la oficial por defecto?')) return;
-            if (inputImagenes) inputImagenes.value = '';
+            abrirModalConfirmFoto({
+                title: '¿Restablecer fotografías?',
+                desc: '¿Desea restablecer las fotografías a la oficial por defecto? Se removerán las imágenes personalizadas asignadas a este vehículo.',
+                btnText: 'Sí, restablecer',
+                isDanger: true,
+                onConfirm: () => {
+                    if (inputImagenes) inputImagenes.value = '';
 
-            if (currentActiveVehiculoId && currentVehicleImages.length > 0) {
-                const deletePromises = currentVehicleImages
-                    .filter(im => !String(im.id).startsWith('temp_'))
-                    .map(im => fetch(`/vehiculos/${currentActiveVehiculoId}/imagenes/${im.id}`, {
-                        method: 'DELETE',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Accept': 'application/json',
-                            'X-CSRF-TOKEN': csrfToken,
-                            'X-Requested-With': 'XMLHttpRequest'
-                        }
-                    }));
+                    if (currentActiveVehiculoId && currentVehicleImages.length > 0) {
+                        const deletePromises = currentVehicleImages
+                            .filter(im => !String(im.id).startsWith('temp_'))
+                            .map(im => fetch(`/vehiculos/${currentActiveVehiculoId}/imagenes/${im.id}`, {
+                                method: 'DELETE',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'Accept': 'application/json',
+                                    'X-CSRF-TOKEN': csrfToken,
+                                    'X-Requested-With': 'XMLHttpRequest'
+                                }
+                            }));
 
-                Promise.all(deletePromises).then(() => {
-                    currentVehicleImages = [];
-                    currentPreviewedImage = null;
-                    renderModalGalleryTray();
-                    updatePreviewDisplay();
-                    actualizarTarjetaVehiculoGaleria(currentActiveVehiculoId, defaultImageUrl, 0);
-                    mostrarToast('Fotografías restablecidas a la oficial.', 'success');
-                });
-            } else {
-                currentVehicleImages = [];
-                currentPreviewedImage = null;
-                renderModalGalleryTray();
-                updatePreviewDisplay();
-                mostrarToast('Fotografía restablecida a la oficial por defecto.', 'success');
-            }
+                        Promise.all(deletePromises).then(() => {
+                            currentVehicleImages = [];
+                            currentPreviewedImage = null;
+                            renderModalGalleryTray();
+                            updatePreviewDisplay();
+                            actualizarTarjetaVehiculoGaleria(currentActiveVehiculoId, defaultImageUrl, 0);
+                            mostrarToast('Fotografías restablecidas a la oficial.', 'success');
+                        });
+                    } else {
+                        currentVehicleImages = [];
+                        currentPreviewedImage = null;
+                        renderModalGalleryTray();
+                        updatePreviewDisplay();
+                        mostrarToast('Fotografía restablecida a la oficial por defecto.', 'success');
+                    }
+                }
+            });
         });
     }
 
     // Cerrar con Escape
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') {
+            if (modalConfirmFoto && modalConfirmFoto.classList.contains('active')) {
+                closeModal(modalConfirmFoto);
+                onConfirmFotoCallback = null;
+                return;
+            }
+            if (modalConfirmEstado && modalConfirmEstado.classList.contains('active')) {
+                closeModal(modalConfirmEstado);
+                onConfirmEstadoCallback = null;
+                return;
+            }
+            if (modalDelete && modalDelete.classList.contains('active')) {
+                closeModal(modalDelete);
+                return;
+            }
             closeModal(modalVehiculo);
-            closeModal(modalDelete);
         }
     });
 

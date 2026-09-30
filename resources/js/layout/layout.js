@@ -120,26 +120,141 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // ==========================================================================
-    // Interactive Buttons
+    // Interactive Buttons y Modal Global
     // ==========================================================================
+    window.mostrarAppModal = function ({
+        title = 'Información',
+        message = '',
+        type = 'info',
+        confirmText = 'Entendido',
+        cancelText = null,
+        onConfirm = null,
+        onCancel = null
+    } = {}) {
+        const modal = document.getElementById('globalAppModal');
+        if (!modal) {
+            console.log(message);
+            return;
+        }
+
+        const titleEl = document.getElementById('globalAppModalTitle');
+        const msgEl = document.getElementById('globalAppModalMessage');
+        const iconWrap = document.getElementById('globalAppModalIconWrap');
+        const btnCancel = document.getElementById('btnGlobalAppModalCancel');
+        const btnAccept = document.getElementById('btnGlobalAppModalAccept');
+
+        if (titleEl) titleEl.textContent = title;
+        if (msgEl) msgEl.textContent = message;
+
+        if (iconWrap) {
+            if (type === 'danger') {
+                iconWrap.style.backgroundColor = '#fee2e2';
+                iconWrap.style.color = '#dc2626';
+                iconWrap.innerHTML = `
+                    <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                `;
+            } else if (type === 'success') {
+                iconWrap.style.backgroundColor = '#dcfce7';
+                iconWrap.style.color = '#16a34a';
+                iconWrap.innerHTML = `
+                    <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
+                    </svg>
+                `;
+            } else if (type === 'warning') {
+                iconWrap.style.backgroundColor = '#fef3c7';
+                iconWrap.style.color = '#d97706';
+                iconWrap.innerHTML = `
+                    <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                `;
+            } else {
+                iconWrap.style.backgroundColor = '#f1f7ed';
+                iconWrap.style.color = '#2E3B23';
+                iconWrap.innerHTML = `
+                    <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                `;
+            }
+        }
+
+        if (btnAccept) {
+            btnAccept.textContent = confirmText;
+            btnAccept.className = (type === 'danger') ? 'btn-confirm-delete' : 'btn-modal-submit';
+            btnAccept.onclick = () => {
+                modal.classList.remove('active');
+                if (typeof onConfirm === 'function') onConfirm();
+            };
+        }
+
+        if (btnCancel) {
+            if (cancelText) {
+                btnCancel.textContent = cancelText;
+                btnCancel.style.display = 'inline-block';
+                btnCancel.onclick = () => {
+                    modal.classList.remove('active');
+                    if (typeof onCancel === 'function') onCancel();
+                };
+            } else {
+                btnCancel.style.display = 'none';
+            }
+        }
+
+        modal.classList.add('active');
+    };
+
+    const globalAppModal = document.getElementById('globalAppModal');
+    if (globalAppModal) {
+        globalAppModal.addEventListener('click', (e) => {
+            if (e.target === globalAppModal) {
+                globalAppModal.classList.remove('active');
+            }
+        });
+    }
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && globalAppModal && globalAppModal.classList.contains('active')) {
+            globalAppModal.classList.remove('active');
+        }
+    });
+
     const btnMarcacion = document.getElementById('btnMarcacionDiaria');
     if (btnMarcacion) {
         btnMarcacion.addEventListener('click', () => {
-            alert('Marcación Diaria registrada correctamente para el turno actual.');
+            window.mostrarAppModal({
+                title: 'Marcación Diaria',
+                message: 'Marcación diaria registrada correctamente para el turno actual de la jornada.',
+                type: 'success',
+                confirmText: 'Aceptar'
+            });
         });
     }
 
     const btnIniciarRecorrido = document.getElementById('btnIniciarRecorrido');
     if (btnIniciarRecorrido) {
         btnIniciarRecorrido.addEventListener('click', () => {
-            alert('Iniciando recorrido del día en Sector Chiclayo Centro...');
+            window.mostrarAppModal({
+                title: 'Iniciar Recorrido',
+                message: 'Iniciando recorrido programado en Sector Chiclayo Centro. Transmisión GPS activada.',
+                type: 'info',
+                confirmText: 'Entendido'
+            });
         });
     }
 
     const floatingHelpBtn = document.getElementById('floatingHelpBtn');
     if (floatingHelpBtn) {
         floatingHelpBtn.addEventListener('click', () => {
-            alert('Centro de Ayuda EcoRutas: Monitoreo en tiempo real y asistencia técnica.');
+            window.mostrarAppModal({
+                title: 'Centro de Asistencia EcoRutas',
+                message: 'Monitoreo en tiempo real, gestión de flota, reportes e incidencias operativas del servicio municipal.',
+                type: 'info',
+                confirmText: 'Entendido'
+            });
         });
     }
 
