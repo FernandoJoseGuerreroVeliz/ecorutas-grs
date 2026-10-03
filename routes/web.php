@@ -7,6 +7,23 @@ Route::get('/', function () {
     return auth()->check() ? redirect()->route('dashboard') : redirect()->route('login');
 });
 
+// Ruta pública para servir imágenes por defecto o estáticas de storage si no existe symlink
+Route::get('/storage/images/{filename}', function (string $filename) {
+    $paths = [
+        storage_path('app/public/images/'.$filename),
+        storage_path('images/'.$filename),
+        public_path('images/'.$filename),
+    ];
+
+    foreach ($paths as $path) {
+        if (file_exists($path)) {
+            return response()->file($path);
+        }
+    }
+
+    abort(404);
+})->where('filename', '[A-Za-z0-9_\-\.]+');
+
 // Rutas protegidas que requieren autenticación
 Route::middleware('auth')->group(function () {
     Route::get('/dashboard', function () {

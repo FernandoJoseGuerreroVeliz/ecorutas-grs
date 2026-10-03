@@ -34,8 +34,9 @@ class VehiculoController extends Controller
         return DataTables::of($query)
             ->addColumn('foto_html', function (Vehiculo $v) {
                 $imgUrl = e($v->imagen_url);
+                $defaultUrl = e(asset('storage/images/default-vehicle.jpg'));
 
-                return '<img src="'.$imgUrl.'" alt="'.e($v->placa).'" style="width: 48px; height: 36px; object-fit: cover; border-radius: 6px; border: 1px solid #d5e0cd; background: #ffffff;">';
+                return '<img src="'.$imgUrl.'" alt="'.e($v->placa).'" style="width: 48px; height: 36px; object-fit: cover; border-radius: 6px; border: 1px solid #d5e0cd; background: #ffffff;" onerror="this.onerror=null;this.src=\''.$defaultUrl.'\';">';
             })
             ->editColumn('codigo', function (Vehiculo $v) {
                 return '<strong>'.e($v->codigo).'</strong>';
@@ -375,7 +376,10 @@ class VehiculoController extends Controller
             }
 
             // Si el vehículo aún tenía la imagen genérica por defecto, removerla
-            $vehiculo->imagenes()->where('ruta', 'images/default-vehicle.jpg')->delete();
+            $vehiculo->imagenes()->whereIn('ruta', [
+                'images/default-vehicle.jpg',
+                'storage/images/default-vehicle.jpg',
+            ])->delete();
 
             $principalIndex = (int) $request->input('principal_imagen_index', 0);
             $principalName = $request->input('principal_imagen_name');
@@ -538,8 +542,21 @@ class VehiculoController extends Controller
 
     private function borrarImagenArchivo(?string $path): void
     {
-        if ($path) {
-            $this->storage->delete($path);
+        if (! $path) {
+            return;
         }
+
+        $defaultImages = [
+            'images/default-vehicle.jpg',
+            'storage/images/default-vehicle.jpg',
+            'images/default-truck-2.jpg',
+            'storage/images/default-truck-2.jpg',
+        ];
+
+        if (in_array(trim($path, '/'), array_map(fn ($p) => trim($p, '/'), $defaultImages), true)) {
+            return;
+        }
+
+        $this->storage->delete($path);
     }
 }

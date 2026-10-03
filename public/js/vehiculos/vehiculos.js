@@ -568,7 +568,7 @@ document.addEventListener('DOMContentLoaded', function () {
             item.title = img.es_principal ? 'Foto de Portada' : 'Clic para previsualizar';
 
             item.innerHTML = `
-                <img src="${img.url}" alt="Foto ${idx + 1}" onerror="this.src='${defaultImageUrl}'">
+                <img src="${img.url}" alt="Foto ${idx + 1}" onerror="this.onerror=null;this.src='${defaultImageUrl}';">
                 ${img.es_principal ? '<span class="badge-principal-tag">★ Portada</span>' : `<button type="button" class="btn-thumb-star" title="Establecer como foto de portada" data-img-id="${img.id}">★</button>`}
                 <button type="button" class="btn-remove-thumb" title="Eliminar foto" data-img-id="${img.id}">×</button>
             `;
@@ -733,8 +733,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function actualizarTarjetaVehiculoGaleria(vehiculoId, nuevaPortadaUrl, cantidadFotos) {
         const cardImg = document.getElementById(`cardImg_${vehiculoId}`);
-        if (cardImg && nuevaPortadaUrl) {
-            cardImg.src = nuevaPortadaUrl;
+        const effectivePortada = nuevaPortadaUrl || defaultImageUrl;
+        if (cardImg) {
+            cardImg.src = effectivePortada;
         }
 
         const card = document.querySelector(`.vehiculo-card[data-id="${vehiculoId}"]`);
@@ -742,6 +743,19 @@ document.addEventListener('DOMContentLoaded', function () {
             const countLabel = card.querySelector('.vehiculo-gallery-wrap .vehiculo-section-label');
             if (countLabel) {
                 countLabel.textContent = `GALERÍA Y FOTO DE PERFIL (${cantidadFotos})`;
+            }
+
+            const gallery = document.getElementById(`cardGallery_${vehiculoId}`);
+            if (gallery && cantidadFotos === 0) {
+                const addBtn = gallery.querySelector('.vehiculo-thumb-add-btn');
+                gallery.innerHTML = `
+                    <div class="vehiculo-thumb-preview" title="Foto oficial por defecto" onclick="switchCardCoverImage('${vehiculoId}', '${defaultImageUrl}')">
+                        <img src="${defaultImageUrl}" alt="Foto defecto" onerror="this.onerror=null;this.src='${defaultImageUrl}';">
+                    </div>
+                `;
+                if (addBtn) {
+                    gallery.appendChild(addBtn);
+                }
             }
         }
     }

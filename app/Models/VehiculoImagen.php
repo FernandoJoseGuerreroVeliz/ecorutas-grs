@@ -44,6 +44,14 @@ class VehiculoImagen extends Model
                         return $this->ruta;
                     }
 
+                    if (str_starts_with($this->ruta, 'storage/')) {
+                        return asset($this->ruta);
+                    }
+
+                    if ($this->ruta === 'images/default-vehicle.jpg' || $this->ruta === 'images/default-truck-2.jpg') {
+                        return asset('storage/'.$this->ruta);
+                    }
+
                     if (Storage::disk('public')->exists($this->ruta)) {
                         return asset('storage/'.$this->ruta);
                     }

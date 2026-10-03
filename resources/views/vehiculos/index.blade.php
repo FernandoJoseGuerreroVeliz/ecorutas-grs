@@ -118,7 +118,7 @@
                         src="{{ $vehiculo->imagen_url }}"
                         alt="{{ $vehiculo->modelo_nombre }}"
                         class="vehiculo-card-img"
-                        onerror="this.src='{{ asset('storage/images/default-vehicle.jpg') }}'"
+                        onerror="this.onerror=null;this.src='{{ asset('storage/images/default-vehicle.jpg') }}';"
                     >
                 </div>
 
@@ -203,15 +203,15 @@
                                     <img
                                         src="{{ $img->url }}"
                                         alt="Foto vehículo"
-                                        onerror="this.src='{{ asset('storage/images/default-vehicle.jpg') }}'"
+                                        onerror="this.onerror=null;this.src='{{ asset('storage/images/default-vehicle.jpg') }}';"
                                     >
                                     @if($img->es_principal)
                                         <span class="card-thumb-principal-star" title="Foto de Portada">★</span>
                                     @endif
                                 </div>
                             @empty
-                                <div class="vehiculo-thumb-preview" title="Foto oficial por defecto">
-                                    <img src="{{ asset('storage/images/default-vehicle.jpg') }}" alt="Foto defecto">
+                                <div class="vehiculo-thumb-preview" title="Foto oficial por defecto" onclick="switchCardCoverImage('{{ $vehiculo->id }}', '{{ asset('storage/images/default-vehicle.jpg') }}')">
+                                    <img src="{{ asset('storage/images/default-vehicle.jpg') }}" alt="Foto defecto" onerror="this.onerror=null;this.src='{{ asset('storage/images/default-vehicle.jpg') }}';">
                                 </div>
                             @endforelse
                             <button type="button" class="vehiculo-thumb-add-btn btn-edit-vehiculo" data-id="{{ $vehiculo->id }}" title="Gestionar galería de fotos">
@@ -492,7 +492,7 @@
                                         class="image-preview-element"
                                         src="{{ asset('storage/images/default-vehicle.jpg') }}"
                                         alt="Vista previa del vehículo"
-                                        onerror="this.src='{{ asset('storage/images/default-vehicle.jpg') }}'"
+                                        onerror="this.onerror=null;this.src='{{ asset('storage/images/default-vehicle.jpg') }}';"
                                     >
                                     <div class="preview-actions-overlay" id="previewActionsOverlay">
                                         <button type="button" class="btn-make-cover" id="btnMakeCover" style="display: none;">
