@@ -143,46 +143,6 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
-    if (modalVehiculoForm) {
-        modalVehiculoForm.addEventListener('submit', function (e) {
-            if (inputColorId && !inputColorId.value) {
-                e.preventDefault();
-                mostrarToast('Por favor seleccione un color de identificación del catálogo.', 'error');
-                if (customColorSelect) {
-                    customColorSelect.classList.add('is-open');
-                    customColorTrigger?.focus();
-                }
-                return false;
-            }
-
-            if (inputPlaca) {
-                const placaVal = inputPlaca.value.trim().toUpperCase();
-                const placaRegex = /^([A-Z0-9]{6}|[A-Z0-9]{2}-[A-Z0-9]{4}|[A-Z0-9]{3}-[A-Z0-9]{3})$/;
-                if (!placaRegex.test(placaVal)) {
-                    e.preventDefault();
-                    mostrarToast('La placa debe tener un formato válido: XXXXXX, XX-XXXX o XXX-XXX (ej: ABC123, AB-4589, EAB-123).', 'error');
-                    inputPlaca.focus();
-                    return false;
-                }
-            }
-
-            if (inputAnio && inputAnio.value) {
-                const maxYear = new Date().getFullYear();
-                const anioVal = parseInt(inputAnio.value, 10);
-                if (anioVal > maxYear) {
-                    e.preventDefault();
-                    mostrarToast(`El año del vehículo no puede ser mayor al año actual (${maxYear}).`, 'error');
-                    inputAnio.focus();
-                    return false;
-                }
-            }
-
-            if (window.AppAlert) {
-                AppAlert.loading('Guardando vehículo...', 'Subiendo fotografías y procesando datos en el servidor...');
-            }
-        });
-    }
-
     // Galería 1:N en el modal
     const modalImagePreview = document.getElementById('modalImagePreview');
     const previewImageBadge = document.getElementById('previewImageBadge');
@@ -194,6 +154,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const btnMakeCover = document.getElementById('btnMakeCover');
     const badgeCurrentCover = document.getElementById('badgeCurrentCover');
     const inputPrincipalIndex = document.getElementById('field_principal_imagen_index');
+    const inputPrincipalName = document.getElementById('field_principal_imagen_name');
+    const inputPrincipalIdentifier = document.getElementById('field_principal_imagen_identifier');
 
     let currentVehicleImages = [];
     let currentPreviewedImage = null;
@@ -219,6 +181,183 @@ document.addEventListener('DOMContentLoaded', function () {
             if (btnMakeCover) btnMakeCover.style.display = 'inline-flex';
             if (badgeCurrentCover) badgeCurrentCover.style.display = 'none';
         }
+    }
+
+    function syncFormImages() {
+        const newImages = currentVehicleImages.filter(im => im.file instanceof File);
+
+        // Sincronizar al input nativo usando DataTransfer
+        try {
+            if (inputImagenes) {
+                const dt = new DataTransfer();
+                newImages.forEach(im => {
+                    dt.items.add(im.file);
+                });
+                inputImagenes.files = dt.files;
+            }
+        } catch (err) {
+            console.warn('DataTransfer no soportado:', err);
+        }
+
+        // Determinar imagen principal
+        const principalImg = currentVehicleImages.find(im => im.es_principal);
+
+        if (principalImg) {
+            if (String(principalImg.id).startsWith('temp_')) {
+                const newIdx = newImages.findIndex(im => im.id === principalImg.id);
+                if (inputPrincipalIndex) inputPrincipalIndex.value = newIdx >= 0 ? newIdx : 0;
+                if (inputPrincipalName) inputPrincipalName.value = principalImg.name || (principalImg.file ? principalImg.file.name : '');
+                if (inputPrincipalIdentifier) inputPrincipalIdentifier.value = principalImg.id;
+                if (inputSetPrincipalId) inputSetPrincipalId.value = '';
+            } else {
+                if (inputSetPrincipalId) inputSetPrincipalId.value = principalImg.id;
+                if (inputPrincipalIndex) inputPrincipalIndex.value = '-1';
+                if (inputPrincipalName) inputPrincipalName.value = '';
+                if (inputPrincipalIdentifier) inputPrincipalIdentifier.value = '';
+            }
+        } else if (newImages.length > 0) {
+            newImages[0].es_principal = true;
+            if (inputPrincipalIndex) inputPrincipalIndex.value = '0';
+            if (inputPrincipalName) inputPrincipalName.value = newImages[0].name || newImages[0].file.name;
+            if (inputPrincipalIdentifier) inputPrincipalIdentifier.value = newImages[0].id;
+        }
+    }
+
+    if (modalVehiculoForm) {
+        modalVehiculoForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+
+            if (inputColorId && !inputColorId.value) {
+                mostrarToast('Por favor seleccione un color de identificación del catálogo.', 'error');
+                if (customColorSelect) {
+                    customColorSelect.classList.add('is-open');
+                    customColorTrigger?.focus();
+                }
+                return false;
+            }
+
+            if (inputPlaca) {
+                const placaVal = inputPlaca.value.trim().toUpperCase();
+                const placaRegex = /^([A-Z0-9]{6}|[A-Z0-9]{2}-[A-Z0-9]{4}|[A-Z0-9]{3}-[A-Z0-9]{3})$/;
+                if (!placaRegex.test(placaVal)) {
+                    mostrarToast('La placa debe tener un formato válido: XXXXXX, XX-XXXX o XXX-XXX (ej: ABC123, AB-4589, EAB-123).', 'error');
+                    inputPlaca.focus();
+                    return false;
+                }
+            }
+
+            if (inputAnio && inputAnio.value) {
+                const maxYear = new Date().getFullYear();
+                const anioVal = parseInt(inputAnio.value, 10);
+                if (anioVal > maxYear) {
+                    mostrarToast(`El año del vehículo no puede ser mayor al año actual (${maxYear}).`, 'error');
+                    inputAnio.focus();
+                    return false;
+                }
+            }
+
+            syncFormImages();
+
+            const formData = new FormData(modalVehiculoForm);
+            formData.delete('imagenes[]');
+
+            const newImages = currentVehicleImages.filter(im => im.file instanceof File);
+            newImages.forEach(im => {
+                formData.append('imagenes[]', im.file);
+            });
+
+            const principalImg = currentVehicleImages.find(im => im.es_principal);
+            if (principalImg) {
+                if (String(principalImg.id).startsWith('temp_')) {
+                    const principalIdx = newImages.findIndex(im => im.id === principalImg.id);
+                    formData.set('principal_imagen_index', principalIdx >= 0 ? principalIdx : 0);
+                    formData.set('principal_imagen_name', principalImg.name || (principalImg.file ? principalImg.file.name : ''));
+                    formData.set('principal_imagen_identifier', principalImg.id);
+                } else {
+                    formData.set('set_principal_imagen_id', principalImg.id);
+                    formData.set('principal_imagen_index', '-1');
+                }
+            }
+
+            const btnSubmit = document.getElementById('btnSubmitModalVehiculo');
+            if (btnSubmit) btnSubmit.disabled = true;
+
+            const isEdit = Boolean(currentActiveVehiculoId);
+            const loadingTitle = isEdit ? 'Actualizando vehículo...' : 'Guardando vehículo...';
+            const loadingText = newImages.length > 0
+                ? `Subiendo ${newImages.length} ${newImages.length === 1 ? 'fotografía' : 'fotografías'} y guardando datos...`
+                : 'Guardando datos en el servidor...';
+
+            if (window.AppAlert) {
+                AppAlert.loading(loadingTitle, loadingText);
+            } else if (window.Swal) {
+                Swal.fire({
+                    title: loadingTitle,
+                    text: loadingText,
+                    allowOutsideClick: false,
+                    allowEscapeKey: false,
+                    showConfirmButton: false,
+                    didOpen: () => { Swal.showLoading(); }
+                });
+            }
+
+            fetch(modalVehiculoForm.action, {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-TOKEN': csrfToken
+                },
+                body: formData
+            })
+            .then(async res => {
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    throw data;
+                }
+                return data;
+            })
+            .then(data => {
+                if (window.Swal) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: isEdit ? '¡Vehículo Actualizado!' : '¡Vehículo Registrado!',
+                        text: data.message || 'La unidad y sus fotografías se guardaron exitosamente.',
+                        confirmButtonColor: '#16a34a',
+                        confirmButtonText: 'Aceptar'
+                    }).then(() => {
+                        window.location.reload();
+                    });
+                } else {
+                    mostrarToast(data.message || 'Vehículo guardado correctamente.', 'success');
+                    setTimeout(() => window.location.reload(), 1000);
+                }
+            })
+            .catch(err => {
+                console.error('Error guardando vehículo:', err);
+                let errMsg = 'Ocurrió un error al guardar el vehículo.';
+                if (err && err.errors) {
+                    const firstKey = Object.keys(err.errors)[0];
+                    errMsg = err.errors[firstKey][0] || errMsg;
+                } else if (err && err.message) {
+                    errMsg = err.message;
+                }
+
+                if (window.Swal) {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error al guardar',
+                        text: errMsg,
+                        confirmButtonColor: '#16a34a'
+                    });
+                } else {
+                    mostrarToast(errMsg, 'error');
+                }
+            })
+            .finally(() => {
+                if (btnSubmit) btnSubmit.disabled = false;
+            });
+        });
     }
 
     function openModal(modal) {
@@ -373,6 +512,10 @@ document.addEventListener('DOMContentLoaded', function () {
         if (selectTipoId) selectTipoId.value = '';
         if (inputSetPrincipalId) inputSetPrincipalId.value = '';
         if (inputPrincipalIndex) inputPrincipalIndex.value = '0';
+        if (inputPrincipalName) inputPrincipalName.value = '';
+        if (inputPrincipalIdentifier) inputPrincipalIdentifier.value = '';
+        if (inputImagenes) inputImagenes.value = '';
+        syncFormImages();
         updatePreviewDisplay();
 
         setSelectedColor('', '', '');
@@ -526,6 +669,10 @@ document.addEventListener('DOMContentLoaded', function () {
             if (inputAnio) inputAnio.value = v.anio || '';
             if (inputCapacidad) inputCapacidad.value = v.capacidad || '';
             if (inputSetPrincipalId) inputSetPrincipalId.value = '';
+            if (inputPrincipalIndex) inputPrincipalIndex.value = '0';
+            if (inputPrincipalName) inputPrincipalName.value = '';
+            if (inputPrincipalIdentifier) inputPrincipalIdentifier.value = '';
+            if (inputImagenes) inputImagenes.value = '';
 
             // Estado
             if (selectEstado) selectEstado.value = v.estado || 'Disponible';
@@ -533,8 +680,14 @@ document.addEventListener('DOMContentLoaded', function () {
             if (radio) radio.checked = true;
 
             // Galería 1:N
-            currentVehicleImages = v.imagenes || [];
+            currentVehicleImages = (v.imagenes || []).map(img => ({
+                id: img.id,
+                url: img.url,
+                ruta: img.ruta,
+                es_principal: Boolean(img.es_principal)
+            }));
             currentPreviewedImage = currentVehicleImages.find(im => im.es_principal) || currentVehicleImages[0] || null;
+            syncFormImages();
             renderModalGalleryTray();
             updatePreviewDisplay();
 
@@ -624,13 +777,12 @@ document.addEventListener('DOMContentLoaded', function () {
         if (currentActiveVehiculoId && !String(targetImg.id).startsWith('temp_')) {
             marcarImagenComoPrincipal(currentActiveVehiculoId, targetImg.id);
         } else {
-            currentVehicleImages.forEach(im => im.es_principal = (im.id == targetImg.id));
+            currentVehicleImages.forEach(im => {
+                im.es_principal = (im.id == targetImg.id);
+            });
             currentPreviewedImage = targetImg;
 
-            const principalIdx = currentVehicleImages.findIndex(im => im.id == targetImg.id);
-            if (inputPrincipalIndex) inputPrincipalIndex.value = principalIdx >= 0 ? principalIdx : 0;
-            if (inputSetPrincipalId) inputSetPrincipalId.value = '';
-
+            syncFormImages();
             renderModalGalleryTray();
             updatePreviewDisplay();
             mostrarToast('Foto asignada como portada al guardar.', 'success');
@@ -652,6 +804,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (data.success) {
                 currentVehicleImages.forEach(im => im.es_principal = (im.id == imagenId));
                 currentPreviewedImage = currentVehicleImages.find(im => im.id == imagenId) || currentPreviewedImage;
+                syncFormImages();
                 renderModalGalleryTray();
                 updatePreviewDisplay();
                 mostrarToast('Foto de portada actualizada correctamente.', 'success');
@@ -685,6 +838,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     if (currentPreviewedImage && currentPreviewedImage.id === targetImg.id) {
                         currentPreviewedImage = currentVehicleImages.find(im => im.es_principal) || currentVehicleImages[0] || null;
                     }
+                    syncFormImages();
                     renderModalGalleryTray();
                     updatePreviewDisplay();
                     mostrarToast('Fotografía retirada.', 'success');
@@ -817,7 +971,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Manejo de dropzone y selección múltiple de fotos
     if (dropzone && inputImagenes) {
-        dropzone.addEventListener('click', () => inputImagenes.click());
+        dropzone.addEventListener('click', () => {
+            inputImagenes.value = '';
+            inputImagenes.click();
+        });
 
         dropzone.addEventListener('dragover', (e) => {
             e.preventDefault();
@@ -831,8 +988,7 @@ document.addEventListener('DOMContentLoaded', function () {
         dropzone.addEventListener('drop', (e) => {
             e.preventDefault();
             dropzone.classList.remove('dragover');
-            if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-                inputImagenes.files = e.dataTransfer.files;
+            if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
                 handleMultipleFilesSelected(e.dataTransfer.files);
             }
         });
@@ -845,35 +1001,46 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function handleMultipleFilesSelected(fileList) {
-        const files = Array.from(fileList);
-        let firstLoaded = false;
+        const validFiles = Array.from(fileList).filter(file => file.type && file.type.startsWith('image/'));
+        if (validFiles.length === 0) {
+            mostrarToast('Por favor seleccione archivos de imagen válidos (JPG, PNG o WEBP).', 'warning');
+            return;
+        }
 
-        files.forEach((file, i) => {
-            if (!file.type.startsWith('image/')) return;
+        let filesProcessed = 0;
 
+        validFiles.forEach((file) => {
             const reader = new FileReader();
             reader.onload = function (e) {
+                const uniqueId = 'temp_' + Date.now() + '_' + Math.random().toString(36).substring(2, 9);
+                const shouldBePrincipal = currentVehicleImages.length === 0 || !currentVehicleImages.some(im => im.es_principal);
+
                 const newImg = {
-                    id: 'temp_' + Date.now() + '_' + i,
+                    id: uniqueId,
+                    file: file,
+                    name: file.name,
+                    size: file.size,
                     url: e.target.result,
-                    es_principal: (!firstLoaded && currentVehicleImages.length === 0),
+                    es_principal: shouldBePrincipal,
                 };
 
-                if (!firstLoaded && currentVehicleImages.length === 0) {
-                    firstLoaded = true;
-                }
-
                 currentVehicleImages.push(newImg);
-                if (!currentPreviewedImage) {
+
+                if (!currentPreviewedImage || shouldBePrincipal) {
                     currentPreviewedImage = newImg;
                 }
-                renderModalGalleryTray();
-                updatePreviewDisplay();
+
+                filesProcessed++;
+                if (filesProcessed >= validFiles.length) {
+                    syncFormImages();
+                    renderModalGalleryTray();
+                    updatePreviewDisplay();
+                }
             };
             reader.readAsDataURL(file);
         });
 
-        mostrarToast(`${files.length} ${files.length === 1 ? 'imagen lista' : 'imágenes listas'} para subir al guardar.`, 'success');
+        mostrarToast(`${validFiles.length} ${validFiles.length === 1 ? 'imagen agregada' : 'imágenes agregadas'} a la lista.`, 'success');
     }
 
     if (btnMakeCover) {
@@ -910,6 +1077,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         Promise.all(deletePromises).then(() => {
                             currentVehicleImages = [];
                             currentPreviewedImage = null;
+                            syncFormImages();
                             renderModalGalleryTray();
                             updatePreviewDisplay();
                             actualizarTarjetaVehiculoGaleria(currentActiveVehiculoId, defaultImageUrl, 0);
@@ -918,6 +1086,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     } else {
                         currentVehicleImages = [];
                         currentPreviewedImage = null;
+                        syncFormImages();
                         renderModalGalleryTray();
                         updatePreviewDisplay();
                         mostrarToast('Fotografía restablecida a la oficial por defecto.', 'success');

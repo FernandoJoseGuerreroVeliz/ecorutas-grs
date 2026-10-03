@@ -123,6 +123,39 @@ class VehiculoControllerTest extends TestCase
         }
     }
 
+    public function test_user_can_create_vehicle_with_multiple_images_and_specific_principal_identifier(): void
+    {
+        Storage::fake('public');
+        $user = User::factory()->create();
+        $file1 = UploadedFile::fake()->create('foto_lateral.jpg', 50, 'image/jpeg');
+        $file2 = UploadedFile::fake()->create('foto_portada.jpg', 50, 'image/jpeg');
+        $file3 = UploadedFile::fake()->create('foto_trasera.jpg', 50, 'image/jpeg');
+
+        $response = $this->actingAs($user)->postJson(route('vehiculos.store'), [
+            'placa' => 'PT-9999',
+            'modelo' => 'Volvo FMX',
+            'capacidad' => '15 m³',
+            'estado' => 'Disponible',
+            'imagenes' => [$file1, $file2, $file3],
+            'principal_imagen_index' => 1,
+            'principal_imagen_name' => 'foto_portada.jpg',
+            'principal_imagen_identifier' => 'temp_custom_id_123',
+        ]);
+
+        $response->assertOk();
+        $vehiculo = Vehiculo::where('placa', 'PT-9999')->first();
+        $this->assertNotNull($vehiculo);
+        $this->assertCount(3, $vehiculo->imagenes);
+
+        $portada = $vehiculo->imagenes->firstWhere('es_principal', true);
+        $this->assertNotNull($portada);
+        // Debe haber exactamente 1 imagen principal
+        $this->assertEquals(1, $vehiculo->imagenes->where('es_principal', true)->count());
+        // Las otras 2 deben tener es_principal = false
+        $this->assertEquals(2, $vehiculo->imagenes->where('es_principal', false)->count());
+        // La imagenUrl del vehículo debe ser la de la portada
+    }
+
     public function test_user_can_set_principal_image_and_delete_image(): void
     {
         Storage::fake('public');

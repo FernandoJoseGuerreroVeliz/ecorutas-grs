@@ -155,6 +155,8 @@ class VehiculoController extends Controller
             'imagenes' => ['nullable', 'array'],
             'imagenes.*' => ['file', 'mimes:jpeg,png,jpg,webp', 'max:5120'],
             'principal_imagen_index' => ['nullable', 'integer'],
+            'principal_imagen_name' => ['nullable', 'string', 'max:255'],
+            'principal_imagen_identifier' => ['nullable', 'string', 'max:255'],
         ], [
             'codigo.unique' => 'El código interno ingresado ya pertenece a otro vehículo.',
             'placa.required' => 'La placa del vehículo es obligatoria.',
@@ -195,15 +197,40 @@ class VehiculoController extends Controller
         $vehiculo = Vehiculo::create($validated);
 
         if ($request->hasFile('imagenes')) {
+            $files = $request->file('imagenes');
+            if (! is_array($files)) {
+                $files = [$files];
+            }
+
             $principalIndex = (int) $request->input('principal_imagen_index', 0);
-            foreach ($request->file('imagenes') as $index => $file) {
+            $principalName = $request->input('principal_imagen_name');
+
+            $matchedPrincipalIndex = -1;
+            if ($principalName) {
+                foreach ($files as $idx => $f) {
+                    if ($f->getClientOriginalName() === $principalName) {
+                        $matchedPrincipalIndex = $idx;
+                        break;
+                    }
+                }
+            }
+
+            if ($matchedPrincipalIndex === -1) {
+                $matchedPrincipalIndex = ($principalIndex >= 0 && $principalIndex < count($files)) ? $principalIndex : 0;
+            }
+
+            foreach ($files as $index => $file) {
                 $path = $this->storage->upload($file, 'vehiculos');
                 VehiculoImagen::create([
                     'vehiculo_id' => $vehiculo->id,
                     'ruta' => $path,
-                    'es_principal' => ($index === $principalIndex),
+                    'es_principal' => ($index === $matchedPrincipalIndex),
                     'orden' => $index + 1,
                 ]);
+            }
+
+            if (! $vehiculo->imagenes()->where('es_principal', true)->exists()) {
+                $vehiculo->imagenes()->first()?->update(['es_principal' => true]);
             }
         } else {
             VehiculoImagen::create([
@@ -287,6 +314,9 @@ class VehiculoController extends Controller
             'imagenes' => ['nullable', 'array'],
             'imagenes.*' => ['file', 'mimes:jpeg,png,jpg,webp', 'max:5120'],
             'set_principal_imagen_id' => ['nullable', 'integer'],
+            'principal_imagen_index' => ['nullable', 'integer'],
+            'principal_imagen_name' => ['nullable', 'string', 'max:255'],
+            'principal_imagen_identifier' => ['nullable', 'string', 'max:255'],
             'eliminar_imagen_ids' => ['nullable', 'array'],
             'eliminar_imagen_ids.*' => ['integer'],
         ], [
@@ -339,18 +369,56 @@ class VehiculoController extends Controller
         }
 
         if ($request->hasFile('imagenes')) {
-            $hasPrincipal = $vehiculo->imagenes()->where('es_principal', true)->exists();
+            $files = $request->file('imagenes');
+            if (! is_array($files)) {
+                $files = [$files];
+            }
+
+            // Si el vehículo aún tenía la imagen genérica por defecto, removerla
+            $vehiculo->imagenes()->where('ruta', 'images/default-vehicle.jpg')->delete();
+
+            $principalIndex = (int) $request->input('principal_imagen_index', 0);
+            $principalName = $request->input('principal_imagen_name');
+            $setPrincipalId = $request->input('set_principal_imagen_id');
+
+            $wantsNewAsPrincipal = empty($setPrincipalId) && ($principalIndex >= 0 || ! empty($principalName));
+            $hasExistingPrincipal = ! $wantsNewAsPrincipal && $vehiculo->imagenes()->where('es_principal', true)->exists();
+
+            $matchedIndex = -1;
+            if ($principalName) {
+                foreach ($files as $idx => $f) {
+                    if ($f->getClientOriginalName() === $principalName) {
+                        $matchedIndex = $idx;
+                        break;
+                    }
+                }
+            }
+            if ($matchedIndex === -1 && $principalIndex >= 0 && $principalIndex < count($files)) {
+                $matchedIndex = $principalIndex;
+            }
+
+            if ($wantsNewAsPrincipal && $matchedIndex >= 0) {
+                $vehiculo->imagenes()->update(['es_principal' => false]);
+            }
+
             $maxOrden = (int) $vehiculo->imagenes()->max('orden');
 
-            foreach ($request->file('imagenes') as $index => $file) {
+            foreach ($files as $index => $file) {
+                $isPrincipal = $wantsNewAsPrincipal
+                    ? ($index === $matchedIndex)
+                    : (! $hasExistingPrincipal && $index === 0);
+
                 $path = $this->storage->upload($file, 'vehiculos');
                 VehiculoImagen::create([
                     'vehiculo_id' => $vehiculo->id,
                     'ruta' => $path,
-                    'es_principal' => ! $hasPrincipal && $index === 0,
+                    'es_principal' => $isPrincipal,
                     'orden' => $maxOrden + $index + 1,
                 ]);
-                $hasPrincipal = true;
+
+                if ($isPrincipal) {
+                    $hasExistingPrincipal = true;
+                }
             }
         }
 

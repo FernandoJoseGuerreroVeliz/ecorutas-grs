@@ -329,6 +329,8 @@
                 <input type="hidden" name="vehiculo_id" id="field_id">
                 <input type="hidden" name="set_principal_imagen_id" id="field_set_principal_imagen_id" value="">
                 <input type="hidden" name="principal_imagen_index" id="field_principal_imagen_index" value="0">
+                <input type="hidden" name="principal_imagen_name" id="field_principal_imagen_name" value="">
+                <input type="hidden" name="principal_imagen_identifier" id="field_principal_imagen_identifier" value="">
 
                 <div class="modal-body-scroll">
                     <div class="modal-form-grid">
