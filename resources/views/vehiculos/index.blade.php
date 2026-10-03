@@ -263,6 +263,13 @@
         @endforelse
     </div>
 
+    <!-- Paginación real del listado (reduce la carga de la consulta y el HTML renderizado) -->
+    @if ($vehiculos->hasPages())
+        <div class="vehiculos-pagination-wrap" id="vehiculosPaginationWrap" style="margin-top: 1.25rem;">
+            {{ $vehiculos->onEachSide(1)->links() }}
+        </div>
+    @endif
+
     <!-- Mensaje cuando la búsqueda no devuelve resultados -->
     <div class="vehiculos-empty-state" id="vehiculosSearchEmptyState" style="display: none; margin-top: 1rem;">
         <div class="vehiculos-empty-icon">
@@ -708,6 +715,7 @@
             const gridCards = document.getElementById('vehiculosCardsGrid');
             const tableView = document.getElementById('vehiculosTableView');
             const counterText = document.getElementById('vehiculosCounterText');
+            const paginationWrap = document.getElementById('vehiculosPaginationWrap');
 
             if (view === 'cards') {
                 btnCards?.classList.add('active');
@@ -715,12 +723,14 @@
                 if (gridCards) gridCards.style.display = 'grid';
                 if (tableView) tableView.style.display = 'none';
                 if (counterText) counterText.style.display = 'block';
+                if (paginationWrap) paginationWrap.style.display = 'block';
             } else {
                 btnTable?.classList.add('active');
                 btnCards?.classList.remove('active');
                 if (gridCards) gridCards.style.display = 'none';
                 if (tableView) tableView.style.display = 'block';
                 if (counterText) counterText.style.display = 'none';
+                if (paginationWrap) paginationWrap.style.display = 'none';
 
                 initVehiculosDataTable();
                 setTimeout(() => {

@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Cache;
 
 class Modelo extends Model
 {
@@ -24,6 +25,12 @@ class Modelo extends Model
     protected $appends = [
         'marca_nombre',
     ];
+
+    protected static function booted(): void
+    {
+        static::saved(fn () => Cache::forget('vehiculos.dropdown.modelos'));
+        static::deleted(fn () => Cache::forget('vehiculos.dropdown.modelos'));
+    }
 
     public function marca(): BelongsTo
     {

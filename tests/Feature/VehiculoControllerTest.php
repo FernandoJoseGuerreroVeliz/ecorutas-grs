@@ -11,6 +11,8 @@ use App\Models\Vehiculo;
 use App\Models\VehiculoImagen;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -523,5 +525,97 @@ class VehiculoControllerTest extends TestCase
 
         $imgResponse = $this->get('/storage/images/default-vehicle.jpg');
         $imgResponse->assertOk();
+    }
+
+    public function test_index_pagina_el_listado_a_maximo_doce_vehiculos_por_pagina(): void
+    {
+        $user = User::factory()->create();
+        Vehiculo::factory()->count(15)->create();
+
+        $response = $this->actingAs($user)->get(route('vehiculos.index'));
+
+        $response->assertOk();
+        $response->assertViewHas('vehiculos', function ($vehiculos) {
+            return $vehiculos instanceof LengthAwarePaginator
+                && $vehiculos->perPage() === 12
+                && $vehiculos->count() === 12;
+        });
+    }
+
+    public function test_index_pagina_dos_retorna_vehiculos_restantes_sin_duplicar_pagina_uno(): void
+    {
+        $user = User::factory()->create();
+        Vehiculo::factory()->count(20)->create();
+
+        $page1 = $this->actingAs($user)->get(route('vehiculos.index', ['page' => 1]));
+        $page1->assertOk();
+        $page1Ids = $page1->viewData('vehiculos')->pluck('id')->all();
+        $this->assertCount(12, $page1Ids);
+
+        $page2 = $this->actingAs($user)->get(route('vehiculos.index', ['page' => 2]));
+        $page2->assertOk();
+        $page2Ids = $page2->viewData('vehiculos')->pluck('id')->all();
+        $this->assertCount(8, $page2Ids);
+
+        $this->assertEmpty(
+            array_intersect($page1Ids, $page2Ids),
+            'Se encontraron vehículos duplicados entre la página 1 y la página 2.'
+        );
+    }
+
+    public function test_index_total_registrados_coincide_con_el_total_del_paginador_sin_query_extra(): void
+    {
+        $user = User::factory()->create();
+        Vehiculo::factory()->count(25)->create();
+
+        $response = $this->actingAs($user)->get(route('vehiculos.index'));
+
+        $response->assertOk();
+        $response->assertViewHas('totalRegistrados', 25);
+        $response->assertViewHas('vehiculos', fn ($vehiculos) => $vehiculos->total() === 25);
+    }
+
+    public function test_cache_de_dropdown_de_modelos_se_invalida_al_crear_actualizar_y_eliminar(): void
+    {
+        $user = User::factory()->create();
+        Cache::flush();
+
+        $this->actingAs($user)->get(route('vehiculos.index'))->assertOk();
+        $this->assertTrue(Cache::has('vehiculos.dropdown.modelos'));
+
+        $modelo = Modelo::create(['nombre' => 'Yaris '.uniqid()]);
+        $this->assertFalse(Cache::has('vehiculos.dropdown.modelos'), 'El cache no se invalidó al crear un Modelo.');
+
+        $response = $this->actingAs($user)->get(route('vehiculos.index'));
+        $this->assertTrue($response->viewData('modelos')->pluck('nombre')->contains($modelo->nombre));
+        $this->assertTrue(Cache::has('vehiculos.dropdown.modelos'));
+
+        $modelo->update(['nombre' => 'Yaris Cross '.uniqid()]);
+        $this->assertFalse(Cache::has('vehiculos.dropdown.modelos'), 'El cache no se invalidó al actualizar un Modelo.');
+
+        $this->actingAs($user)->get(route('vehiculos.index'))->assertOk();
+        $modelo->delete();
+        $this->assertFalse(Cache::has('vehiculos.dropdown.modelos'), 'El cache no se invalidó al eliminar un Modelo.');
+    }
+
+    public function test_cache_de_dropdown_de_colores_y_tipos_se_invalida_de_forma_independiente(): void
+    {
+        $user = User::factory()->create();
+        Cache::flush();
+
+        $color = Color::create(['nombre' => 'Blanco '.uniqid(), 'hex' => '#ffffff']);
+        $tipo = TipoVehiculo::create(['nombre' => 'Camioneta '.uniqid()]);
+
+        $this->actingAs($user)->get(route('vehiculos.index'))->assertOk();
+        $this->assertTrue(Cache::has('vehiculos.dropdown.colores'));
+        $this->assertTrue(Cache::has('vehiculos.dropdown.tipos'));
+
+        $color->update(['nombre' => 'Blanco Perlado '.uniqid()]);
+        $this->assertFalse(Cache::has('vehiculos.dropdown.colores'), 'Actualizar un Color debió invalidar solo su propio cache.');
+        $this->assertTrue(Cache::has('vehiculos.dropdown.tipos'), 'Actualizar un Color no debió afectar el cache de TipoVehiculo.');
+
+        $this->actingAs($user)->get(route('vehiculos.index'))->assertOk();
+        $tipo->delete();
+        $this->assertFalse(Cache::has('vehiculos.dropdown.tipos'), 'El cache no se invalidó al eliminar un TipoVehiculo.');
     }
 }

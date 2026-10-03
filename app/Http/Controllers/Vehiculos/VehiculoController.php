@@ -14,6 +14,8 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Yajra\DataTables\Facades\DataTables;
 
 class VehiculoController extends Controller
@@ -109,20 +111,20 @@ class VehiculoController extends Controller
             });
         }
 
-        $vehiculos = $query->orderBy('placa', 'asc')->get();
+        $vehiculos = $query->orderBy('placa', 'asc')->paginate(12)->withQueryString();
 
         if ($request->wantsJson()) {
             return response()->json([
-                'vehiculos' => $vehiculos,
-                'total' => $vehiculos->count(),
+                'vehiculos' => $vehiculos->items(),
+                'total' => $vehiculos->total(),
             ]);
         }
 
-        $totalRegistrados = Vehiculo::count();
+        $totalRegistrados = $vehiculos->total();
         $estadosDisponibles = ['Todos', 'Disponible', 'En recorrido', 'Mantenimiento'];
-        $modelos = Modelo::orderBy('nombre')->get();
-        $colores = Color::orderBy('nombre')->get();
-        $tipos = TipoVehiculo::orderBy('nombre')->get();
+        $modelos = $this->cachedDropdown('vehiculos.dropdown.modelos', fn () => Modelo::orderBy('nombre')->get(['id', 'nombre', 'marca']));
+        $colores = $this->cachedDropdown('vehiculos.dropdown.colores', fn () => Color::orderBy('nombre')->get(['id', 'nombre', 'hex']));
+        $tipos = $this->cachedDropdown('vehiculos.dropdown.tipos', fn () => TipoVehiculo::orderBy('nombre')->get(['id', 'nombre']));
 
         return view('vehiculos.index', compact('vehiculos', 'totalRegistrados', 'estadosDisponibles', 'modelos', 'colores', 'tipos'));
     }
@@ -538,6 +540,24 @@ class VehiculoController extends Controller
         $tipos = TipoVehiculo::withCount('vehiculos')->orderBy('nombre')->get();
 
         return view('vehiculos.catalogos', compact('marcas', 'modelos', 'colores', 'tipos'));
+    }
+
+    /**
+     * Cachea el resultado de una consulta de catálogo (dropdown) como un array plano.
+     *
+     * Se cachea el array (no la Collection de Eloquent) porque el store de cache de este
+     * proyecto es "database": serializar modelos Eloquent completos a través de ese store
+     * puede corromperse al deserializarlos (propiedades internas, relaciones cargadas, etc.),
+     * mientras que un array de columnas simples es seguro de serializar/deserializar siempre.
+     *
+     * @param  \Closure(): \Illuminate\Database\Eloquent\Collection  $query
+     * @return Collection<int, object>
+     */
+    private function cachedDropdown(string $key, \Closure $query): Collection
+    {
+        $rows = Cache::remember($key, 3600, fn () => $query()->toArray());
+
+        return collect($rows)->map(fn (array $row) => (object) $row);
     }
 
     private function borrarImagenArchivo(?string $path): void
