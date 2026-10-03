@@ -9,14 +9,18 @@ use App\Models\Modelo;
 use App\Models\TipoVehiculo;
 use App\Models\Vehiculo;
 use App\Models\VehiculoImagen;
+use App\Services\SupabaseStorageService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 class VehiculoController extends Controller
 {
+    public function __construct(
+        protected SupabaseStorageService $storage
+    ) {}
+
     public function index(Request $request): View|JsonResponse
     {
         $query = Vehiculo::with(['imagenes', 'modeloRelacion', 'colorRelacion', 'tipoRelacion']);
@@ -87,7 +91,7 @@ class VehiculoController extends Controller
             'capacidad' => ['required', 'string', 'max:50'],
             'estado' => ['required', 'string', 'in:Disponible,En recorrido,Mantenimiento'],
             'imagenes' => ['nullable', 'array'],
-            'imagenes.*' => ['image', 'mimes:jpeg,png,jpg,webp', 'max:5120'],
+            'imagenes.*' => ['file', 'mimes:jpeg,png,jpg,webp', 'max:5120'],
             'principal_imagen_index' => ['nullable', 'integer'],
         ], [
             'codigo.unique' => 'El código interno ingresado ya pertenece a otro vehículo.',
@@ -131,7 +135,7 @@ class VehiculoController extends Controller
         if ($request->hasFile('imagenes')) {
             $principalIndex = (int) $request->input('principal_imagen_index', 0);
             foreach ($request->file('imagenes') as $index => $file) {
-                $path = $file->store('images/vehiculos', 'public');
+                $path = $this->storage->upload($file, 'vehiculos');
                 VehiculoImagen::create([
                     'vehiculo_id' => $vehiculo->id,
                     'ruta' => $path,
@@ -219,7 +223,7 @@ class VehiculoController extends Controller
             'capacidad' => ['required', 'string', 'max:50'],
             'estado' => ['required', 'string', 'in:Disponible,En recorrido,Mantenimiento'],
             'imagenes' => ['nullable', 'array'],
-            'imagenes.*' => ['image', 'mimes:jpeg,png,jpg,webp', 'max:5120'],
+            'imagenes.*' => ['file', 'mimes:jpeg,png,jpg,webp', 'max:5120'],
             'set_principal_imagen_id' => ['nullable', 'integer'],
             'eliminar_imagen_ids' => ['nullable', 'array'],
             'eliminar_imagen_ids.*' => ['integer'],
@@ -277,7 +281,7 @@ class VehiculoController extends Controller
             $maxOrden = (int) $vehiculo->imagenes()->max('orden');
 
             foreach ($request->file('imagenes') as $index => $file) {
-                $path = $file->store('images/vehiculos', 'public');
+                $path = $this->storage->upload($file, 'vehiculos');
                 VehiculoImagen::create([
                     'vehiculo_id' => $vehiculo->id,
                     'ruta' => $path,
@@ -404,8 +408,8 @@ class VehiculoController extends Controller
 
     private function borrarImagenArchivo(?string $path): void
     {
-        if ($path && str_starts_with($path, 'images/vehiculos/') && Storage::disk('public')->exists($path)) {
-            Storage::disk('public')->delete($path);
+        if ($path) {
+            $this->storage->delete($path);
         }
     }
 }

@@ -13,6 +13,10 @@ class ModeloController extends Controller
 {
     public function store(Request $request): RedirectResponse|JsonResponse
     {
+        if ($request->has('marca_id') && empty($request->input('marca_id'))) {
+            $request->merge(['marca_id' => null]);
+        }
+
         $validated = $request->validate([
             'nombre' => ['required', 'string', 'max:100', 'unique:modelos,nombre'],
             'marca_id' => ['nullable', 'exists:marcas,id'],
@@ -37,11 +41,15 @@ class ModeloController extends Controller
             ]);
         }
 
-        return redirect()->route('vehiculos.catalogos')->with('success_modelo', 'Modelo registrado correctamente.');
+        return redirect()->route('vehiculos.catalogos', ['tab' => 'modelos'])->with('success_modelo', 'Modelo registrado correctamente.');
     }
 
     public function update(Request $request, Modelo $modelo): RedirectResponse|JsonResponse
     {
+        if ($request->has('marca_id') && empty($request->input('marca_id'))) {
+            $request->merge(['marca_id' => null]);
+        }
+
         $validated = $request->validate([
             'nombre' => ['required', 'string', 'max:100', 'unique:modelos,nombre,'.$modelo->id],
             'marca_id' => ['nullable', 'exists:marcas,id'],
@@ -54,6 +62,8 @@ class ModeloController extends Controller
             if ($marca) {
                 $validated['marca'] = $marca->nombre;
             }
+        } else {
+            $validated['marca'] = null;
         }
 
         $modelo->update($validated);
@@ -66,7 +76,7 @@ class ModeloController extends Controller
             ]);
         }
 
-        return redirect()->route('vehiculos.catalogos')->with('success_modelo', 'Modelo actualizado correctamente.');
+        return redirect()->route('vehiculos.catalogos', ['tab' => 'modelos'])->with('success_modelo', 'Modelo actualizado correctamente.');
     }
 
     public function destroy(Request $request, Modelo $modelo): RedirectResponse|JsonResponse
@@ -77,7 +87,7 @@ class ModeloController extends Controller
                 return response()->json(['success' => false, 'message' => $msg], 422);
             }
 
-            return redirect()->route('vehiculos.catalogos')->withErrors(['modelo' => $msg]);
+            return redirect()->route('vehiculos.catalogos', ['tab' => 'modelos'])->withErrors(['modelo' => $msg]);
         }
 
         $modelo->delete();
@@ -89,6 +99,6 @@ class ModeloController extends Controller
             ]);
         }
 
-        return redirect()->route('vehiculos.catalogos')->with('success_modelo', 'Modelo eliminado correctamente.');
+        return redirect()->route('vehiculos.catalogos', ['tab' => 'modelos'])->with('success_modelo', 'Modelo eliminado correctamente.');
     }
 }

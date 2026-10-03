@@ -100,8 +100,8 @@ class VehiculoControllerTest extends TestCase
     {
         Storage::fake('public');
         $user = User::factory()->create();
-        $file1 = UploadedFile::fake()->image('camion1.jpg', 600, 400);
-        $file2 = UploadedFile::fake()->image('camion2.jpg', 600, 400);
+        $file1 = UploadedFile::fake()->create('camion1.jpg', 50, 'image/jpeg');
+        $file2 = UploadedFile::fake()->create('camion2.jpg', 50, 'image/jpeg');
 
         $response = $this->actingAs($user)->post(route('vehiculos.store'), [
             'placa' => 'UP-5555',
@@ -255,7 +255,7 @@ class VehiculoControllerTest extends TestCase
             'pais' => 'Países Bajos',
             'descripcion' => 'Camiones de carga pesada',
         ]);
-        $resMarca->assertRedirect(route('vehiculos.catalogos'));
+        $resMarca->assertRedirect(route('vehiculos.catalogos', ['tab' => 'marcas']));
         $this->assertDatabaseHas('marcas', ['nombre' => 'DAF Trucks']);
         $marca = Marca::where('nombre', 'DAF Trucks')->first();
 
@@ -265,7 +265,7 @@ class VehiculoControllerTest extends TestCase
             'marca_id' => $marca->id,
             'descripcion' => 'Chasis compactador',
         ]);
-        $resModelo->assertRedirect(route('vehiculos.catalogos'));
+        $resModelo->assertRedirect(route('vehiculos.catalogos', ['tab' => 'modelos']));
         $this->assertDatabaseHas('modelos', ['nombre' => 'DAF CF 340', 'marca_id' => $marca->id]);
 
         // 4. Intentar eliminar Marca con Modelo asociado (debe fallar)
@@ -277,7 +277,7 @@ class VehiculoControllerTest extends TestCase
             'nombre' => 'Naranja Especial',
             'hex' => '#f97316',
         ]);
-        $resColor->assertRedirect(route('vehiculos.catalogos'));
+        $resColor->assertRedirect(route('vehiculos.catalogos', ['tab' => 'colores']));
         $this->assertDatabaseHas('colores', ['nombre' => 'Naranja Especial']);
     }
 
@@ -367,7 +367,7 @@ class VehiculoControllerTest extends TestCase
         Storage::fake('public');
         $user = User::factory()->create();
 
-        $logoFile = UploadedFile::fake()->image('scania-logo.png', 200, 200);
+        $logoFile = UploadedFile::fake()->create('scania-logo.png', 50, 'image/png');
 
         // Crear Marca con Logo
         $resCreate = $this->actingAs($user)->post(route('vehiculos.marcas.store'), [
@@ -375,7 +375,7 @@ class VehiculoControllerTest extends TestCase
             'pais' => 'Suecia',
             'logo' => $logoFile,
         ]);
-        $resCreate->assertRedirect(route('vehiculos.catalogos'));
+        $resCreate->assertRedirect(route('vehiculos.catalogos', ['tab' => 'marcas']));
 
         $marca = Marca::where('nombre', 'Scania Test')->first();
         $this->assertNotNull($marca);
@@ -387,7 +387,7 @@ class VehiculoControllerTest extends TestCase
             'nombre' => 'Scania Updated',
             'eliminar_logo' => true,
         ]);
-        $resUpdate->assertRedirect(route('vehiculos.catalogos'));
+        $resUpdate->assertRedirect(route('vehiculos.catalogos', ['tab' => 'marcas']));
         $marca->refresh();
         $this->assertNull($marca->logo);
     }
@@ -401,7 +401,7 @@ class VehiculoControllerTest extends TestCase
             'nombre' => 'Barredora Industrial',
             'descripcion' => 'Unidad de limpieza vial',
         ]);
-        $resStore->assertRedirect(route('vehiculos.catalogos'));
+        $resStore->assertRedirect(route('vehiculos.catalogos', ['tab' => 'tipos']));
         $this->assertDatabaseHas('tipos_vehiculo', ['nombre' => 'Barredora Industrial']);
         $tipo = TipoVehiculo::where('nombre', 'Barredora Industrial')->first();
 
@@ -428,7 +428,7 @@ class VehiculoControllerTest extends TestCase
         $vehiculo->delete();
 
         $resDeleteOk = $this->actingAs($user)->delete(route('vehiculos.tipos.destroy', $tipo));
-        $resDeleteOk->assertRedirect(route('vehiculos.catalogos'));
+        $resDeleteOk->assertRedirect(route('vehiculos.catalogos', ['tab' => 'tipos']));
         $this->assertDatabaseMissing('tipos_vehiculo', ['id' => $tipo->id]);
     }
 }

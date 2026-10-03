@@ -5,11 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>@yield('title', 'Inicio') - {{ config('app.name', 'EcoRutas') }}</title>
+    <title>@yield('title', isset($header) ? $header : 'Inicio') - {{ config('app.name', 'EcoRutas') }}</title>
 
-    <!-- Google / Bunny Fonts: Instrument Sans, Poppins, Inter, Outfit -->
+    <!-- Google / Bunny Fonts: Instrument Sans, Poppins, Inter, Outfit, Figtree -->
     <link rel="preconnect" href="https://fonts.bunny.net">
-    <link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600,700|poppins:400,500,600,700,800|inter:400,500,600,700|outfit:400,500,600,700" rel="stylesheet" />
+    <link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600,700|poppins:400,500,600,700,800|inter:400,500,600,700|outfit:400,500,600,700|figtree:400,500,600&display=swap" rel="stylesheet" />
 
     <!-- Script de inicialización de tema -->
     <script>
@@ -24,19 +24,25 @@
         })();
     </script>
 
-    <!-- CSS del Layout Principal (Compatible con Vite y fallback con asset) -->
+    <!-- CSS del Layout Principal y Jetstream/Livewire -->
     @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
-        @vite(['resources/css/layout/layout.css', 'resources/js/layout/layout.js'])
+        @vite(['resources/css/app.css', 'resources/js/app.js', 'resources/css/layout/layout.css', 'resources/js/layout/layout.js'])
     @else
+        <link rel="stylesheet" href="{{ asset('build/assets/app.css') }}">
         <link rel="stylesheet" href="{{ asset('css/layout/layout.css') }}">
         <script src="{{ asset('js/layout/layout.js') }}" defer></script>
     @endif
 
+    <!-- Livewire Styles -->
+    @livewireStyles
+
     <!-- Estilos adicionales por página -->
     @stack('styles')
 </head>
-<body class="layout-body">
-    <!-- Header superior de ancho completo (#2E3B23) como en la imagen -->
+<body class="layout-body font-sans antialiased">
+    <x-banner />
+
+    <!-- Header superior de ancho completo (#2E3B23) -->
     @include('layouts.header')
 
     <div class="app-layout">
@@ -50,6 +56,13 @@
         <div class="app-wrapper">
             <main class="app-body">
                 <div class="content-container">
+                    @if (isset($header))
+                        <div class="mb-6">
+                            {{ $header }}
+                        </div>
+                    @endif
+
+                    {{ $slot ?? '' }}
                     @yield('content')
                 </div>
             </main>
@@ -77,6 +90,12 @@
             </div>
         </div>
     </div>
+
+    <!-- Livewire Modals Stack -->
+    @stack('modals')
+
+    <!-- Livewire Scripts -->
+    @livewireScripts
 
     <!-- Scripts adicionales por página -->
     @stack('scripts')

@@ -31,7 +31,7 @@ class TipoVehiculoController extends Controller
             ]);
         }
 
-        return redirect()->route('vehiculos.catalogos')->with('success_tipo', 'Tipo de vehículo registrado correctamente.');
+        return redirect()->route('vehiculos.catalogos', ['tab' => 'tipos'])->with('success_tipo', 'Tipo de vehículo registrado correctamente.');
     }
 
     public function update(Request $request, TipoVehiculo $tipo): RedirectResponse|JsonResponse
@@ -59,7 +59,7 @@ class TipoVehiculoController extends Controller
             ]);
         }
 
-        return redirect()->route('vehiculos.catalogos')->with('success_tipo', 'Tipo de vehículo actualizado correctamente.');
+        return redirect()->route('vehiculos.catalogos', ['tab' => 'tipos'])->with('success_tipo', 'Tipo de vehículo actualizado correctamente.');
     }
 
     public function destroy(Request $request, TipoVehiculo $tipo): RedirectResponse|JsonResponse
@@ -70,7 +70,7 @@ class TipoVehiculoController extends Controller
                 return response()->json(['success' => false, 'message' => $msg], 422);
             }
 
-            return redirect()->route('vehiculos.catalogos')->withErrors(['tipo' => $msg]);
+            return redirect()->route('vehiculos.catalogos', ['tab' => 'tipos'])->withErrors(['tipo' => $msg]);
         }
 
         $tipo->delete();
@@ -82,6 +82,6 @@ class TipoVehiculoController extends Controller
             ]);
         }
 
-        return redirect()->route('vehiculos.catalogos')->with('success_tipo', 'Tipo de vehículo eliminado correctamente.');
+        return redirect()->route('vehiculos.catalogos', ['tab' => 'tipos'])->with('success_tipo', 'Tipo de vehículo eliminado correctamente.');
     }
 }

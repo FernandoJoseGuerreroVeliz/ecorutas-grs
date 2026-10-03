@@ -47,10 +47,14 @@
     </div>
 
     <div class="header-right">
-        <!-- Avatar de Usuario -->
-        <div class="header-user-badge" title="{{ auth()->user()->name ?? 'Administrador' }}">
-            <span>{{ strtoupper(substr(auth()->user()->name ?? 'AD', 0, 2)) }}</span>
-        </div>
+        <!-- Avatar de Usuario (Enlace a Perfil Jetstream) -->
+        <a href="{{ route('profile.show') }}" class="header-user-badge" title="Mi Perfil - {{ auth()->user()->name ?? 'Usuario' }}" style="text-decoration: none; overflow: hidden; display: inline-flex; align-items: center; justify-content: center;">
+            @if (Laravel\Jetstream\Jetstream::managesProfilePhotos() && auth()->user()?->profile_photo_path)
+                <img class="w-full h-full object-cover rounded-full" src="{{ auth()->user()->profile_photo_url }}" alt="{{ auth()->user()->name }}" />
+            @else
+                <span>{{ strtoupper(substr(auth()->user()->name ?? 'AD', 0, 2)) }}</span>
+            @endif
+        </a>
 
         <!-- Botón Salir -->
         <form action="{{ route('logout') }}" method="POST" class="header-logout-form" style="display: inline;">

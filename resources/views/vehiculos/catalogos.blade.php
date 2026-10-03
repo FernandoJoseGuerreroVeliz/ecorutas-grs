@@ -506,6 +506,7 @@
                 @csrf
                 <div id="methodMarca"></div>
                 <div class="modal-body-scroll">
+                    <div id="modalMarcaErrorBox" style="display: none; background-color: #fee2e2; border: 1px solid #fca5a5; color: #991b1b; padding: 0.75rem 1rem; border-radius: 8px; margin-bottom: 1rem; font-size: 0.85rem;"></div>
                     <div class="modal-form-grid" style="grid-template-columns: 1fr 1fr;">
                         <!-- COLUMNA IZQUIERDA: Campos de Texto -->
                         <div class="form-left-col">
@@ -598,6 +599,7 @@
                 @csrf
                 <div id="methodModelo"></div>
                 <div class="modal-body-scroll" style="display: flex; flex-direction: column; gap: 1rem;">
+                    <div id="modalModeloErrorBox" style="display: none; background-color: #fee2e2; border: 1px solid #fca5a5; color: #991b1b; padding: 0.75rem 1rem; border-radius: 8px; margin-bottom: 0.25rem; font-size: 0.85rem;"></div>
                     <div class="form-group-custom">
                         <label for="modelo_marca_id" class="form-label-custom">Marca Fabricante</label>
                         <select id="modelo_marca_id" name="marca_id" class="form-control-custom">
@@ -645,6 +647,7 @@
                 @csrf
                 <div id="methodColor"></div>
                 <div class="modal-body-scroll" style="display: flex; flex-direction: column; gap: 1rem;">
+                    <div id="modalColorErrorBox" style="display: none; background-color: #fee2e2; border: 1px solid #fca5a5; color: #991b1b; padding: 0.75rem 1rem; border-radius: 8px; margin-bottom: 0.25rem; font-size: 0.85rem;"></div>
                     <div class="form-group-custom">
                         <label for="color_nombre" class="form-label-custom">Nombre del Color <span class="req">*</span></label>
                         <input type="text" id="color_nombre" name="nombre" class="form-control-custom" placeholder="Ej: Verde Ecológico" required>
@@ -687,6 +690,7 @@
                 @csrf
                 <div id="methodTipo"></div>
                 <div class="modal-body-scroll" style="display: flex; flex-direction: column; gap: 1rem;">
+                    <div id="modalTipoErrorBox" style="display: none; background-color: #fee2e2; border: 1px solid #fca5a5; color: #991b1b; padding: 0.75rem 1rem; border-radius: 8px; margin-bottom: 0.25rem; font-size: 0.85rem;"></div>
                     <div class="form-group-custom">
                         <label for="tipo_nombre" class="form-label-custom">Nombre del Tipo <span class="req">*</span></label>
                         <input type="text" id="tipo_nombre" name="nombre" class="form-control-custom" placeholder="Ej: Compactador 15m³, Barredora Mecánica" required>
@@ -756,16 +760,33 @@
         }
     }
 
-    // Activar pestaña según parámetro de URL (?tab=...)
+    // Activar pestaña según parámetro de URL (?tab=...) o flash session
     const urlParams = new URLSearchParams(window.location.search);
     const tabParam = urlParams.get('tab');
     if (tabParam && ['marcas', 'modelos', 'colores', 'tipos'].includes(tabParam)) {
         switchCatalogTab(tabParam);
+    } else {
+        @if (session('success_marca'))
+            switchCatalogTab('marcas');
+        @elseif (session('success_modelo'))
+            switchCatalogTab('modelos');
+        @elseif (session('success_color'))
+            switchCatalogTab('colores');
+        @elseif (session('success_tipo'))
+            switchCatalogTab('tipos');
+        @endif
     }
 
     function openModalDirect(id) {
         const el = document.getElementById(id);
-        if (el) el.classList.add('active');
+        if (el) {
+            const errBox = el.querySelector('[id$="ErrorBox"]');
+            if (errBox) {
+                errBox.style.display = 'none';
+                errBox.innerHTML = '';
+            }
+            el.classList.add('active');
+        }
     }
 
     function closeModalDirect(id) {
@@ -965,6 +986,84 @@
         document.getElementById('confirmDeleteDesc').innerHTML = `Está a punto de eliminar el tipo <strong>${nombre}</strong>. Solo es posible si no tiene vehículos asociados.`;
         openModalDirect('modalConfirmDelete');
     }
+
+    // Manejo de envío AJAX para evitar recarga abrupta y capturar errores de validación dentro del modal
+    function setupCatalogAjaxForm(formId, errorBoxId, tabName) {
+        const form = document.getElementById(formId);
+        const errorBox = document.getElementById(errorBoxId);
+        if (!form) return;
+
+        form.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            if (errorBox) {
+                errorBox.style.display = 'none';
+                errorBox.innerHTML = '';
+            }
+
+            const submitBtn = form.querySelector('button[type="submit"]');
+            const origBtnText = submitBtn ? submitBtn.innerHTML : '';
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = 'Guardando...';
+            }
+
+            const formData = new FormData(form);
+
+            try {
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                    body: formData
+                });
+
+                const data = await response.json().catch(() => ({}));
+
+                if (response.ok && data.success) {
+                    window.location.href = `/vehiculos/catalogos?tab=${tabName}`;
+                    return;
+                }
+
+                if (response.status === 422 && data.errors) {
+                    let html = '<strong>Por favor corrija los siguientes errores:</strong><ul style="margin: 0.35rem 0 0; padding-left: 1.25rem;">';
+                    for (const field in data.errors) {
+                        data.errors[field].forEach(err => {
+                            html += `<li>${err}</li>`;
+                        });
+                    }
+                    html += '</ul>';
+                    if (errorBox) {
+                        errorBox.innerHTML = html;
+                        errorBox.style.display = 'block';
+                    }
+                } else {
+                    const message = data.message || 'Ocurrió un error inesperado al procesar la solicitud.';
+                    if (errorBox) {
+                        errorBox.innerHTML = `<strong>Error:</strong> ${message}`;
+                        errorBox.style.display = 'block';
+                    }
+                }
+            } catch (err) {
+                console.error(err);
+                if (errorBox) {
+                    errorBox.innerHTML = '<strong>Error de conexión:</strong> No se pudo comunicar con el servidor.';
+                    errorBox.style.display = 'block';
+                }
+            } finally {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = origBtnText;
+                }
+            }
+        });
+    }
+
+    setupCatalogAjaxForm('formMarca', 'modalMarcaErrorBox', 'marcas');
+    setupCatalogAjaxForm('formModelo', 'modalModeloErrorBox', 'modelos');
+    setupCatalogAjaxForm('formColor', 'modalColorErrorBox', 'colores');
+    setupCatalogAjaxForm('formTipo', 'modalTipoErrorBox', 'tipos');
 
     // Cerrar al hacer clic en el backdrop
     document.querySelectorAll('.modal-overlay').forEach(modal => {

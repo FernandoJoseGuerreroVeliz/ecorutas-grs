@@ -27,7 +27,7 @@ class ColorController extends Controller
             ]);
         }
 
-        return redirect()->route('vehiculos.catalogos')->with('success_color', 'Color registrado correctamente.');
+        return redirect()->route('vehiculos.catalogos', ['tab' => 'colores'])->with('success_color', 'Color registrado correctamente.');
     }
 
     public function update(Request $request, Color $color): RedirectResponse|JsonResponse
@@ -47,7 +47,7 @@ class ColorController extends Controller
             ]);
         }
 
-        return redirect()->route('vehiculos.catalogos')->with('success_color', 'Color actualizado correctamente.');
+        return redirect()->route('vehiculos.catalogos', ['tab' => 'colores'])->with('success_color', 'Color actualizado correctamente.');
     }
 
     public function destroy(Request $request, Color $color): RedirectResponse|JsonResponse
@@ -58,7 +58,7 @@ class ColorController extends Controller
                 return response()->json(['success' => false, 'message' => $msg], 422);
             }
 
-            return redirect()->route('vehiculos.catalogos')->withErrors(['color' => $msg]);
+            return redirect()->route('vehiculos.catalogos', ['tab' => 'colores'])->withErrors(['color' => $msg]);
         }
 
         $color->delete();
@@ -70,6 +70,6 @@ class ColorController extends Controller
             ]);
         }
 
-        return redirect()->route('vehiculos.catalogos')->with('success_color', 'Color eliminado correctamente.');
+        return redirect()->route('vehiculos.catalogos', ['tab' => 'colores'])->with('success_color', 'Color eliminado correctamente.');
     }
 }
