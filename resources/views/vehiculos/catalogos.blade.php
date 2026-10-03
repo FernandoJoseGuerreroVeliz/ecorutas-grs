@@ -487,7 +487,7 @@
 
     <!-- MODAL CREAR / EDITAR MARCA -->
     <div class="modal-overlay" id="modalMarca" role="dialog" aria-modal="true">
-        <div class="modal-dialog-large" style="max-width: 500px;">
+        <div class="modal-dialog-large" style="max-width: 820px;">
             <div class="modal-header-styled">
                 <div class="modal-header-info">
                     <div class="modal-header-icon">
@@ -497,43 +497,76 @@
                     </div>
                     <div>
                         <h2 class="modal-title-text" id="modalMarcaTitle">Nueva Marca</h2>
-                        <p class="modal-subtitle-text">Registro de fabricante de vehículos</p>
+                        <p class="modal-subtitle-text">Registro y gestión visual de fabricante de vehículos</p>
                     </div>
                 </div>
                 <button type="button" class="btn-close-modal" onclick="closeModalDirect('modalMarca')">×</button>
             </div>
-            <form id="formMarca" method="POST" action="{{ route('vehiculos.marcas.store') }}" enctype="multipart/form-data">
+            <form id="formMarca" method="POST" action="{{ route('vehiculos.marcas.store') }}" enctype="multipart/form-data" style="display: flex; flex-direction: column; flex: 1; overflow: hidden;">
                 @csrf
                 <div id="methodMarca"></div>
-                <div class="modal-body-scroll" style="display: flex; flex-direction: column; gap: 1rem;">
-                    <div class="form-group-custom">
-                        <label for="marca_nombre" class="form-label-custom">Nombre de la Marca <span class="req">*</span></label>
-                        <input type="text" id="marca_nombre" name="nombre" class="form-control-custom" placeholder="Ej: Volvo, Scania, Mercedes-Benz" required>
-                    </div>
-                    <div class="form-group-custom">
-                        <label for="marca_pais" class="form-label-custom">País de Origen</label>
-                        <input type="text" id="marca_pais" name="pais" class="form-control-custom" placeholder="Ej: Suecia, Alemania, Japón">
-                    </div>
-                    <div class="form-group-custom">
-                        <label for="marca_logo" class="form-label-custom">Logotipo / Imagen de la Marca</label>
-                        <div style="display: flex; gap: 0.75rem; align-items: center;">
-                            <div id="marca_logo_preview_wrap" style="width: 52px; height: 42px; border-radius: 8px; border: 1px solid #d5e0cd; display: flex; align-items: center; justify-content: center; background: #fafaf8; overflow: hidden; flex-shrink: 0;">
-                                <img id="marca_logo_preview" src="" alt="Vista previa" style="max-width: 100%; max-height: 100%; object-fit: contain; display: none;">
-                                <span id="marca_logo_placeholder" style="font-size: 0.7rem; color: #94a3b8; font-weight: 600;">Logo</span>
+                <div class="modal-body-scroll">
+                    <div class="modal-form-grid" style="grid-template-columns: 1fr 1fr;">
+                        <!-- COLUMNA IZQUIERDA: Campos de Texto -->
+                        <div class="form-left-col">
+                            <div class="form-group-custom">
+                                <label for="marca_nombre" class="form-label-custom">Nombre de la Marca <span class="req">*</span></label>
+                                <input type="text" id="marca_nombre" name="nombre" class="form-control-custom" placeholder="Ej: Volvo, Scania, Mercedes-Benz" required>
                             </div>
-                            <input type="file" id="marca_logo" name="logo" class="form-control-custom" accept="image/png,image/jpeg,image/jpg,image/webp,image/svg+xml" style="flex: 1;">
+                            <div class="form-group-custom">
+                                <label for="marca_pais" class="form-label-custom">País de Origen</label>
+                                <input type="text" id="marca_pais" name="pais" class="form-control-custom" placeholder="Ej: Suecia, Alemania, Japón">
+                            </div>
+                            <div class="form-group-custom">
+                                <label for="marca_descripcion" class="form-label-custom">Descripción / Especialidad</label>
+                                <textarea id="marca_descripcion" name="descripcion" class="form-control-custom" rows="4" placeholder="Detalles de la marca fabricante o líneas de vehículos"></textarea>
+                            </div>
                         </div>
-                        <small style="color: #7A7A5C; font-size: 0.75rem; margin-top: 0.25rem; display: block;">Formatos: PNG, JPG, WEBP, SVG (máx. 2MB)</small>
-                        <div id="marca_eliminar_logo_wrap" style="display: none; margin-top: 0.35rem;">
-                            <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; color: #dc2626; cursor: pointer;">
-                                <input type="checkbox" id="marca_eliminar_logo" name="eliminar_logo" value="1">
-                                <span>Eliminar logotipo actual</span>
-                            </label>
+
+                        <!-- COLUMNA DERECHA: Imagen / Logotipo Grande -->
+                        <div class="form-right-col">
+                            <div class="image-preview-panel">
+                                <div class="image-preview-title">
+                                    <span>Logotipo de la Marca</span>
+                                    <span class="image-preview-badge">Vista Previa</span>
+                                </div>
+
+                                <div class="image-preview-box" id="marca_logo_preview_wrap" style="height: 185px; display: flex; align-items: center; justify-content: center; background-color: #ffffff; border: 1px solid #d5e0cd; position: relative;">
+                                    <img
+                                        id="marca_logo_preview"
+                                        src=""
+                                        alt="Vista previa del logotipo"
+                                        style="max-width: 85%; max-height: 85%; object-fit: contain; display: none; transition: opacity 0.2s ease;"
+                                    >
+                                    <div id="marca_logo_placeholder" style="text-align: center; color: #94a3b8; padding: 1rem;">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="46" height="46" fill="none" viewBox="0 0 24 24" stroke="currentColor" style="margin: 0 auto 0.4rem; opacity: 0.5;">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                        </svg>
+                                        <div style="font-size: 0.8rem; font-weight: 600; color: #7A7A5C;">Sin logotipo asignado</div>
+                                        <div style="font-size: 0.72rem; color: #94a3b8; margin-top: 2px;">Cargue un archivo para visualizarlo</div>
+                                    </div>
+                                </div>
+
+                                <div class="form-group-custom">
+                                    <label for="marca_logo" class="form-label-custom">Cargar Logotipo / Imagen</label>
+                                    <input
+                                        type="file"
+                                        id="marca_logo"
+                                        name="logo"
+                                        class="form-control-custom"
+                                        accept="image/png,image/jpeg,image/jpg,image/webp,image/svg+xml"
+                                    >
+                                    <small class="form-helper-text">Formatos: PNG, JPG, WEBP, SVG (máx. 2MB)</small>
+                                </div>
+
+                                <div id="marca_eliminar_logo_wrap" style="display: none; padding-top: 0.15rem;">
+                                    <label style="display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.82rem; color: #dc2626; cursor: pointer; font-weight: 600;">
+                                        <input type="checkbox" id="marca_eliminar_logo" name="eliminar_logo" value="1" style="accent-color: #dc2626; cursor: pointer;">
+                                        <span>Eliminar logotipo actual</span>
+                                    </label>
+                                </div>
+                            </div>
                         </div>
-                    </div>
-                    <div class="form-group-custom">
-                        <label for="marca_descripcion" class="form-label-custom">Descripción / Especialidad</label>
-                        <textarea id="marca_descripcion" name="descripcion" class="form-control-custom" rows="2" placeholder="Detalles de la marca fabricante"></textarea>
                     </div>
                 </div>
                 <div class="modal-footer-styled">
@@ -755,11 +788,20 @@
                     if (previewMarcaLogo) {
                         previewMarcaLogo.src = e.target.result;
                         previewMarcaLogo.style.display = 'block';
+                        previewMarcaLogo.style.opacity = '1';
                     }
                     if (placeholderMarcaLogo) placeholderMarcaLogo.style.display = 'none';
                     if (checkEliminarLogo) checkEliminarLogo.checked = false;
                 };
                 reader.readAsDataURL(this.files[0]);
+            }
+        });
+    }
+
+    if (checkEliminarLogo) {
+        checkEliminarLogo.addEventListener('change', function() {
+            if (previewMarcaLogo) {
+                previewMarcaLogo.style.opacity = this.checked ? '0.25' : '1';
             }
         });
     }
@@ -773,6 +815,7 @@
         if (previewMarcaLogo) {
             previewMarcaLogo.src = '';
             previewMarcaLogo.style.display = 'none';
+            previewMarcaLogo.style.opacity = '1';
         }
         if (placeholderMarcaLogo) placeholderMarcaLogo.style.display = 'block';
         if (wrapEliminarLogo) wrapEliminarLogo.style.display = 'none';
@@ -796,6 +839,7 @@
             if (previewMarcaLogo) {
                 previewMarcaLogo.src = logoUrl;
                 previewMarcaLogo.style.display = 'block';
+                previewMarcaLogo.style.opacity = '1';
             }
             if (placeholderMarcaLogo) placeholderMarcaLogo.style.display = 'none';
             if (wrapEliminarLogo) wrapEliminarLogo.style.display = 'block';
@@ -803,6 +847,7 @@
             if (previewMarcaLogo) {
                 previewMarcaLogo.src = '';
                 previewMarcaLogo.style.display = 'none';
+                previewMarcaLogo.style.opacity = '1';
             }
             if (placeholderMarcaLogo) placeholderMarcaLogo.style.display = 'block';
             if (wrapEliminarLogo) wrapEliminarLogo.style.display = 'none';
