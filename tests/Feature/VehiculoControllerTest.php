@@ -504,4 +504,24 @@ class VehiculoControllerTest extends TestCase
         $resModelos->assertOk();
         $this->assertGreaterThan(0, count($resModelos->json('data')));
     }
+
+    public function test_vehicle_without_image_uses_storage_images_default_vehicle_jpg(): void
+    {
+        $user = User::factory()->create();
+        $vehiculo = Vehiculo::factory()->create();
+
+        $this->assertEquals(0, $vehiculo->imagenes()->count());
+        $this->assertStringContainsString('storage/images/default-vehicle.jpg', $vehiculo->imagen_url);
+
+        $response = $this->actingAs($user)->get(route('vehiculos.index'));
+        $response->assertOk();
+        $response->assertSee('storage/images/default-vehicle.jpg');
+
+        $showResponse = $this->actingAs($user)->getJson(route('vehiculos.show', $vehiculo));
+        $showResponse->assertOk();
+        $this->assertStringContainsString('storage/images/default-vehicle.jpg', $showResponse->json('vehiculo.imagen_url'));
+
+        $imgResponse = $this->get('/storage/images/default-vehicle.jpg');
+        $imgResponse->assertOk();
+    }
 }
