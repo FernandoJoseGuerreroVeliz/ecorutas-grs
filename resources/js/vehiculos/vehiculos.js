@@ -176,6 +176,10 @@ document.addEventListener('DOMContentLoaded', function () {
                     return false;
                 }
             }
+
+            if (window.AppAlert) {
+                AppAlert.loading('Guardando vehículo...', 'Subiendo fotografías y procesando datos en el servidor...');
+            }
         });
     }
 
@@ -427,6 +431,11 @@ document.addEventListener('DOMContentLoaded', function () {
             const vehiculoId = deleteBtn.getAttribute('data-id');
             const placa = deleteBtn.getAttribute('data-placa');
             const modelo = deleteBtn.getAttribute('data-modelo');
+
+            if (window.eliminarVehiculoSweetAlert) {
+                window.eliminarVehiculoSweetAlert(vehiculoId, placa);
+                return;
+            }
 
             if (deleteModalPlaca) deleteModalPlaca.textContent = placa;
             if (deleteModalModelo) deleteModalModelo.textContent = modelo;
@@ -939,8 +948,27 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
-    // Toasts de notificación
+    // Toasts de notificación con SweetAlert2
     function mostrarToast(mensaje, tipo = 'success') {
+        if (window.Swal) {
+            const Toast = Swal.mixin({
+                toast: true,
+                position: 'top-end',
+                showConfirmButton: false,
+                timer: 3200,
+                timerProgressBar: true,
+                didOpen: (toast) => {
+                    toast.addEventListener('mouseenter', Swal.stopTimer);
+                    toast.addEventListener('mouseleave', Swal.resumeTimer);
+                }
+            });
+            Toast.fire({
+                icon: tipo === 'error' ? 'error' : (tipo === 'warning' ? 'warning' : 'success'),
+                title: mensaje
+            });
+            return;
+        }
+
         let container = document.getElementById('vehiculosToastContainer');
         if (!container) {
             container = document.createElement('div');

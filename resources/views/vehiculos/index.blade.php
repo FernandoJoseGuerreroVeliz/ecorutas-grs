@@ -82,6 +82,16 @@
                 <button type="button" class="filter-pill-btn" data-filter="En recorrido">En recorrido</button>
                 <button type="button" class="filter-pill-btn" data-filter="Mantenimiento">Mantenimiento</button>
             </div>
+
+            <!-- Selector de Vista: Tarjetas vs DataTables -->
+            <div style="display: flex; gap: 0.35rem; align-items: center; margin-left: auto;">
+                <button type="button" class="filter-pill-btn active" id="btnViewCards" onclick="switchVehiculosView('cards')" title="Vista en Tarjetas">
+                    <span>🗂️ Tarjetas</span>
+                </button>
+                <button type="button" class="filter-pill-btn" id="btnViewTable" onclick="switchVehiculosView('table')" title="Vista en Tabla Yajra DataTables">
+                    <span>📋 Tabla Yajra</span>
+                </button>
+            </div>
         </div>
     </div>
 
@@ -262,6 +272,28 @@
         </div>
         <h3 class="vehiculos-empty-title">No se encontraron vehículos</h3>
         <p class="vehiculos-empty-desc">Intente con otro término de búsqueda o cambie el filtro de estado seleccionado.</p>
+    </div>
+
+    <!-- Vista Yajra DataTables de Vehículos -->
+    <div id="vehiculosTableView" class="app-card" style="display: none; padding: 1.25rem; margin-top: 1rem;">
+        <div class="catalogos-table-wrap">
+            <table class="catalogos-table" id="tablaVehiculos" style="width: 100%;">
+                <thead>
+                    <tr>
+                        <th style="width: 60px;">Foto</th>
+                        <th>Código</th>
+                        <th>Placa</th>
+                        <th>Modelo / Fabricante</th>
+                        <th>Tipo</th>
+                        <th>Color</th>
+                        <th>Estado</th>
+                        <th style="text-align: right; width: 150px;">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                </tbody>
+            </table>
+        </div>
     </div>
 
     <!-- =======================================================================
@@ -621,6 +653,119 @@
                 setTimeout(() => img.style.opacity = '1', 150);
             }
         }
+
+        let activeEstadoFilter = 'Todos';
+        let dtVehiculos = null;
+
+        function initVehiculosDataTable() {
+            if (dtVehiculos) return;
+            dtVehiculos = $('#tablaVehiculos').DataTable({
+                processing: true,
+                serverSide: true,
+                ajax: {
+                    url: "{{ route('vehiculos.data') }}",
+                    data: function(d) {
+                        d.estado = activeEstadoFilter;
+                    }
+                },
+                columns: [
+                    { data: 'foto_html', name: 'foto', orderable: false, searchable: false },
+                    { data: 'codigo', name: 'codigo' },
+                    { data: 'placa', name: 'placa' },
+                    { data: 'modelo_nombre', name: 'modelo' },
+                    { data: 'tipo', name: 'tipo' },
+                    { data: 'color_badge', name: 'color' },
+                    { data: 'estado_badge', name: 'estado' },
+                    { data: 'acciones', name: 'acciones', orderable: false, searchable: false, className: 'text-right' }
+                ],
+                language: {
+                    processing: "Cargando vehículos con Yajra DataTables...",
+                    search: "Buscar en tabla:",
+                    lengthMenu: "Mostrar _MENU_ vehículos",
+                    info: "Mostrando registros del _START_ al _END_ de un total de _TOTAL_",
+                    infoEmpty: "Mostrando 0 a 0 de 0 registros",
+                    infoFiltered: "(filtrado de un total de _MAX_ registros)",
+                    loadingRecords: "Cargando datos...",
+                    zeroRecords: "No se encontraron vehículos coincidentes",
+                    emptyTable: "No hay vehículos registrados en la flota",
+                    paginate: {
+                        first: "Primero",
+                        previous: "Anterior",
+                        next: "Siguiente",
+                        last: "Último"
+                    }
+                },
+                responsive: true,
+                order: [[2, 'asc']]
+            });
+        }
+
+        function switchVehiculosView(view) {
+            const btnCards = document.getElementById('btnViewCards');
+            const btnTable = document.getElementById('btnViewTable');
+            const gridCards = document.getElementById('vehiculosCardsGrid');
+            const tableView = document.getElementById('vehiculosTableView');
+            const counterText = document.getElementById('vehiculosCounterText');
+
+            if (view === 'cards') {
+                btnCards?.classList.add('active');
+                btnTable?.classList.remove('active');
+                if (gridCards) gridCards.style.display = 'grid';
+                if (tableView) tableView.style.display = 'none';
+                if (counterText) counterText.style.display = 'block';
+            } else {
+                btnTable?.classList.add('active');
+                btnCards?.classList.remove('active');
+                if (gridCards) gridCards.style.display = 'none';
+                if (tableView) tableView.style.display = 'block';
+                if (counterText) counterText.style.display = 'none';
+
+                initVehiculosDataTable();
+                setTimeout(() => {
+                    if (dtVehiculos) dtVehiculos.columns.adjust().responsive.recalc();
+                }, 50);
+            }
+        }
+
+        // Integración con los botones de filtro de estado
+        document.querySelectorAll('.filter-pill-btn[data-filter]').forEach(pill => {
+            pill.addEventListener('click', function() {
+                activeEstadoFilter = this.getAttribute('data-filter') || 'Todos';
+                if (dtVehiculos) {
+                    dtVehiculos.ajax.reload();
+                }
+            });
+        });
+
+        // Búsqueda cruzada para DataTables
+        const searchInput = document.getElementById('searchVehiculosInput');
+        if (searchInput) {
+            searchInput.addEventListener('input', function() {
+                if (dtVehiculos) {
+                    dtVehiculos.search(this.value).draw();
+                }
+            });
+        }
+
+        // Eliminación con SweetAlert2
+        function eliminarVehiculoSweetAlert(id, placa) {
+            AppAlert.confirm(`¿Está seguro de eliminar el vehículo con placa "${placa}"? Esta acción retirará todos sus registros y fotografías asociadas.`, '¿Eliminar Vehículo?', 'Sí, eliminar')
+                .then(result => {
+                    if (result.isConfirmed) {
+                        AppAlert.loading('Eliminando vehículo...', 'Por favor espere mientras se completa el proceso');
+                        const form = document.createElement('form');
+                        form.method = 'POST';
+                        form.action = `/vehiculos/${id}`;
+                        form.innerHTML = `
+                            <input type="hidden" name="_token" value="${document.querySelector('meta[name="csrf-token"]').content}">
+                            <input type="hidden" name="_method" value="DELETE">
+                        `;
+                        document.body.appendChild(form);
+                        form.submit();
+                    }
+                });
+        }
+        window.eliminarVehiculoSweetAlert = eliminarVehiculoSweetAlert;
     </script>
     @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
         @vite('resources/js/vehiculos/vehiculos.js')

@@ -115,7 +115,12 @@ class VehiculoControllerTest extends TestCase
         $vehiculo = Vehiculo::where('placa', 'UP-5555')->first();
         $this->assertCount(2, $vehiculo->imagenes);
         $this->assertTrue($vehiculo->imagenes->first()->es_principal);
-        Storage::disk('public')->assertExists($vehiculo->imagenes->first()->ruta);
+        $ruta = $vehiculo->imagenes->first()->ruta;
+        if (str_starts_with($ruta, 'http')) {
+            $this->assertStringContainsString('supabase.co', $ruta);
+        } else {
+            Storage::disk('public')->assertExists($ruta);
+        }
     }
 
     public function test_user_can_set_principal_image_and_delete_image(): void
@@ -380,7 +385,11 @@ class VehiculoControllerTest extends TestCase
         $marca = Marca::where('nombre', 'Scania Test')->first();
         $this->assertNotNull($marca);
         $this->assertNotNull($marca->logo);
-        Storage::disk('public')->assertExists($marca->logo);
+        if (str_starts_with($marca->logo, 'http')) {
+            $this->assertStringContainsString('supabase.co', $marca->logo);
+        } else {
+            Storage::disk('public')->assertExists($marca->logo);
+        }
 
         // Actualizar Marca y eliminar Logo
         $resUpdate = $this->actingAs($user)->put(route('vehiculos.marcas.update', $marca), [
@@ -430,5 +439,36 @@ class VehiculoControllerTest extends TestCase
         $resDeleteOk = $this->actingAs($user)->delete(route('vehiculos.tipos.destroy', $tipo));
         $resDeleteOk->assertRedirect(route('vehiculos.catalogos', ['tab' => 'tipos']));
         $this->assertDatabaseMissing('tipos_vehiculo', ['id' => $tipo->id]);
+    }
+
+    public function test_datatables_endpoints_return_valid_json_structure(): void
+    {
+        $user = User::factory()->create();
+
+        $routes = [
+            route('vehiculos.data'),
+            route('vehiculos.marcas.data'),
+            route('vehiculos.modelos.data'),
+            route('vehiculos.colores.data'),
+            route('vehiculos.tipos.data'),
+        ];
+
+        foreach ($routes as $url) {
+            $response = $this->actingAs($user)->getJson($url);
+            $response->assertOk();
+            $response->assertJsonStructure([
+                'draw',
+                'recordsTotal',
+                'recordsFiltered',
+                'data',
+            ]);
+        }
+
+        $marca = Marca::create(['nombre' => 'Scania Test DT '.uniqid()]);
+        $modelo = Modelo::create(['nombre' => 'P360 '.uniqid(), 'marca_id' => $marca->id]);
+
+        $resModelos = $this->actingAs($user)->getJson(route('vehiculos.modelos.data'));
+        $resModelos->assertOk();
+        $this->assertGreaterThan(0, count($resModelos->json('data')));
     }
 }

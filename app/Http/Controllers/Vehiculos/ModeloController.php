@@ -8,9 +8,37 @@ use App\Models\Modelo;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Yajra\DataTables\Facades\DataTables;
 
 class ModeloController extends Controller
 {
+    public function datatable(Request $request): JsonResponse
+    {
+        $query = Modelo::with('marca')->withCount('vehiculos')->select('modelos.*');
+
+        return DataTables::of($query)
+            ->editColumn('nombre', function (Modelo $m) {
+                return '<strong>'.e($m->nombre).'</strong>';
+            })
+            ->addColumn('marca_badge', function (Modelo $m) {
+                return '<span style="background-color: #f1f5f9; padding: 2px 8px; border-radius: 6px; font-size: 0.8rem; font-weight: 600;">'.e($m->marca_nombre).'</span>';
+            })
+            ->editColumn('descripcion', function (Modelo $m) {
+                return '<span style="color: #7A7A5C;">'.e($m->descripcion ?? 'Sin descripción adicional').'</span>';
+            })
+            ->addColumn('vehiculos_count', function (Modelo $m) {
+                return '<span class="badge-count-pill">'.$m->vehiculos_count.' vehículos</span>';
+            })
+            ->addColumn('acciones', function (Modelo $m) {
+                return '<div style="display: inline-flex; gap: 0.4rem; justify-content: flex-end;">
+                    <button type="button" class="btn-action-edit" onclick="editarModeloModal(this)" data-id="'.$m->id.'" data-nombre="'.e($m->nombre).'" data-marca-id="'.e($m->marca_id ?? '').'" data-marca-nombre="'.e($m->marca ?? '').'" data-descripcion="'.e($m->descripcion ?? '').'">Editar</button>
+                    <button type="button" class="btn-action-delete" onclick="eliminarModelo('.$m->id.', \''.addslashes($m->nombre).'\')">Eliminar</button>
+                </div>';
+            })
+            ->rawColumns(['nombre', 'marca_badge', 'descripcion', 'vehiculos_count', 'acciones'])
+            ->make(true);
+    }
+
     public function store(Request $request): RedirectResponse|JsonResponse
     {
         if ($request->has('marca_id') && empty($request->input('marca_id'))) {

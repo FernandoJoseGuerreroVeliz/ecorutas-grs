@@ -199,7 +199,7 @@
         </div>
 
         <div class="catalogos-table-wrap">
-            <table class="catalogos-table">
+            <table class="catalogos-table" id="tablaMarcas" style="width: 100%;">
                 <thead>
                     <tr>
                         <th style="width: 70px;">Logo</th>
@@ -208,56 +208,10 @@
                         <th>Descripción</th>
                         <th>Modelos</th>
                         <th>Vehículos</th>
-                        <th style="text-align: right;">Acciones</th>
+                        <th style="text-align: right; width: 140px;">Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @forelse ($marcas as $ma)
-                        <tr>
-                            <td>
-                                @if ($ma->logo_url)
-                                    <img src="{{ $ma->logo_url }}" alt="{{ $ma->nombre }}" style="width: 44px; height: 32px; object-fit: contain; border-radius: 6px; border: 1px solid #edebe1; background: #ffffff; padding: 2px;">
-                                @else
-                                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 32px; border-radius: 6px; background: #f1f5f9; color: #94a3b8; font-size: 0.7rem; font-weight: 700;">N/A</span>
-                                @endif
-                            </td>
-                            <td>
-                                <strong>{{ $ma->nombre }}</strong>
-                            </td>
-                            <td>{{ $ma->pais ?? 'Internacional' }}</td>
-                            <td style="color: #7A7A5C;">{{ $ma->descripcion ?? 'Sin descripción adicional' }}</td>
-                            <td>
-                                <span class="badge-count-pill">{{ $ma->modelos_count }} modelos</span>
-                            </td>
-                            <td>
-                                <span class="badge-count-pill">{{ $ma->vehiculos_count }} vehículos</span>
-                            </td>
-                            <td style="text-align: right;">
-                                <div style="display: inline-flex; gap: 0.4rem;">
-                                    <button
-                                        type="button"
-                                        class="btn-action-edit"
-                                        onclick="editarMarca({{ $ma->id }}, '{{ addslashes($ma->nombre) }}', '{{ addslashes($ma->pais ?? '') }}', '{{ addslashes($ma->descripcion ?? '') }}', '{{ $ma->logo_url ? addslashes($ma->logo_url) : '' }}')"
-                                    >
-                                        Editar
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="btn-action-delete"
-                                        onclick="eliminarMarca({{ $ma->id }}, '{{ addslashes($ma->nombre) }}')"
-                                    >
-                                        Eliminar
-                                    </button>
-                                </div>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="7" style="text-align: center; color: #7A7A5C; padding: 2rem;">
-                                No hay marcas registradas. Inicie agregando una nueva marca.
-                            </td>
-                        </tr>
-                    @endforelse
                 </tbody>
             </table>
         </div>
@@ -283,57 +237,17 @@
         </div>
 
         <div class="catalogos-table-wrap">
-            <table class="catalogos-table">
+            <table class="catalogos-table" id="tablaModelos" style="width: 100%;">
                 <thead>
                     <tr>
                         <th>Modelo</th>
                         <th>Marca</th>
                         <th>Descripción</th>
                         <th>Vehículos Asignados</th>
-                        <th style="text-align: right;">Acciones</th>
+                        <th style="text-align: right; width: 140px;">Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @forelse ($modelos as $m)
-                        <tr>
-                            <td>
-                                <strong>{{ $m->nombre }}</strong>
-                            </td>
-                            <td>
-                                <span style="background-color: #f1f5f9; padding: 2px 8px; border-radius: 6px; font-size: 0.8rem; font-weight: 600;">
-                                    {{ $m->marca_nombre }}
-                                </span>
-                            </td>
-                            <td style="color: #7A7A5C;">{{ $m->descripcion ?? 'Sin descripción adicional' }}</td>
-                            <td>
-                                <span class="badge-count-pill">{{ $m->vehiculos_count }} vehículos</span>
-                            </td>
-                            <td style="text-align: right;">
-                                <div style="display: inline-flex; gap: 0.4rem;">
-                                    <button
-                                        type="button"
-                                        class="btn-action-edit"
-                                        onclick="editarModelo({{ $m->id }}, '{{ addslashes($m->nombre) }}', '{{ $m->marca_id ?? '' }}', '{{ addslashes($m->marca ?? '') }}', '{{ addslashes($m->descripcion ?? '') }}')"
-                                    >
-                                        Editar
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="btn-action-delete"
-                                        onclick="eliminarModelo({{ $m->id }}, '{{ addslashes($m->nombre) }}')"
-                                    >
-                                        Eliminar
-                                    </button>
-                                </div>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="5" style="text-align: center; color: #7A7A5C; padding: 2rem;">
-                                No hay modelos registrados. Inicie agregando uno nuevo.
-                            </td>
-                        </tr>
-                    @endforelse
                 </tbody>
             </table>
         </div>
@@ -359,56 +273,16 @@
         </div>
 
         <div class="catalogos-table-wrap">
-            <table class="catalogos-table">
+            <table class="catalogos-table" id="tablaColores" style="width: 100%;">
                 <thead>
                     <tr>
                         <th>Color</th>
                         <th>Código HEX</th>
                         <th>Vehículos Asignados</th>
-                        <th style="text-align: right;">Acciones</th>
+                        <th style="text-align: right; width: 140px;">Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @forelse ($colores as $c)
-                        <tr>
-                            <td>
-                                <div class="color-preview-box">
-                                    <span class="color-swatch-circle" style="background-color: {{ $c->hex }};"></span>
-                                    <strong>{{ $c->nombre }}</strong>
-                                </div>
-                            </td>
-                            <td>
-                                <code style="background-color: #f1f5f9; padding: 2px 6px; border-radius: 4px; font-size: 0.8rem;">{{ $c->hex }}</code>
-                            </td>
-                            <td>
-                                <span class="badge-count-pill">{{ $c->vehiculos_count }} vehículos</span>
-                            </td>
-                            <td style="text-align: right;">
-                                <div style="display: inline-flex; gap: 0.4rem;">
-                                    <button
-                                        type="button"
-                                        class="btn-action-edit"
-                                        onclick="editarColor({{ $c->id }}, '{{ addslashes($c->nombre) }}', '{{ $c->hex }}')"
-                                    >
-                                        Editar
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="btn-action-delete"
-                                        onclick="eliminarColor({{ $c->id }}, '{{ addslashes($c->nombre) }}')"
-                                    >
-                                        Eliminar
-                                    </button>
-                                </div>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="4" style="text-align: center; color: #7A7A5C; padding: 2rem;">
-                                No hay colores registrados. Inicie agregando uno nuevo.
-                            </td>
-                        </tr>
-                    @endforelse
                 </tbody>
             </table>
         </div>
@@ -435,51 +309,16 @@
         </div>
 
         <div class="catalogos-table-wrap">
-            <table class="catalogos-table">
+            <table class="catalogos-table" id="tablaTipos" style="width: 100%;">
                 <thead>
                     <tr>
                         <th>Tipo de Vehículo</th>
                         <th>Descripción</th>
                         <th>Vehículos Asignados</th>
-                        <th style="text-align: right;">Acciones</th>
+                        <th style="text-align: right; width: 140px;">Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @forelse ($tipos as $t)
-                        <tr>
-                            <td>
-                                <strong>{{ $t->nombre }}</strong>
-                            </td>
-                            <td style="color: #7A7A5C;">{{ $t->descripcion ?? 'Sin descripción adicional' }}</td>
-                            <td>
-                                <span class="badge-count-pill">{{ $t->vehiculos_count }} vehículos</span>
-                            </td>
-                            <td style="text-align: right;">
-                                <div style="display: inline-flex; gap: 0.4rem;">
-                                    <button
-                                        type="button"
-                                        class="btn-action-edit"
-                                        onclick="editarTipo({{ $t->id }}, '{{ addslashes($t->nombre) }}', '{{ addslashes($t->descripcion ?? '') }}')"
-                                    >
-                                        Editar
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="btn-action-delete"
-                                        onclick="eliminarTipo({{ $t->id }}, '{{ addslashes($t->nombre) }}')"
-                                    >
-                                        Eliminar
-                                    </button>
-                                </div>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="4" style="text-align: center; color: #7A7A5C; padding: 2rem;">
-                                No hay tipos de vehículo registrados. Inicie agregando uno nuevo.
-                            </td>
-                        </tr>
-                    @endforelse
                 </tbody>
             </table>
         </div>
@@ -732,6 +571,93 @@
 
 @push('scripts')
 <script>
+    // Configuración en español para Yajra DataTables
+    const dataTableSpanish = {
+        processing: "Procesando registros con Yajra DataTables...",
+        search: "Buscar:",
+        lengthMenu: "Mostrar _MENU_ registros",
+        info: "Mostrando registros del _START_ al _END_ de un total de _TOTAL_",
+        infoEmpty: "Mostrando 0 a 0 de 0 registros",
+        infoFiltered: "(filtrado de un total de _MAX_ registros)",
+        loadingRecords: "Cargando datos...",
+        zeroRecords: "No se encontraron resultados coincidentes",
+        emptyTable: "No hay registros disponibles en el catálogo",
+        paginate: {
+            first: "Primero",
+            previous: "Anterior",
+            next: "Siguiente",
+            last: "Último"
+        }
+    };
+
+    // 1. Inicialización de Yajra DataTables para Marcas
+    const dtMarcas = $('#tablaMarcas').DataTable({
+        processing: true,
+        serverSide: true,
+        ajax: "{{ route('vehiculos.marcas.data') }}",
+        columns: [
+            { data: 'logo_html', name: 'logo', orderable: false, searchable: false },
+            { data: 'nombre', name: 'nombre' },
+            { data: 'pais', name: 'pais' },
+            { data: 'descripcion', name: 'descripcion' },
+            { data: 'modelos_count', name: 'modelos_count', searchable: false },
+            { data: 'vehiculos_count', name: 'vehiculos_count', searchable: false },
+            { data: 'acciones', name: 'acciones', orderable: false, searchable: false, className: 'text-right' }
+        ],
+        language: dataTableSpanish,
+        responsive: true,
+        order: [[1, 'asc']]
+    });
+
+    // 2. Inicialización de Yajra DataTables para Modelos
+    const dtModelos = $('#tablaModelos').DataTable({
+        processing: true,
+        serverSide: true,
+        ajax: "{{ route('vehiculos.modelos.data') }}",
+        columns: [
+            { data: 'nombre', name: 'nombre' },
+            { data: 'marca_badge', name: 'marca' },
+            { data: 'descripcion', name: 'descripcion' },
+            { data: 'vehiculos_count', name: 'vehiculos_count', searchable: false },
+            { data: 'acciones', name: 'acciones', orderable: false, searchable: false, className: 'text-right' }
+        ],
+        language: dataTableSpanish,
+        responsive: true,
+        order: [[0, 'asc']]
+    });
+
+    // 3. Inicialización de Yajra DataTables para Colores
+    const dtColores = $('#tablaColores').DataTable({
+        processing: true,
+        serverSide: true,
+        ajax: "{{ route('vehiculos.colores.data') }}",
+        columns: [
+            { data: 'color_preview', name: 'nombre' },
+            { data: 'hex', name: 'hex' },
+            { data: 'vehiculos_count', name: 'vehiculos_count', searchable: false },
+            { data: 'acciones', name: 'acciones', orderable: false, searchable: false, className: 'text-right' }
+        ],
+        language: dataTableSpanish,
+        responsive: true,
+        order: [[0, 'asc']]
+    });
+
+    // 4. Inicialización de Yajra DataTables para Tipos de Vehículo
+    const dtTipos = $('#tablaTipos').DataTable({
+        processing: true,
+        serverSide: true,
+        ajax: "{{ route('vehiculos.tipos.data') }}",
+        columns: [
+            { data: 'nombre', name: 'nombre' },
+            { data: 'descripcion', name: 'descripcion' },
+            { data: 'vehiculos_count', name: 'vehiculos_count', searchable: false },
+            { data: 'acciones', name: 'acciones', orderable: false, searchable: false, className: 'text-right' }
+        ],
+        language: dataTableSpanish,
+        responsive: true,
+        order: [[0, 'asc']]
+    });
+
     function switchCatalogTab(tab) {
         const btnMa = document.getElementById('tabBtnMarcas');
         const btnM = document.getElementById('tabBtnModelos');
@@ -748,15 +674,19 @@
         if (tab === 'marcas') {
             btnMa?.classList.add('active');
             if (contMa) contMa.style.display = 'block';
+            setTimeout(() => dtMarcas.columns.adjust().responsive.recalc(), 50);
         } else if (tab === 'modelos') {
             btnM?.classList.add('active');
             if (contM) contM.style.display = 'block';
+            setTimeout(() => dtModelos.columns.adjust().responsive.recalc(), 50);
         } else if (tab === 'colores') {
             btnC?.classList.add('active');
             if (contC) contC.style.display = 'block';
+            setTimeout(() => dtColores.columns.adjust().responsive.recalc(), 50);
         } else if (tab === 'tipos') {
             btnT?.classList.add('active');
             if (contT) contT.style.display = 'block';
+            setTimeout(() => dtTipos.columns.adjust().responsive.recalc(), 50);
         }
     }
 
@@ -794,7 +724,7 @@
         if (el) el.classList.remove('active');
     }
 
-    // Modal Marca
+    // Modal Marca: Manejo de imagen y preview
     const inputMarcaLogo = document.getElementById('marca_logo');
     const previewMarcaLogo = document.getElementById('marca_logo_preview');
     const placeholderMarcaLogo = document.getElementById('marca_logo_placeholder');
@@ -850,8 +780,8 @@
         document.getElementById('methodMarca').innerHTML = '<input type="hidden" name="_method" value="PUT">';
         document.getElementById('modalMarcaTitle').textContent = `Editar Marca: ${nombre}`;
         document.getElementById('marca_nombre').value = nombre;
-        document.getElementById('marca_pais').value = pais;
-        document.getElementById('marca_descripcion').value = descripcion;
+        document.getElementById('marca_pais').value = pais || '';
+        document.getElementById('marca_descripcion').value = descripcion || '';
 
         if (inputMarcaLogo) inputMarcaLogo.value = '';
         if (checkEliminarLogo) checkEliminarLogo.checked = false;
@@ -877,12 +807,37 @@
         openModalDirect('modalMarca');
     }
 
+    function editarMarcaModal(btn) {
+        const d = btn.dataset;
+        editarMarca(d.id, d.nombre, d.pais, d.descripcion, d.logo);
+    }
+
     function eliminarMarca(id, nombre) {
-        const form = document.getElementById('formConfirmDelete');
-        form.action = `/vehiculos/catalogos/marcas/${id}`;
-        document.getElementById('confirmDeleteTitle').textContent = '¿Eliminar Marca?';
-        document.getElementById('confirmDeleteDesc').innerHTML = `Está a punto de eliminar la marca <strong>${nombre}</strong>. Solo es posible si no tiene modelos o vehículos asociados.`;
-        openModalDirect('modalConfirmDelete');
+        AppAlert.confirm(`¿Está seguro de eliminar la marca "${nombre}"? Solo es posible si no tiene modelos o vehículos asociados.`, '¿Eliminar Marca?', 'Sí, eliminar')
+            .then(result => {
+                if (result.isConfirmed) {
+                    AppAlert.loading('Eliminando marca...', 'Por favor espere...');
+                    fetch(`/vehiculos/catalogos/marcas/${id}`, {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest'
+                        },
+                        body: new URLSearchParams({ '_method': 'DELETE' })
+                    })
+                    .then(r => r.json().then(data => ({ status: r.status, data })))
+                    .then(({ status, data }) => {
+                        if (status === 200 && data.success) {
+                            AppAlert.success(data.message || 'Marca eliminada correctamente');
+                            dtMarcas.ajax.reload(null, false);
+                        } else {
+                            AppAlert.error(data.message || 'No se pudo eliminar la marca');
+                        }
+                    })
+                    .catch(() => AppAlert.error('Error de comunicación con el servidor.'));
+                }
+            });
     }
 
     // Modal Modelo
@@ -902,16 +857,41 @@
         document.getElementById('modalModeloTitle').textContent = `Editar Modelo: ${nombre}`;
         document.getElementById('modelo_nombre').value = nombre;
         document.getElementById('modelo_marca_id').value = marcaId || '';
-        document.getElementById('modelo_descripcion').value = descripcion;
+        document.getElementById('modelo_descripcion').value = descripcion || '';
         openModalDirect('modalModelo');
     }
 
+    function editarModeloModal(btn) {
+        const d = btn.dataset;
+        editarModelo(d.id, d.nombre, d.marcaId, d.marcaNombre, d.descripcion);
+    }
+
     function eliminarModelo(id, nombre) {
-        const form = document.getElementById('formConfirmDelete');
-        form.action = `/vehiculos/catalogos/modelos/${id}`;
-        document.getElementById('confirmDeleteTitle').textContent = '¿Eliminar Modelo?';
-        document.getElementById('confirmDeleteDesc').innerHTML = `Está a punto de eliminar el modelo <strong>${nombre}</strong>. Solo es posible si no tiene vehículos asociados.`;
-        openModalDirect('modalConfirmDelete');
+        AppAlert.confirm(`¿Está seguro de eliminar el modelo "${nombre}"? Solo es posible si no tiene vehículos asociados.`, '¿Eliminar Modelo?', 'Sí, eliminar')
+            .then(result => {
+                if (result.isConfirmed) {
+                    AppAlert.loading('Eliminando modelo...', 'Por favor espere...');
+                    fetch(`/vehiculos/catalogos/modelos/${id}`, {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest'
+                        },
+                        body: new URLSearchParams({ '_method': 'DELETE' })
+                    })
+                    .then(r => r.json().then(data => ({ status: r.status, data })))
+                    .then(({ status, data }) => {
+                        if (status === 200 && data.success) {
+                            AppAlert.success(data.message || 'Modelo eliminado correctamente');
+                            dtModelos.ajax.reload(null, false);
+                        } else {
+                            AppAlert.error(data.message || 'No se pudo eliminar el modelo');
+                        }
+                    })
+                    .catch(() => AppAlert.error('Error de comunicación con el servidor.'));
+                }
+            });
     }
 
     // Modal Color
@@ -951,12 +931,37 @@
         openModalDirect('modalColor');
     }
 
+    function editarColorModal(btn) {
+        const d = btn.dataset;
+        editarColor(d.id, d.nombre, d.hex);
+    }
+
     function eliminarColor(id, nombre) {
-        const form = document.getElementById('formConfirmDelete');
-        form.action = `/vehiculos/catalogos/colores/${id}`;
-        document.getElementById('confirmDeleteTitle').textContent = '¿Eliminar Color?';
-        document.getElementById('confirmDeleteDesc').innerHTML = `Está a punto de eliminar el color <strong>${nombre}</strong>. Solo es posible si no tiene vehículos asociados.`;
-        openModalDirect('modalConfirmDelete');
+        AppAlert.confirm(`¿Está seguro de eliminar el color "${nombre}"? Solo es posible si no tiene vehículos asociados.`, '¿Eliminar Color?', 'Sí, eliminar')
+            .then(result => {
+                if (result.isConfirmed) {
+                    AppAlert.loading('Eliminando color...', 'Por favor espere...');
+                    fetch(`/vehiculos/catalogos/colores/${id}`, {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest'
+                        },
+                        body: new URLSearchParams({ '_method': 'DELETE' })
+                    })
+                    .then(r => r.json().then(data => ({ status: r.status, data })))
+                    .then(({ status, data }) => {
+                        if (status === 200 && data.success) {
+                            AppAlert.success(data.message || 'Color eliminado correctamente');
+                            dtColores.ajax.reload(null, false);
+                        } else {
+                            AppAlert.error(data.message || 'No se pudo eliminar el color');
+                        }
+                    })
+                    .catch(() => AppAlert.error('Error de comunicación con el servidor.'));
+                }
+            });
     }
 
     // Modal Tipo de Vehículo
@@ -975,20 +980,45 @@
         document.getElementById('methodTipo').innerHTML = '<input type="hidden" name="_method" value="PUT">';
         document.getElementById('modalTipoTitle').textContent = `Editar Tipo: ${nombre}`;
         document.getElementById('tipo_nombre').value = nombre;
-        document.getElementById('tipo_descripcion').value = descripcion;
+        document.getElementById('tipo_descripcion').value = descripcion || '';
         openModalDirect('modalTipo');
     }
 
-    function eliminarTipo(id, nombre) {
-        const form = document.getElementById('formConfirmDelete');
-        form.action = `/vehiculos/catalogos/tipos/${id}`;
-        document.getElementById('confirmDeleteTitle').textContent = '¿Eliminar Tipo de Vehículo?';
-        document.getElementById('confirmDeleteDesc').innerHTML = `Está a punto de eliminar el tipo <strong>${nombre}</strong>. Solo es posible si no tiene vehículos asociados.`;
-        openModalDirect('modalConfirmDelete');
+    function editarTipoModal(btn) {
+        const d = btn.dataset;
+        editarTipo(d.id, d.nombre, d.descripcion);
     }
 
-    // Manejo de envío AJAX para evitar recarga abrupta y capturar errores de validación dentro del modal
-    function setupCatalogAjaxForm(formId, errorBoxId, tabName) {
+    function eliminarTipo(id, nombre) {
+        AppAlert.confirm(`¿Está seguro de eliminar el tipo de vehículo "${nombre}"? Solo es posible si no tiene vehículos asociados.`, '¿Eliminar Tipo?', 'Sí, eliminar')
+            .then(result => {
+                if (result.isConfirmed) {
+                    AppAlert.loading('Eliminando tipo...', 'Por favor espere...');
+                    fetch(`/vehiculos/catalogos/tipos/${id}`, {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest'
+                        },
+                        body: new URLSearchParams({ '_method': 'DELETE' })
+                    })
+                    .then(r => r.json().then(data => ({ status: r.status, data })))
+                    .then(({ status, data }) => {
+                        if (status === 200 && data.success) {
+                            AppAlert.success(data.message || 'Tipo de vehículo eliminado correctamente');
+                            dtTipos.ajax.reload(null, false);
+                        } else {
+                            AppAlert.error(data.message || 'No se pudo eliminar el tipo');
+                        }
+                    })
+                    .catch(() => AppAlert.error('Error de comunicación con el servidor.'));
+                }
+            });
+    }
+
+    // Manejo de envío AJAX con SweetAlert2 para feedback y recarga de Yajra DataTables
+    function setupCatalogAjaxForm(formId, modalId, errorBoxId, tabName, dtTable) {
         const form = document.getElementById(formId);
         const errorBox = document.getElementById(errorBoxId);
         if (!form) return;
@@ -1007,6 +1037,9 @@
                 submitBtn.innerHTML = 'Guardando...';
             }
 
+            // Notificación SweetAlert2 de carga
+            AppAlert.loading('Guardando...', 'Procesando los datos en el sistema...');
+
             const formData = new FormData(form);
 
             try {
@@ -1022,28 +1055,47 @@
                 const data = await response.json().catch(() => ({}));
 
                 if (response.ok && data.success) {
-                    window.location.href = `/vehiculos/catalogos?tab=${tabName}`;
+                    AppAlert.success(data.message || 'Registro guardado exitosamente.');
+                    closeModalDirect(modalId);
+                    form.reset();
+                    if (formId === 'formMarca') {
+                        if (previewMarcaLogo) {
+                            previewMarcaLogo.src = '';
+                            previewMarcaLogo.style.display = 'none';
+                        }
+                        if (placeholderMarcaLogo) placeholderMarcaLogo.style.display = 'block';
+                        if (wrapEliminarLogo) wrapEliminarLogo.style.display = 'none';
+                    }
+                    if (dtTable) {
+                        dtTable.ajax.reload(null, false);
+                    }
                     return;
                 }
 
                 if (response.status === 422 && data.errors) {
                     let html = '<strong>Por favor corrija los siguientes errores:</strong><ul style="margin: 0.35rem 0 0; padding-left: 1.25rem;">';
+                    let swalHtml = '<ul style="text-align: left; margin: 0.5rem 0 0 1rem;">';
                     for (const field in data.errors) {
                         data.errors[field].forEach(err => {
                             html += `<li>${err}</li>`;
+                            swalHtml += `<li>${err}</li>`;
                         });
                     }
                     html += '</ul>';
+                    swalHtml += '</ul>';
+
                     if (errorBox) {
                         errorBox.innerHTML = html;
                         errorBox.style.display = 'block';
                     }
+                    AppAlert.error(swalHtml, 'Errores de validación');
                 } else {
                     const message = data.message || 'Ocurrió un error inesperado al procesar la solicitud.';
                     if (errorBox) {
                         errorBox.innerHTML = `<strong>Error:</strong> ${message}`;
                         errorBox.style.display = 'block';
                     }
+                    AppAlert.error(message, 'No se pudo guardar');
                 }
             } catch (err) {
                 console.error(err);
@@ -1051,6 +1103,7 @@
                     errorBox.innerHTML = '<strong>Error de conexión:</strong> No se pudo comunicar con el servidor.';
                     errorBox.style.display = 'block';
                 }
+                AppAlert.error('No se pudo establecer conexión con el servidor.', 'Error de red');
             } finally {
                 if (submitBtn) {
                     submitBtn.disabled = false;
@@ -1060,10 +1113,10 @@
         });
     }
 
-    setupCatalogAjaxForm('formMarca', 'modalMarcaErrorBox', 'marcas');
-    setupCatalogAjaxForm('formModelo', 'modalModeloErrorBox', 'modelos');
-    setupCatalogAjaxForm('formColor', 'modalColorErrorBox', 'colores');
-    setupCatalogAjaxForm('formTipo', 'modalTipoErrorBox', 'tipos');
+    setupCatalogAjaxForm('formMarca', 'modalMarca', 'modalMarcaErrorBox', 'marcas', dtMarcas);
+    setupCatalogAjaxForm('formModelo', 'modalModelo', 'modalModeloErrorBox', 'modelos', dtModelos);
+    setupCatalogAjaxForm('formColor', 'modalColor', 'modalColorErrorBox', 'colores', dtColores);
+    setupCatalogAjaxForm('formTipo', 'modalTipo', 'modalTipoErrorBox', 'tipos', dtTipos);
 
     // Cerrar al hacer clic en el backdrop
     document.querySelectorAll('.modal-overlay').forEach(modal => {

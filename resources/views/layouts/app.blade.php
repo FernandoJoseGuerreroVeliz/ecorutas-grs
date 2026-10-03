@@ -36,6 +36,108 @@
     <!-- Livewire Styles -->
     @livewireStyles
 
+    <!-- SweetAlert2 & DataTables CSS -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
+    <link rel="stylesheet" href="https://cdn.datatables.net/responsive/2.5.0/css/responsive.dataTables.min.css">
+
+    <style>
+        /* Estilos EcoRutas para Yajra DataTables */
+        .dataTables_wrapper {
+            font-family: inherit;
+            color: var(--text-primary, #1f2937);
+            padding: 0.5rem 0;
+        }
+        .dataTables_wrapper .dataTables_length,
+        .dataTables_wrapper .dataTables_filter,
+        .dataTables_wrapper .dataTables_info,
+        .dataTables_wrapper .dataTables_processing,
+        .dataTables_wrapper .dataTables_paginate {
+            color: var(--text-subtitles, #475569) !important;
+            font-size: 0.88rem;
+            margin-bottom: 0.85rem;
+        }
+        .dataTables_wrapper .dataTables_length select,
+        .dataTables_wrapper .dataTables_filter input {
+            background-color: var(--input-bg, #ffffff) !important;
+            border: 1px solid var(--border-color, #d5e0cd) !important;
+            border-radius: 8px !important;
+            padding: 0.4rem 0.75rem !important;
+            color: var(--text-primary, #1f2937) !important;
+            outline: none;
+        }
+        .dataTables_wrapper .dataTables_filter input:focus {
+            border-color: #6B8F47 !important;
+            box-shadow: 0 0 0 2px rgba(107, 143, 71, 0.2) !important;
+        }
+        table.dataTable {
+            width: 100% !important;
+            border-collapse: separate !important;
+            border-spacing: 0 !important;
+            border-bottom: 1px solid var(--border-color, #e2e8f0) !important;
+            margin-top: 0.5rem !important;
+            margin-bottom: 1rem !important;
+        }
+        table.dataTable thead th {
+            background-color: #f8fafc !important;
+            color: #475569 !important;
+            font-weight: 700 !important;
+            font-size: 0.82rem !important;
+            text-transform: uppercase !important;
+            letter-spacing: 0.04em !important;
+            border-bottom: 2px solid #e2e8f0 !important;
+            padding: 0.75rem 1rem !important;
+        }
+        [data-theme="dark"] table.dataTable thead th {
+            background-color: #1e293b !important;
+            color: #cbd5e1 !important;
+            border-bottom-color: #334155 !important;
+        }
+        table.dataTable tbody td {
+            padding: 0.85rem 1rem !important;
+            border-bottom: 1px solid var(--border-color, #f1f5f9) !important;
+            vertical-align: middle !important;
+            font-size: 0.9rem !important;
+        }
+        table.dataTable.no-footer {
+            border-bottom: 1px solid var(--border-color, #e2e8f0) !important;
+        }
+        .dataTables_wrapper .dataTables_paginate .paginate_button {
+            border-radius: 8px !important;
+            border: 1px solid transparent !important;
+            padding: 0.35rem 0.75rem !important;
+            font-size: 0.85rem !important;
+            font-weight: 600 !important;
+            color: var(--text-primary, #1f2937) !important;
+        }
+        .dataTables_wrapper .dataTables_paginate .paginate_button.current,
+        .dataTables_wrapper .dataTables_paginate .paginate_button.current:hover {
+            background: #6B8F47 !important;
+            color: #ffffff !important;
+            border-color: #6B8F47 !important;
+        }
+        .dataTables_wrapper .dataTables_paginate .paginate_button:hover {
+            background: #f1f5f9 !important;
+            color: #1f2937 !important;
+            border-color: #e2e8f0 !important;
+        }
+        /* SweetAlert2 EcoRutas styling */
+        .swal2-popup {
+            border-radius: 16px !important;
+            font-family: inherit !important;
+        }
+        .swal2-confirm {
+            background-color: #16a34a !important;
+            border-radius: 8px !important;
+            font-weight: 600 !important;
+            box-shadow: 0 2px 4px rgba(22, 163, 74, 0.2) !important;
+        }
+        .swal2-cancel {
+            border-radius: 8px !important;
+            font-weight: 600 !important;
+        }
+    </style>
+
     <!-- Estilos adicionales por página -->
     @stack('styles')
 </head>
@@ -93,6 +195,73 @@
 
     <!-- Livewire Modals Stack -->
     @stack('modals')
+
+    <!-- jQuery, DataTables & SweetAlert2 JS -->
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+    <script src="https://cdn.datatables.net/responsive/2.5.0/js/dataTables.responsive.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <!-- SweetAlert2 Helper Global y Mensajes de Sesión -->
+    <script>
+        const AppAlert = {
+            loading: function(title = 'Guardando datos...', message = 'Por favor espere mientras se completa la operación') {
+                return Swal.fire({
+                    title: title,
+                    text: message,
+                    allowOutsideClick: false,
+                    allowEscapeKey: false,
+                    didOpen: () => {
+                        Swal.showLoading();
+                    }
+                });
+            },
+            closeLoading: function() {
+                Swal.close();
+            },
+            success: function(message, title = '¡Operación Exitosa!') {
+                return Swal.fire({
+                    icon: 'success',
+                    title: title,
+                    text: message,
+                    timer: 2400,
+                    showConfirmButton: false,
+                    timerProgressBar: true
+                });
+            },
+            error: function(message, title = 'Ocurrió un error') {
+                return Swal.fire({
+                    icon: 'error',
+                    title: title,
+                    html: message,
+                    confirmButtonColor: '#16a34a',
+                    confirmButtonText: 'Entendido'
+                });
+            },
+            confirm: function(message, title = '¿Está seguro?', confirmText = 'Sí, confirmar', icon = 'warning') {
+                return Swal.fire({
+                    title: title,
+                    text: message,
+                    icon: icon,
+                    showCancelButton: true,
+                    confirmButtonColor: '#dc2626',
+                    cancelButtonColor: '#64748b',
+                    confirmButtonText: confirmText,
+                    cancelButtonText: 'Cancelar',
+                    reverseButtons: true
+                });
+            }
+        };
+
+        // Alertas automáticas para mensajes Flash de Laravel
+        @if (session('success') || session('success_marca') || session('success_modelo') || session('success_color') || session('success_tipo'))
+            AppAlert.success(@json(session('success') ?? session('success_marca') ?? session('success_modelo') ?? session('success_color') ?? session('success_tipo')));
+        @endif
+
+        @if (session('error'))
+            AppAlert.error(@json(session('error')));
+        @endif
+    </script>
 
     <!-- Livewire Scripts -->
     @livewireScripts

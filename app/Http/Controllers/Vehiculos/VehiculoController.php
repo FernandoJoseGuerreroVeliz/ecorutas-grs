@@ -14,12 +14,74 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Yajra\DataTables\Facades\DataTables;
 
 class VehiculoController extends Controller
 {
     public function __construct(
         protected SupabaseStorageService $storage
     ) {}
+
+    public function datatable(Request $request): JsonResponse
+    {
+        $query = Vehiculo::with(['imagenes', 'modeloRelacion.marca', 'colorRelacion', 'tipoRelacion'])
+            ->select('vehiculos.*');
+
+        if ($request->filled('estado') && $request->estado !== 'Todos') {
+            $query->where('estado', $request->estado);
+        }
+
+        return DataTables::of($query)
+            ->addColumn('foto_html', function (Vehiculo $v) {
+                $imgUrl = e($v->imagen_url);
+
+                return '<img src="'.$imgUrl.'" alt="'.e($v->placa).'" style="width: 48px; height: 36px; object-fit: cover; border-radius: 6px; border: 1px solid #d5e0cd; background: #ffffff;">';
+            })
+            ->editColumn('codigo', function (Vehiculo $v) {
+                return '<strong>'.e($v->codigo).'</strong>';
+            })
+            ->editColumn('placa', function (Vehiculo $v) {
+                return '<span style="font-family: monospace; font-weight: 700; color: #166534; background: #dcfce7; padding: 2px 6px; border-radius: 4px; border: 1px solid #bbf7d0;">'.e($v->placa).'</span>';
+            })
+            ->addColumn('modelo_nombre', function (Vehiculo $v) {
+                $marca = $v->marca_nombre ? '<span style="color: #7A7A5C; font-size: 0.78rem; display: block;">'.e($v->marca_nombre).'</span>' : '';
+
+                return '<div><strong>'.e($v->modelo_nombre).'</strong>'.$marca.'</div>';
+            })
+            ->editColumn('tipo', function (Vehiculo $v) {
+                return e($v->tipo ?? 'N/A');
+            })
+            ->addColumn('color_badge', function (Vehiculo $v) {
+                $hex = $v->colorRelacion ? $v->colorRelacion->hex : '#94a3b8';
+                $nom = e($v->color ?? 'No especificado');
+
+                return '<div style="display: inline-flex; align-items: center; gap: 0.4rem;">
+                    <span style="display: inline-block; width: 12px; height: 12px; border-radius: 50%; background-color: '.$hex.'; border: 1px solid #cbd5e1;"></span>
+                    <span>'.$nom.'</span>
+                </div>';
+            })
+            ->editColumn('estado_badge', function (Vehiculo $v) {
+                $statusColors = [
+                    'Disponible' => 'background: #dcfce7; color: #166534; border: 1px solid #86efac;',
+                    'En recorrido' => 'background: #dbeafe; color: #1e40af; border: 1px solid #93c5fd;',
+                    'Mantenimiento' => 'background: #fef3c7; color: #92400e; border: 1px solid #fcd34d;',
+                    'Fuera de servicio' => 'background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5;',
+                ];
+                $style = $statusColors[$v->estado] ?? 'background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1;';
+
+                return '<span style="display: inline-block; padding: 3px 8px; border-radius: 9999px; font-size: 0.75rem; font-weight: 700; '.$style.'">'.e($v->estado).'</span>';
+            })
+            ->addColumn('acciones', function (Vehiculo $v) {
+                $showUrl = route('vehiculos.show', $v);
+
+                return '<div style="display: inline-flex; gap: 0.4rem; justify-content: flex-end;">
+                    <a href="'.$showUrl.'" class="btn-action-edit" style="text-decoration: none;">Ver Detalle</a>
+                    <button type="button" class="btn-action-delete" onclick="eliminarVehiculoSweetAlert('.$v->id.', \''.addslashes($v->placa).'\')">Eliminar</button>
+                </div>';
+            })
+            ->rawColumns(['foto_html', 'codigo', 'placa', 'modelo_nombre', 'color_badge', 'estado_badge', 'acciones'])
+            ->make(true);
+    }
 
     public function index(Request $request): View|JsonResponse
     {

@@ -15,8 +15,15 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('vehiculos')->name('vehiculos.')->group(function () {
     Route::get('/', [VehiculoController::class, 'index'])->name('index');
+    Route::get('/data', [VehiculoController::class, 'datatable'])->name('data');
     Route::post('/', [VehiculoController::class, 'store'])->name('store');
     Route::get('/catalogos', [VehiculoController::class, 'catalogos'])->name('catalogos');
+
+    // Endpoints Yajra DataTables para Catálogos
+    Route::get('/catalogos/marcas/data', [MarcaController::class, 'datatable'])->name('marcas.data');
+    Route::get('/catalogos/modelos/data', [ModeloController::class, 'datatable'])->name('modelos.data');
+    Route::get('/catalogos/colores/data', [ColorController::class, 'datatable'])->name('colores.data');
+    Route::get('/catalogos/tipos/data', [TipoVehiculoController::class, 'datatable'])->name('tipos.data');
 
     // Catálogos Base (Marcas, Modelos, Colores y Tipos de Vehículo)
     Route::post('/catalogos/marcas', [MarcaController::class, 'store'])->name('marcas.store');

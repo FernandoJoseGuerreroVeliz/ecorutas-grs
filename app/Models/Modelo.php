@@ -25,9 +25,14 @@ class Modelo extends Model
         'marca_nombre',
     ];
 
-    public function marcaRelacion(): BelongsTo
+    public function marca(): BelongsTo
     {
         return $this->belongsTo(Marca::class, 'marca_id');
+    }
+
+    public function marcaRelacion(): BelongsTo
+    {
+        return $this->marca();
     }
 
     public function vehiculos(): HasMany

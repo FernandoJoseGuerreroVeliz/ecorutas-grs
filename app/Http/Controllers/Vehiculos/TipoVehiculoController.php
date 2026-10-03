@@ -8,9 +8,34 @@ use App\Models\Vehiculo;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Yajra\DataTables\Facades\DataTables;
 
 class TipoVehiculoController extends Controller
 {
+    public function datatable(Request $request): JsonResponse
+    {
+        $query = TipoVehiculo::withCount('vehiculos')->select('tipos_vehiculo.*');
+
+        return DataTables::of($query)
+            ->editColumn('nombre', function (TipoVehiculo $t) {
+                return '<strong>'.e($t->nombre).'</strong>';
+            })
+            ->editColumn('descripcion', function (TipoVehiculo $t) {
+                return '<span style="color: #7A7A5C;">'.e($t->descripcion ?? 'Sin descripción adicional').'</span>';
+            })
+            ->addColumn('vehiculos_count', function (TipoVehiculo $t) {
+                return '<span class="badge-count-pill">'.$t->vehiculos_count.' vehículos</span>';
+            })
+            ->addColumn('acciones', function (TipoVehiculo $t) {
+                return '<div style="display: inline-flex; gap: 0.4rem; justify-content: flex-end;">
+                    <button type="button" class="btn-action-edit" onclick="editarTipoModal(this)" data-id="'.$t->id.'" data-nombre="'.e($t->nombre).'" data-descripcion="'.e($t->descripcion ?? '').'">Editar</button>
+                    <button type="button" class="btn-action-delete" onclick="eliminarTipo('.$t->id.', \''.addslashes($t->nombre).'\')">Eliminar</button>
+                </div>';
+            })
+            ->rawColumns(['nombre', 'descripcion', 'vehiculos_count', 'acciones'])
+            ->make(true);
+    }
+
     public function store(Request $request): RedirectResponse|JsonResponse
     {
         $validated = $request->validate([

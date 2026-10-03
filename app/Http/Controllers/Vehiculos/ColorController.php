@@ -7,9 +7,37 @@ use App\Models\Color;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Yajra\DataTables\Facades\DataTables;
 
 class ColorController extends Controller
 {
+    public function datatable(Request $request): JsonResponse
+    {
+        $query = Color::withCount('vehiculos')->select('colores.*');
+
+        return DataTables::of($query)
+            ->addColumn('color_preview', function (Color $c) {
+                return '<div class="color-preview-box">
+                    <span class="color-swatch-circle" style="background-color: '.e($c->hex).';"></span>
+                    <strong>'.e($c->nombre).'</strong>
+                </div>';
+            })
+            ->editColumn('hex', function (Color $c) {
+                return '<code style="background-color: #f1f5f9; padding: 2px 6px; border-radius: 4px; font-size: 0.8rem;">'.e($c->hex).'</code>';
+            })
+            ->addColumn('vehiculos_count', function (Color $c) {
+                return '<span class="badge-count-pill">'.$c->vehiculos_count.' vehículos</span>';
+            })
+            ->addColumn('acciones', function (Color $c) {
+                return '<div style="display: inline-flex; gap: 0.4rem; justify-content: flex-end;">
+                    <button type="button" class="btn-action-edit" onclick="editarColorModal(this)" data-id="'.$c->id.'" data-nombre="'.e($c->nombre).'" data-hex="'.e($c->hex).'">Editar</button>
+                    <button type="button" class="btn-action-delete" onclick="eliminarColor('.$c->id.', \''.addslashes($c->nombre).'\')">Eliminar</button>
+                </div>';
+            })
+            ->rawColumns(['color_preview', 'hex', 'vehiculos_count', 'acciones'])
+            ->make(true);
+    }
+
     public function store(Request $request): RedirectResponse|JsonResponse
     {
         $validated = $request->validate([
