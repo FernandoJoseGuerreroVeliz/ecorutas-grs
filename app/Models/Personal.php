@@ -1,0 +1,72 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class Personal extends Model
+{
+    protected $table = 'personals';
+
+    protected $fillable = [
+        'dni',
+        'tipo_personal_id',
+        'nombres',
+        'apellidos',
+        'fecha_nacimiento',
+        'telefono',
+        'email',
+        'estado',
+        'password',
+        'direccion',
+        'licencia',
+        'foto',
+    ];
+
+    protected $hidden = [
+        'password',
+    ];
+
+    protected $casts = [
+        'fecha_nacimiento' => 'date',
+        'password' => 'hashed',
+    ];
+
+    public function tipoPersonal()
+    {
+        return $this->belongsTo(TipoPersonal::class, 'tipo_personal_id');
+    }
+
+    public function contratos()
+    {
+        return $this->hasMany(Contrato::class, 'personal_id');
+    }
+
+    public function contratoActivo()
+    {
+        return $this->hasOne(Contrato::class, 'personal_id')->where('activo', true);
+    }
+
+    public function asistencias()
+    {
+        return $this->hasMany(Asistencia::class, 'personal_id');
+    }
+
+    public function getNombreCompletoAttribute(): string
+    {
+        return trim("{$this->nombres} {$this->apellidos}");
+    }
+
+    public function getFotoUrlAttribute(): string
+    {
+        if ($this->foto) {
+            if (str_starts_with($this->foto, 'http://') || str_starts_with($this->foto, 'https://')) {
+                return $this->foto;
+            }
+            return asset('storage/' . $this->foto);
+        }
+
+        return asset('storage/images/default-avatar.png');
+    }
+}
+

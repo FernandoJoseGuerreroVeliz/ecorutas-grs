@@ -1,23 +1,50 @@
 <?php
 
+use App\Http\Controllers\Personal\AsistenciaController;
+use App\Http\Controllers\Personal\ContratoController;
 use App\Http\Controllers\Personal\PersonalController;
+use App\Http\Controllers\Personal\TipoPersonalController;
 use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
 | MÓDULO: PERSONAL (Menú Lateral: "Personal")
 |--------------------------------------------------------------------------
-| Rutas para gestión de colaboradores, cuadrillas de recojo y control
-| de asistencias/marcaciones.
-|
-| Controlador: App\Http\Controllers\Personal\PersonalController
-| Vistas: resources/views/personal/
+| Rutas para gestión de tipos de personal, personal, contratos y asistencias.
 */
 
 Route::prefix('personal')->name('personal.')->group(function () {
-    // Directorio de Personal
-    Route::get('/', [PersonalController::class, 'index'])->name('index');
+    // 1. Tipos de Personal
+    Route::get('/tipos', [TipoPersonalController::class, 'index'])->name('tipos.index');
+    Route::get('/tipos/data', [TipoPersonalController::class, 'datatable'])->name('tipos.data');
+    Route::post('/tipos', [TipoPersonalController::class, 'store'])->name('tipos.store');
+    Route::put('/tipos/{tipo}', [TipoPersonalController::class, 'update'])->name('tipos.update');
+    Route::delete('/tipos/{tipo}', [TipoPersonalController::class, 'destroy'])->name('tipos.destroy');
 
-    // Control de Asistencias y Marcaciones
-    Route::get('/asistencias', [PersonalController::class, 'asistencias'])->name('asistencias');
+    // 2. Personal (Directorio)
+    Route::get('/', [PersonalController::class, 'index'])->name('index');
+    Route::get('/data', [PersonalController::class, 'datatable'])->name('data');
+    Route::post('/', [PersonalController::class, 'store'])->name('store');
+    Route::get('/{personal}', [PersonalController::class, 'show'])->name('show');
+    Route::put('/{personal}', [PersonalController::class, 'update'])->name('update');
+    Route::delete('/{personal}', [PersonalController::class, 'destroy'])->name('destroy');
+
+    // 3. Contratos
+    Route::get('/contratos/index', [ContratoController::class, 'index'])->name('contratos.index');
+    Route::get('/contratos/data', [ContratoController::class, 'datatable'])->name('contratos.data');
+    Route::post('/contratos', [ContratoController::class, 'store'])->name('contratos.store');
+    Route::put('/contratos/{contrato}', [ContratoController::class, 'update'])->name('contratos.update');
+    Route::patch('/contratos/{contrato}/toggle', [ContratoController::class, 'toggleEstado'])->name('contratos.toggle');
+    Route::delete('/contratos/{contrato}', [ContratoController::class, 'destroy'])->name('contratos.destroy');
+
+    // 4. Asistencias
+    Route::get('/asistencias/index', [AsistenciaController::class, 'index'])->name('asistencias');
+    Route::get('/asistencias/data', [AsistenciaController::class, 'datatable'])->name('asistencias.data');
+    Route::post('/asistencias', [AsistenciaController::class, 'store'])->name('asistencias.store');
+    Route::put('/asistencias/{asistencia}', [AsistenciaController::class, 'update'])->name('asistencias.update');
+    Route::delete('/asistencias/{asistencia}', [AsistenciaController::class, 'destroy'])->name('asistencias.destroy');
+    Route::post('/asistencias/marcacion-rapida', [AsistenciaController::class, 'marcacionRapida'])->name('asistencias.marcacion_rapida');
+    Route::post('/asistencias/marcacion', [AsistenciaController::class, 'marcacionRapida'])->name('asistencias.marcacion');
+    Route::get('/asistencias/registros-dia/{personal}', [AsistenciaController::class, 'registrosDia'])->name('asistencias.registros_dia');
 });
+

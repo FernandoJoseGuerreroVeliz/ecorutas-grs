@@ -602,16 +602,16 @@ input:focus, select:focus, textarea:focus, .form-input:focus {
    Dashboard Components (Diseño Exacto de la Imagen)
    ========================================================================== */
 .dashboard-banner {
-    background-color: var(--principal, #6B8F47);
-    border-radius: 16px;
-    padding: 1.75rem 2.25rem;
-    margin-bottom: 1.5rem;
+    background-color: transparent !important;
+    border-radius: 0;
+    padding: 0 !important;
+    margin-bottom: 1.25rem;
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 1.25rem;
-    box-shadow: 0 4px 14px rgba(46, 59, 35, 0.12);
+    box-shadow: none !important;
 }
 
 .banner-content {
@@ -623,11 +623,11 @@ input:focus, select:focus, textarea:focus, .form-input:focus {
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
-    padding: 0.3rem 0.85rem;
-    background-color: rgba(255, 255, 255, 0.22);
-    color: #ffffff;
-    border-radius: 9999px;
-    font-size: 0.72rem;
+    padding: 0 !important;
+    background-color: transparent !important;
+    color: var(--primary, #6B8F47) !important;
+    border-radius: 0;
+    font-size: 0.78rem;
     font-weight: 800;
     letter-spacing: 0.06em;
 }
@@ -636,24 +636,99 @@ input:focus, select:focus, textarea:focus, .form-input:focus {
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background-color: #ffffff;
+    background-color: var(--primary, #6B8F47) !important;
     display: inline-block;
 }
 
 .banner-title {
-    font-size: 1.95rem;
+    font-size: 1.85rem;
     font-weight: 800;
-    color: #ffffff;
-    margin-top: 0.65rem;
-    margin-bottom: 0.35rem;
+    color: var(--text-primary, #2E3B23) !important;
+    margin-top: 0.35rem;
+    margin-bottom: 0.25rem;
     line-height: 1.2;
     letter-spacing: -0.02em;
 }
 
 .banner-subtitle {
-    color: rgba(255, 255, 255, 0.9);
-    font-size: 0.95rem;
+    color: var(--text-subtitles, #64748b) !important;
+    font-size: 0.92rem;
     font-weight: 400;
+}
+
+.dataTables_length select,
+.dt-length select,
+select[name$="_length"] {
+    padding: 0.35rem 2.25rem 0.35rem 0.85rem !important;
+    min-width: 80px !important;
+    height: 38px !important;
+    border-radius: 8px !important;
+    border: 1px solid #cbd5e1 !important;
+    background-color: #ffffff !important;
+    font-size: 0.88rem !important;
+    font-weight: 600 !important;
+    color: #1e293b !important;
+    box-sizing: border-box !important;
+}
+
+.dataTables_filter input,
+.dt-search input,
+input.dt-input {
+    width: 250px !important;
+    min-width: 200px !important;
+    padding: 0.45rem 0.85rem !important;
+    border-radius: 8px !important;
+    border: 1px solid #cbd5e1 !important;
+    background-color: #ffffff !important;
+    font-size: 0.88rem !important;
+    color: #1e293b !important;
+    outline: none !important;
+}
+
+.btn-action-edit {
+    width: 34px !important;
+    height: 34px !important;
+    border-radius: 8px !important;
+    background-color: #f1f7ed !important;
+    color: #2E3B23 !important;
+    border: 1px solid #d5e0cd !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    cursor: pointer !important;
+    transition: all 0.15s ease !important;
+    padding: 0 !important;
+}
+
+.btn-action-edit:hover {
+    background-color: #2E3B23 !important;
+    color: #ffffff !important;
+    border-color: #2E3B23 !important;
+    transform: translateY(-1px);
+    box-shadow: 0 2px 5px rgba(46, 59, 35, 0.2);
+}
+
+.btn-action-delete {
+    width: 34px !important;
+    height: 34px !important;
+    border-radius: 8px !important;
+    background-color: #fef2f2 !important;
+    color: #dc2626 !important;
+    border: 1px solid #fecaca !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    cursor: pointer !important;
+    transition: all 0.15s ease !important;
+    padding: 0 !important;
+}
+
+.btn-action-delete:hover:not(.disabled) {
+    background-color: #dc2626 !important;
+    color: #ffffff !important;
+    border-color: #dc2626 !important;
+    transform: translateY(-1px);
+    box-shadow: 0 2px 5px rgba(220, 38, 38, 0.25);
 }
 
 .btn-iniciar-recorrido {
