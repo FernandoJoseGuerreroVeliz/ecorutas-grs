@@ -40,6 +40,7 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
     <link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
     <link rel="stylesheet" href="https://cdn.datatables.net/responsive/2.5.0/css/responsive.dataTables.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" />
 
     <style>
         /* Estilos EcoRutas para Yajra DataTables */
@@ -132,6 +133,47 @@
             font-weight: 600 !important;
             box-shadow: 0 2px 4px rgba(22, 163, 74, 0.2) !important;
         }
+        
+        /* Select2 EcoRutas Custom Styling */
+        .select2-container--default .select2-selection--single {
+            height: 42px !important;
+            padding: 0.45rem 0.75rem !important;
+            border: 1px solid #cbd5e1 !important;
+            border-radius: 8px !important;
+            background-color: #ffffff !important;
+            display: flex !important;
+            align-items: center !important;
+        }
+        .select2-container--default .select2-selection--single .select2-selection__rendered {
+            color: #1e293b !important;
+            padding-left: 0 !important;
+            font-size: 0.9rem !important;
+            line-height: normal !important;
+        }
+        .select2-container--default .select2-selection--single .select2-selection__arrow {
+            height: 40px !important;
+            right: 8px !important;
+        }
+        .select2-dropdown {
+            border: 1px solid #cbd5e1 !important;
+            border-radius: 8px !important;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1) !important;
+            z-index: 10000 !important;
+        }
+        .select2-search__field {
+            border: 1px solid #cbd5e1 !important;
+            border-radius: 6px !important;
+            padding: 0.4rem 0.6rem !important;
+            outline: none !important;
+            width: 100% !important;
+        }
+        .select2-search__field:focus {
+            border-color: #6B8F47 !important;
+        }
+        .select2-container--default .select2-results__option--highlighted[aria-selected] {
+            background-color: #2d3b23 !important;
+            color: #ffffff !important;
+        }
         .swal2-cancel {
             border-radius: 8px !important;
             font-weight: 600 !important;
@@ -201,6 +243,7 @@
     <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
     <script src="https://cdn.datatables.net/responsive/2.5.0/js/dataTables.responsive.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 
     <!-- SweetAlert2 Helper Global y Mensajes de Sesión -->
     <script>
