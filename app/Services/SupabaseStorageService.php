@@ -26,11 +26,13 @@ class SupabaseStorageService
 
     /**
      * Sube un archivo a Supabase Storage (o fallback al disco público local).
+     * Permite especificar una carpeta, un bucket personalizado y un nombre de archivo fijo/personalizado.
      * Retorna la URL pública completa (si es Supabase) o la ruta relativa (si es local).
      */
-    public function upload(UploadedFile $file, string $folder = 'vehiculos', ?string $bucket = null): string
+    public function upload(UploadedFile $file, string $folder = 'vehiculos', ?string $bucket = null, ?string $customFilename = null): string
     {
-        $bucket = $bucket ?: $this->defaultBucket;
+        // Resolución inteligente del bucket: si es null, usar $folder si es personalizada, sino $defaultBucket
+        $bucket = $bucket ?: (($folder !== 'vehiculos') ? $folder : $this->defaultBucket);
 
         // Si Supabase no está configurado, guardar localmente
         if (empty($this->url) || empty($this->apiKey)) {
@@ -39,7 +41,10 @@ class SupabaseStorageService
 
         try {
             $extension = $file->getClientOriginalExtension() ?: 'jpg';
-            $filename = Str::uuid().'_'.time().'.'.$extension;
+            $filename = $customFilename
+                ? (str_ends_with(strtolower($customFilename), '.'.$extension) ? $customFilename : $customFilename.'.'.$extension)
+                : Str::uuid().'_'.time().'.'.$extension;
+
             $path = trim($folder, '/').'/'.$filename;
             $mimeType = $file->getClientMimeType() ?: 'application/octet-stream';
 
@@ -68,6 +73,7 @@ class SupabaseStorageService
 
     /**
      * Elimina un archivo de Supabase Storage o del disco público local.
+     * Soporta detección dinámica del bucket desde la URL del archivo.
      */
     public function delete(?string $pathOrUrl, ?string $bucket = null): bool
     {
@@ -75,28 +81,34 @@ class SupabaseStorageService
             return true;
         }
 
-        $bucket = $bucket ?: $this->defaultBucket;
+        // Si es una URL pública de Supabase Storage, extraer dinámicamente el bucket y la ruta
+        $publicMarker = '/storage/v1/object/public/';
+        if (str_contains($pathOrUrl, $publicMarker)) {
+            $parts = explode($publicMarker, $pathOrUrl, 2);
+            $relative = $parts[1]; // ej. "personal/personal/uuid.jpg" o "vehiculos/personal/uuid.jpg"
+            $firstSlash = strpos($relative, '/');
+            if ($firstSlash !== false) {
+                $targetBucket = substr($relative, 0, $firstSlash);
+                $filePath = substr($relative, $firstSlash + 1);
 
-        // Si es una URL de Supabase Storage
-        $supabasePublicPrefix = "{$this->url}/storage/v1/object/public/{$bucket}/";
-        if (str_starts_with($pathOrUrl, $supabasePublicPrefix)) {
-            $filePath = substr($pathOrUrl, strlen($supabasePublicPrefix));
+                try {
+                    $endpoint = "{$this->url}/storage/v1/object/{$targetBucket}/{$filePath}";
 
-            try {
-                $endpoint = "{$this->url}/storage/v1/object/{$bucket}/{$filePath}";
+                    $response = Http::withHeaders([
+                        'apikey' => $this->apiKey,
+                        'Authorization' => "Bearer {$this->apiKey}",
+                    ])->delete($endpoint);
 
-                $response = Http::withHeaders([
-                    'apikey' => $this->apiKey,
-                    'Authorization' => "Bearer {$this->apiKey}",
-                ])->delete($endpoint);
+                    return $response->successful();
+                } catch (\Throwable $e) {
+                    Log::warning('Excepción al eliminar archivo de Supabase Storage: '.$e->getMessage());
 
-                return $response->successful();
-            } catch (\Throwable $e) {
-                Log::warning('Excepción al eliminar archivo de Supabase Storage: '.$e->getMessage());
-
-                return false;
+                    return false;
+                }
             }
         }
+
+        $bucket = $bucket ?: $this->defaultBucket;
 
         // Si es una ruta local en disk public
         if (Storage::disk('public')->exists($pathOrUrl)) {
@@ -106,3 +118,4 @@ class SupabaseStorageService
         return true;
     }
 }
+

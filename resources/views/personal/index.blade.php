@@ -252,6 +252,7 @@
                     'id', 'dni', 'tipo_personal_id', 'nombres', 'apellidos', 'fecha_nacimiento',
                     'telefono', 'email', 'estado', 'direccion', 'licencia', 'foto',
                 ]);
+                $personalJs['foto_url'] = $personal->foto_url;
             @endphp
             <div class="item-card">
                 <div class="personal-card-main">
@@ -275,11 +276,11 @@
                 </div>
 
                 <div class="item-card-footer">
-                    <button type="button" class="btn-action-edit" onclick="editarPersonal(@json($personalJs))">
+                    <button type="button" class="btn-action-edit btn-edit-personal" data-personal="{{ json_encode($personalJs) }}">
                         <i class="fa-solid fa-pen-to-square"></i>
                         <span>Editar</span>
                     </button>
-                    <button type="button" class="btn-action-delete" onclick="eliminarPersonal({{ $personal->id }}, @json($nombreCompleto))">
+                    <button type="button" class="btn-action-delete btn-delete-personal" data-id="{{ $personal->id }}" data-nombre="{{ $nombreCompleto }}">
                         <i class="fa-solid fa-trash-can"></i>
                         <span>Eliminar</span>
                     </button>
@@ -711,10 +712,11 @@
 
         checkTipoPersonalLicencia();
 
-        if (personal.foto) {
-            let src = personal.foto;
+        const fotoUrl = personal.foto_url || personal.foto;
+        if (fotoUrl) {
+            let src = fotoUrl;
             if (!src.startsWith('http')) {
-                src = `{{ asset('storage') }}/${personal.foto}`;
+                src = `{{ asset('storage') }}/${src}`;
             }
             $('#photoPreview').attr('src', src).show();
             $('#photoPlaceholder').hide();
@@ -759,6 +761,17 @@
     }
 
     $(document).ready(function () {
+        $(document).on('click', '.btn-edit-personal', function () {
+            const personalData = $(this).data('personal');
+            editarPersonal(personalData);
+        });
+
+        $(document).on('click', '.btn-delete-personal', function () {
+            const id = $(this).data('id');
+            const nombre = $(this).data('nombre');
+            eliminarPersonal(id, nombre);
+        });
+
         $('#dni').on('input', function () {
             this.value = this.value.replace(/[^0-9]/g, '').slice(0, 8);
         });
