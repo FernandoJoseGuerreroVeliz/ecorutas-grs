@@ -19,26 +19,6 @@
     </div>
 
     <div class="header-center">
-        <!-- Paleta Selector: COLOR -->
-        <div class="header-pill-group">
-            <span class="header-group-label">COLOR:</span>
-            <div class="pill-switch" id="colorSwitch">
-                <span class="pill-switch-indicator" aria-hidden="true"></span>
-                <button type="button" class="pill-btn" data-color="p1" id="colorP1">P1 (Verde Corp)</button>
-                <button type="button" class="pill-btn active" data-color="p2" id="colorP2">P2 (Verde & Ámbar)</button>
-            </div>
-        </div>
-
-        <!-- Fuente Selector: FUENTE -->
-        <div class="header-pill-group">
-            <span class="header-group-label">FUENTE:</span>
-            <div class="pill-switch" id="fontSwitch">
-                <span class="pill-switch-indicator" aria-hidden="true"></span>
-                <button type="button" class="pill-btn active" data-target-font="poppins" id="fontPoppins">Poppins + Inter</button>
-                <button type="button" class="pill-btn" data-target-font="outfit" id="fontOutfit">Outfit</button>
-            </div>
-        </div>
-
         <!-- Reloj y Fecha en Vivo -->
         <div class="header-clock-widget">
             <div class="clock-time" id="headerLiveClock">05 : 18 : 12 PM</div>
@@ -72,7 +52,7 @@
             <span>Marcación Diaria</span>
         </button>
 
-        <!-- Botón oculto/accesible de cambio de tema -->
+        {{-- Botón de cambio de tema: oculto por ahora. Se reactiva cuando se definan los tonos del modo oscuro.
         <button type="button" id="themeToggleBtn" class="header-theme-btn" aria-label="Cambiar tema" title="Alternar tema">
             <svg id="themeIconSun" xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
@@ -81,5 +61,6 @@
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
             </svg>
         </button>
+        --}}
     </div>
 </header>

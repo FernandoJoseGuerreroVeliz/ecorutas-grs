@@ -13,7 +13,9 @@ class TipoPersonalController extends Controller
 {
     public function index(): View
     {
-        return view('personal.tipos.index');
+        $tipos = TipoPersonal::withCount('personals')->orderBy('id')->get();
+
+        return view('personal.tipos.index', compact('tipos'));
     }
 
     public function datatable(): JsonResponse
@@ -37,12 +39,12 @@ class TipoPersonalController extends Controller
                 return $tipo->updated_at ? $tipo->updated_at->format('d/m/Y H:i') : '-';
             })
             ->addColumn('acciones', function (TipoPersonal $tipo) {
-                $editBtn = '<button type="button" class="btn-action-edit" onclick="editarTipo(' . htmlspecialchars(json_encode($tipo), ENT_QUOTES, 'UTF-8') . ')"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg></button>';
+                $editBtn = '<button type="button" class="btn-action-edit" onclick="editarTipo(' . htmlspecialchars(json_encode($tipo), ENT_QUOTES, 'UTF-8') . ')">Editar</button>';
 
                 if ($tipo->es_protegido) {
-                    $deleteBtn = '<button type="button" class="btn-action-delete disabled" style="opacity:0.4; cursor:not-allowed;" title="Tipo predefinido protegido contra eliminación" disabled><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>';
+                    $deleteBtn = '<button type="button" class="btn-action-delete" style="opacity:0.4; cursor:not-allowed;" title="Tipo predefinido protegido contra eliminación" disabled>Eliminar</button>';
                 } else {
-                    $deleteBtn = '<button type="button" class="btn-action-delete" onclick="eliminarTipo(' . $tipo->id . ', \'' . addslashes($tipo->nombre) . '\')"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>';
+                    $deleteBtn = '<button type="button" class="btn-action-delete" onclick="eliminarTipo(' . $tipo->id . ', \'' . htmlspecialchars(addslashes($tipo->nombre), ENT_QUOTES, 'UTF-8') . '\')">Eliminar</button>';
                 }
 
                 return '<div style="display: flex; gap: 0.4rem; justify-content: center;">' . $editBtn . $deleteBtn . '</div>';

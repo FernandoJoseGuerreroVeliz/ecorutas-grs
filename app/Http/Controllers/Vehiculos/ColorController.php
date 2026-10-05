@@ -25,16 +25,19 @@ class ColorController extends Controller
             ->editColumn('hex', function (Color $c) {
                 return '<code style="background-color: #f1f5f9; padding: 2px 6px; border-radius: 4px; font-size: 0.8rem;">'.e($c->hex).'</code>';
             })
-            ->addColumn('vehiculos_count', function (Color $c) {
-                return '<span class="badge-count-pill">'.$c->vehiculos_count.' vehículos</span>';
+            ->addColumn('created_at', function (Color $c) {
+                return $c->created_at->format('d/m/Y H:i');
+            })
+            ->addColumn('updated_at', function (Color $c) {
+                return $c->updated_at->format('d/m/Y H:i');
             })
             ->addColumn('acciones', function (Color $c) {
                 return '<div style="display: inline-flex; gap: 0.4rem; justify-content: flex-end;">
-                    <button type="button" class="btn-action-edit" onclick="editarColorModal(this)" data-id="'.$c->id.'" data-nombre="'.e($c->nombre).'" data-hex="'.e($c->hex).'">Editar</button>
-                    <button type="button" class="btn-action-delete" onclick="eliminarColor('.$c->id.', \''.addslashes($c->nombre).'\')">Eliminar</button>
+                    <button type="button" class="btn-action-edit" onclick="editarColorModal(this)" data-id="'.$c->id.'" data-nombre="'.e($c->nombre).'" data-hex="'.e($c->hex).'"></button>
+                    <button type="button" class="btn-action-delete" onclick="eliminarColor('.$c->id.', \''.addslashes($c->nombre).'\')"></button>
                 </div>';
             })
-            ->rawColumns(['color_preview', 'hex', 'vehiculos_count', 'acciones'])
+            ->rawColumns(['color_preview', 'hex', 'created_at', 'updated_at', 'acciones'])
             ->make(true);
     }
 

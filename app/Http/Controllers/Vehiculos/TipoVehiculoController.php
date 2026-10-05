@@ -23,16 +23,19 @@ class TipoVehiculoController extends Controller
             ->editColumn('descripcion', function (TipoVehiculo $t) {
                 return '<span style="color: #7A7A5C;">'.e($t->descripcion ?? 'Sin descripción adicional').'</span>';
             })
-            ->addColumn('vehiculos_count', function (TipoVehiculo $t) {
-                return '<span class="badge-count-pill">'.$t->vehiculos_count.' vehículos</span>';
+            ->addColumn('created_at', function (TipoVehiculo $t) {
+                return $t->created_at->format('d/m/Y H:i');
+            })
+            ->addColumn('updated_at', function (TipoVehiculo $t) {
+                return $t->updated_at->format('d/m/Y H:i');
             })
             ->addColumn('acciones', function (TipoVehiculo $t) {
                 return '<div style="display: inline-flex; gap: 0.4rem; justify-content: flex-end;">
-                    <button type="button" class="btn-action-edit" onclick="editarTipoModal(this)" data-id="'.$t->id.'" data-nombre="'.e($t->nombre).'" data-descripcion="'.e($t->descripcion ?? '').'">Editar</button>
-                    <button type="button" class="btn-action-delete" onclick="eliminarTipo('.$t->id.', \''.addslashes($t->nombre).'\')">Eliminar</button>
+                    <button type="button" class="btn-action-edit" onclick="editarTipoModal(this)" data-id="'.$t->id.'" data-nombre="'.e($t->nombre).'" data-descripcion="'.e($t->descripcion ?? '').'"></button>
+                    <button type="button" class="btn-action-delete" onclick="eliminarTipo('.$t->id.', \''.addslashes($t->nombre).'\')"></button>
                 </div>';
             })
-            ->rawColumns(['nombre', 'descripcion', 'vehiculos_count', 'acciones'])
+            ->rawColumns(['nombre', 'descripcion', 'created_at', 'updated_at', 'acciones'])
             ->make(true);
     }
 

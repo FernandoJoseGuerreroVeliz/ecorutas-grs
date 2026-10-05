@@ -9,7 +9,7 @@
 
     <!-- Google / Bunny Fonts: Instrument Sans, Poppins, Inter, Outfit, Figtree -->
     <link rel="preconnect" href="https://fonts.bunny.net">
-    <link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600,700|poppins:400,500,600,700,800|inter:400,500,600,700|outfit:400,500,600,700|figtree:400,500,600&display=swap" rel="stylesheet" />
+    <link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600,700|poppins:400,500,600,700,800|inter:400,500,600,700|figtree:400,500,600&display=swap" rel="stylesheet" />
 
     <!-- Script de inicialización de tema -->
     <script>
@@ -33,6 +33,7 @@
         <script src="{{ asset('js/layout/layout.js') }}" defer></script>
     @endif
 
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <!-- Livewire Styles -->
     @livewireStyles
 
@@ -232,6 +233,56 @@
                 <button type="button" class="btn-modal-cancel" id="btnGlobalAppModalCancel" style="display: none;">Cancelar</button>
                 <button type="button" class="btn-modal-submit" id="btnGlobalAppModalAccept">Entendido</button>
             </div>
+        </div>
+    </div>
+
+    <!-- Modal global de Marcación Diaria (DNI + Clave): lo abren el botón del encabezado y la página de asistencias -->
+    <div class="modal-overlay" id="modalMarcacion" role="dialog" aria-modal="true" aria-labelledby="modalMarcacionTitle">
+        <div class="modal-dialog-large" style="max-width: 440px;">
+            <div class="modal-header-styled">
+                <div class="modal-header-info">
+                    <div class="modal-header-icon">
+                        <i class="fa-regular fa-clock"></i>
+                    </div>
+                    <div>
+                        <h2 class="modal-title-text" id="modalMarcacionTitle">Marcación Diaria</h2>
+                        <p class="modal-subtitle-text">Registre su ingreso o salida con DNI y clave</p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close-modal" id="btnCerrarMarcacion" aria-label="Cerrar modal">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="formMarcacion" action="{{ route('personal.asistencias.marcacion') }}" method="POST" style="display: flex; flex-direction: column; flex: 1; overflow: hidden;">
+                @csrf
+                <div class="modal-body-scroll" style="display: flex; flex-direction: column; gap: 0.9rem;">
+                    <div class="marcacion-reloj-box">
+                        <div class="marcacion-reloj" id="marcacionReloj">--:--:--</div>
+                        <div class="marcacion-fecha" id="marcacionFecha"></div>
+                    </div>
+
+                    <div class="form-group-custom">
+                        <label for="marcacion_dni" class="form-label-custom">DNI <span class="req">*</span></label>
+                        <input type="text" id="marcacion_dni" name="dni" maxlength="8" inputmode="numeric" class="form-control-custom marcacion-dni-input" placeholder="8 dígitos del DNI" required autocomplete="off">
+                        <span class="form-error-text" id="err_marcacion_dni"></span>
+                    </div>
+
+                    <div class="form-group-custom">
+                        <label for="marcacion_password" class="form-label-custom">Contraseña <span class="req">*</span></label>
+                        <input type="password" id="marcacion_password" name="password" class="form-control-custom" placeholder="Contraseña personal" required autocomplete="off">
+                        <span class="form-error-text" id="err_marcacion_password"></span>
+                    </div>
+                </div>
+
+                <div class="modal-footer-styled">
+                    <button type="button" class="btn-modal-cancel" id="btnCancelarMarcacion">Cancelar</button>
+                    <button type="submit" class="btn-modal-submit" id="btnSubmitMarcacion">
+                        <i class="fa-solid fa-check"></i>
+                        <span>Registrar Marcación</span>
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 

@@ -2,80 +2,164 @@
 
 @section('title', 'Control de Asistencias - EcoRutas')
 
-@section('content')
+@push('styles')
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css">
     <style>
-        @keyframes spin {
-            from { transform: rotate(0deg); }
-            to { transform: rotate(360deg); }
+        /* ---------- Formulario del modal ---------- */
+        .asistencia-form-row-3 {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1.2fr;
+            gap: 0.85rem;
+            align-items: start;
         }
-        .dataTables_length select,
-        .dt-length select,
-        select[name$="_length"] {
-            padding: 0.35rem 2.25rem 0.35rem 0.85rem !important;
-            min-width: 80px !important;
-            height: 38px !important;
-            border-radius: 8px !important;
-            border: 1px solid #cbd5e1 !important;
-            background-color: #ffffff !important;
-            font-size: 0.88rem !important;
-            font-weight: 600 !important;
-            color: #1e293b !important;
+        .asistencia-form-row-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.85rem;
+            align-items: start;
+        }
+        @media (max-width: 640px) {
+            .asistencia-form-row-3,
+            .asistencia-form-row-2 { grid-template-columns: 1fr; }
+        }
+
+        /* ---------- Tarjeta del colaborador ---------- */
+        .colaborador-card {
+            background-color: #f9fbf7;
+            border: 1px solid #d5e0cd;
+            border-radius: 12px;
+            padding: 1rem;
+        }
+        .colaborador-card-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.55rem 1rem;
+            font-size: 0.82rem;
+            margin-bottom: 0.85rem;
+        }
+        @media (max-width: 640px) {
+            .colaborador-card-grid { grid-template-columns: 1fr; }
+        }
+        .colaborador-card-item {
+            display: flex;
+            align-items: baseline;
+            gap: 0.4rem;
+            min-width: 0;
+            color: #2E3B23;
+        }
+        .colaborador-card-item i {
+            width: 14px;
+            text-align: center;
+            color: #6B8F47;
+            flex-shrink: 0;
+        }
+        .colaborador-card-item strong {
+            color: #6B8F47;
+            white-space: nowrap;
+        }
+        .colaborador-card-item span {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            font-weight: 600;
+        }
+        .colaborador-card-registros {
+            background-color: #ffffff;
+            border: 1px solid #edebe1;
+            border-radius: 10px;
+            padding: 0.75rem;
+        }
+        .colaborador-card-registros-title {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: #475569;
+            margin-bottom: 0.35rem;
+        }
+        .colaborador-card-registros p {
+            font-size: 0.82rem;
+            color: #64748b;
+            margin: 0 0 0.45rem 0;
+        }
+        .colaborador-alert {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.45rem 0.75rem;
+            border-radius: 8px;
+            font-size: 0.78rem;
+            font-weight: 700;
+        }
+        .colaborador-alert-entrada {
+            background-color: #fef3c7;
+            color: #92400e;
+        }
+        .colaborador-alert-salida {
+            background-color: #e0f2fe;
+            color: #0369a1;
         }
     </style>
+@endpush
 
-    <div class="page-header-clean" style="margin-bottom: 1.25rem;">
-        <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem;">
-            <span style="width: 7px; height: 7px; border-radius: 50%; background-color: #6B8F47; display: inline-block;"></span>
-            <span style="font-weight: 700; color: #6B8F47; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.5px;">MÓDULO PERSONAL / ASISTENCIAS</span>
+@section('content')
+    <!-- Encabezado de página -->
+    <div class="page-header">
+        <div class="page-title-row">
+            <h1 class="page-title">Control de Asistencias</h1>
+            <div class="page-info-wrap">
+                <button type="button" class="page-info-btn" id="asistenciasInfoBtn" aria-label="Información de la página" aria-expanded="false" aria-controls="asistenciasInfoPopover">
+                    <i class="fa-solid fa-circle-info"></i>
+                </button>
+                <div class="page-info-popover" id="asistenciasInfoPopover">
+                    Marcación en tiempo real de cuadrillas, turnos de recojo y registro diario de ingreso/salida.
+                </div>
+            </div>
         </div>
-        <h1 style="font-size: 1.85rem; font-weight: 800; color: #2E3B23; margin: 0 0 0.25rem 0; line-height: 1.2;">Control de Asistencias</h1>
-        <p style="color: #64748b; font-size: 0.92rem; margin: 0;">Marcación en tiempo real de cuadrillas, turnos de recojo y registro diario de ingreso/salida.</p>
-    </div>
-
-    <div class="vehiculos-toolbar-card" style="background: #ffffff; padding: 0.85rem 1.25rem; border-radius: 12px; margin-bottom: 1.25rem; border: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-        <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
-            <div style="display: flex; align-items: center; gap: 0.5rem;">
-                <label style="font-weight: 600; font-size: 0.88rem; color: #475569; margin: 0;">Desde:</label>
-                <input type="date" id="filterFechaInicio" class="form-control" value="{{ \Carbon\Carbon::today()->format('Y-m-d') }}" style="padding: 0.45rem 0.75rem; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 0.88rem;">
-            </div>
-
-            <div style="display: flex; align-items: center; gap: 0.5rem;">
-                <label style="font-weight: 600; font-size: 0.88rem; color: #475569; margin: 0;">Hasta:</label>
-                <input type="date" id="filterFechaFin" class="form-control" value="{{ \Carbon\Carbon::today()->format('Y-m-d') }}" style="padding: 0.45rem 0.75rem; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 0.88rem;">
-            </div>
-
-            <div style="display: flex; align-items: center; gap: 0.5rem; min-width: 180px;">
-                <label style="font-weight: 600; font-size: 0.88rem; color: #475569; margin: 0;">Buscar:</label>
-                <input type="text" id="filterBuscarEmpleado" class="form-control" placeholder="DNI o nombres..." style="padding: 0.45rem 0.75rem; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 0.88rem; width: 280px; min-width: 220px;">
-            </div>
-
-            <button type="button" id="btnFiltrarAsistencias" style="background: #2d3b23; color: #ffffff; border: none; padding: 0.45rem 1rem; border-radius: 8px; font-size: 0.88rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 0.3rem;">
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-                </svg>
-                <span>Filtrar</span>
+        <div class="page-header-actions">
+            <button type="button" class="btn-page-accent" onclick="window.abrirMarcacion()">
+                <i class="fa-regular fa-clock"></i><span>Marcación (DNI + Clave)</span>
             </button>
-        </div>
-
-        <div style="display: flex; gap: 0.65rem; align-items: center; flex-wrap: wrap; margin-left: auto;">
-            <button type="button" id="btnOpenKiosco" style="background-color: #ffffff; color: #2E3B23; border: 1px solid #cbd5e1; padding: 0.55rem 1rem; font-size: 0.88rem; font-weight: 600; border-radius: 9px; display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; transition: all 0.15s ease;">
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <span>Marcación Rápida (Kiosco)</span>
-            </button>
-            <button type="button" id="btnOpenCreateAsistencia" style="background-color: #2E3B23; color: #ffffff; border: none; padding: 0.55rem 1.1rem; font-size: 0.88rem; font-weight: 600; border-radius: 9px; display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; box-shadow: 0 2px 4px rgba(46,59,35,0.15); transition: all 0.15s ease;">
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
-                </svg>
-                <span>Registrar Asistencia</span>
+            <button type="button" class="btn-page-primary" id="btnOpenCreateAsistencia">
+                <i class="fa-solid fa-plus"></i><span>Asistencia</span>
             </button>
         </div>
     </div>
 
-    <div class="vehiculos-table-card" style="background: var(--card-bg, #ffffff); border-radius: 16px; padding: 1.25rem; border: 1px solid var(--border-color, #e2e8f0); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
-        <div class="table-responsive">
-            <table id="asistenciasTable" class="display responsive nowrap w-100" style="width: 100%;">
+    <!-- Barra de búsqueda y rango de fechas (actualizan la tabla sin recargar la página) -->
+    <div class="vehiculos-toolbar-card">
+        <div class="vehiculos-toolbar-flex">
+            <div class="vehiculos-search-wrap">
+                <span class="vehiculos-search-icon">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                </span>
+                <input
+                    type="text"
+                    id="filterBuscarEmpleado"
+                    class="vehiculos-search-input"
+                    placeholder="Buscar por DNI o nombre del colaborador..."
+                    autocomplete="off"
+                >
+            </div>
+
+            <div class="toolbar-filters">
+                <div class="toolbar-filter">
+                    <label for="filterFechaInicio">Desde:</label>
+                    <input type="date" id="filterFechaInicio" class="toolbar-select" style="min-width: 150px;" value="{{ now()->startOfMonth()->format('Y-m-d') }}" max="{{ now()->format('Y-m-d') }}">
+                </div>
+                <div class="toolbar-filter">
+                    <label for="filterFechaFin">Hasta:</label>
+                    <input type="date" id="filterFechaFin" class="toolbar-select" style="min-width: 150px;" value="{{ now()->format('Y-m-d') }}" min="{{ now()->startOfMonth()->format('Y-m-d') }}">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabla de asistencias (Yajra DataTables) -->
+    <div class="app-card" style="padding: 1.25rem;">
+        <div class="catalogos-table-wrap">
+            <table id="asistenciasTable" style="width: 100%;">
                 <thead>
                     <tr>
                         <th>DNI</th>
@@ -93,168 +177,111 @@
         </div>
     </div>
 
-    <div id="modalKiosco" class="custom-modal-overlay" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(4px); z-index: 9999; align-items: center; justify-content: center; padding: 1rem;">
-        <div class="custom-modal-content" style="background: #ffffff; width: 100%; max-width: 450px; border-radius: 16px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1); overflow: hidden; margin: auto;">
-            <div class="custom-modal-header" style="background: #2d3b23; color: #ffffff; padding: 1.1rem 1.5rem; display: flex; justify-content: space-between; align-items: center;">
-                <div style="display: flex; align-items: center; gap: 0.5rem;">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                    </svg>
-                    <h3 style="font-size: 1.1rem; font-weight: 700; margin: 0; color: #ffffff;">Marcación Rápida</h3>
+    <!-- Modal registro manual de asistencia -->
+    <div class="modal-overlay" id="modalAsistencia" role="dialog" aria-modal="true" aria-labelledby="modalAsistenciaTitle">
+        <div class="modal-dialog-large" style="max-width: 760px;">
+            <div class="modal-header-styled">
+                <div class="modal-header-info">
+                    <div class="modal-header-icon">
+                        <i class="fa-regular fa-calendar-check"></i>
+                    </div>
+                    <div>
+                        <h2 class="modal-title-text" id="modalAsistenciaTitle">Nueva Asistencia</h2>
+                        <p class="modal-subtitle-text">Registro manual de ingreso o salida del colaborador</p>
+                    </div>
                 </div>
-                <button type="button" onclick="closeModalKiosco()" style="background: transparent; border: none; color: #ffffff; cursor: pointer;">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                <button type="button" class="btn-close-modal" onclick="closeModalAsistencia()" aria-label="Cerrar modal">
+                    <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
 
-            <form id="formKiosco" style="padding: 1.5rem;">
-                @csrf
-                <div style="text-align: center; margin-bottom: 1.25rem;">
-                    <span style="display: inline-block; background: #e0f2fe; color: #0369a1; padding: 0.4rem 0.8rem; border-radius: 20px; font-weight: 700; font-size: 0.85rem;">
-                        {{ \Carbon\Carbon::now()->format('d/m/Y') }} - <span id="kioscoReloj">{{ \Carbon\Carbon::now()->format('H:i:s') }}</span>
-                    </span>
-                </div>
-
-                <div style="margin-bottom: 1.2rem;">
-                    <label style="display: block; font-weight: 600; font-size: 0.88rem; margin-bottom: 0.4rem; color: #334155;">DNI *</label>
-                    <input type="text" id="kiosco_dni" name="dni" maxlength="8" class="form-control" placeholder="Ingrese 8 dígitos del DNI" required style="width: 100%; padding: 0.65rem 0.85rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 1rem; text-align: center; font-weight: 700; letter-spacing: 1px;">
-                    <span class="text-danger" id="err_kiosco_dni" style="color: #ef4444; font-size: 0.8rem; display: block; margin-top: 0.25rem;"></span>
-                </div>
-
-                <div style="margin-bottom: 1.5rem;">
-                    <label style="display: block; font-weight: 600; font-size: 0.88rem; margin-bottom: 0.4rem; color: #334155;">Contraseña *</label>
-                    <input type="password" id="kiosco_password" name="password" class="form-control" placeholder="Contraseña personal" required style="width: 100%; padding: 0.65rem 0.85rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.9rem;">
-                    <span class="text-danger" id="err_kiosco_password" style="color: #ef4444; font-size: 0.8rem; display: block; margin-top: 0.25rem;"></span>
-                </div>
-
-                <div style="display: flex; justify-content: flex-end; gap: 0.75rem; border-top: 1px solid #f1f5f9; padding-top: 1.25rem;">
-                    <button type="button" onclick="closeModalKiosco()" style="background: #ef4444; color: #ffffff; border: none; padding: 0.6rem 1.25rem; border-radius: 8px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 0.4rem;">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                        <span>Cancelar</span>
-                    </button>
-                    <button type="submit" id="btnSubmitKiosco" style="background: #2d3b23; color: #ffffff; border: none; padding: 0.6rem 1.25rem; border-radius: 8px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 0.4rem;">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                        <span>Registrar Marcación</span>
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-                <div id="modalAsistencia" class="custom-modal-overlay" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(4px); z-index: 9999; align-items: center; justify-content: center; padding: 1rem;">
-        <div class="custom-modal-content" style="background: #ffffff; width: 100%; max-width: 760px; border-radius: 16px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1); overflow: hidden; margin: auto;">
-            <div class="custom-modal-header" style="background: #2d3b23; color: #ffffff; padding: 1.1rem 1.5rem; display: flex; justify-content: space-between; align-items: center;">
-                <div style="display: flex; align-items: center; gap: 0.5rem;">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                    </svg>
-                    <h3 id="modalAsistenciaTitle" style="font-size: 1.1rem; font-weight: 700; margin: 0; color: #ffffff;">Nueva Asistencia</h3>
-                </div>
-                <button type="button" onclick="closeModalAsistencia()" style="background: transparent; border: none; color: #ffffff; cursor: pointer;">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                </button>
-            </div>
-
-            <form id="formAsistencia" style="padding: 1.5rem;">
+            <form id="formAsistencia" style="display: flex; flex-direction: column; flex: 1; overflow: hidden;">
                 @csrf
                 <input type="hidden" id="asistencia_id" name="asistencia_id">
 
-                <div style="margin-bottom: 1.1rem;">
-                    <label style="display: block; font-weight: 600; font-size: 0.88rem; margin-bottom: 0.35rem; color: #334155;">Empleado *</label>
-                    <select id="personal_id" name="personal_id" class="form-control select2" required style="width: 100%;">
-                        <option value="">Seleccione al colaborador</option>
-                        @foreach($personales as $p)
-                            <option value="{{ $p->id }}">{{ $p->nombre_completo }} - DNI: {{ $p->dni }}</option>
-                        @endforeach
-                    </select>
-                    <span class="text-danger" id="err_personal_id" style="color: #ef4444; font-size: 0.78rem; display: block; margin-top: 0.2rem;"></span>
-                </div>
-
-                <!-- Info Card del Colaborador (Iconos Monocromáticos) -->
-                <div id="colaboradorInfoCard" style="display: none; background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 10px; padding: 1rem; margin-bottom: 1.25rem;">
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; font-size: 0.84rem; margin-bottom: 0.75rem; color: #0369a1;">
-                        <div style="display: flex; align-items: center; gap: 0.4rem;">
-                            <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="#0284c7"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
-                            <strong style="color: #0284c7;">Nombre completo:</strong> <span id="cardNombreCompleto" style="color: #0f172a; font-weight: 600;">-</span>
-                        </div>
-                        <div style="display: flex; align-items: center; gap: 0.4rem;">
-                            <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="#0284c7"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 012-2h2a2 2 0 012 2v1m-4 0h4"/></svg>
-                            <strong style="color: #0284c7;">DNI:</strong> <span id="cardDni" style="color: #0f172a; font-weight: 600;">-</span>
-                        </div>
-                        <div style="display: flex; align-items: center; gap: 0.4rem;">
-                            <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="#0284c7"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-                            <strong style="color: #0284c7;">Email:</strong> <span id="cardEmail" style="color: #334155;">-</span>
-                        </div>
-                        <div style="display: flex; align-items: center; gap: 0.4rem;">
-                            <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="#0284c7"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg>
-                            <strong style="color: #0284c7;">Teléfono:</strong> <span id="cardTelefono" style="color: #334155;">-</span>
-                        </div>
-                    </div>
-                    <div style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.75rem;">
-                        <div style="font-size: 0.8rem; font-weight: 700; color: #475569; margin-bottom: 0.35rem; display: flex; align-items: center; gap: 0.35rem;">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="#475569"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                            <span>Registros del día:</span>
-                        </div>
-                        <p id="cardRegistrosText" style="font-size: 0.82rem; color: #64748b; margin: 0 0 0.4rem 0;">No hay registros para este día.</p>
-                        <div id="cardBadgeAlert" style="background: #fef08a; color: #854d0e; padding: 0.45rem 0.75rem; border-radius: 6px; font-size: 0.78rem; font-weight: 700; display: flex; align-items: center; gap: 0.35rem;">
-                            <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                            <span id="cardBadgeAlertText">Primer registro del turno - debe ser ENTRADA</span>
-                        </div>
-                    </div>
-                </div>
-
-                <div style="display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 1rem; margin-bottom: 1.1rem;">
-                    <div>
-                        <label style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.35rem; color: #334155;">Fecha *</label>
-                        <input type="date" id="fecha" name="fecha" class="form-control" value="{{ \Carbon\Carbon::today()->format('Y-m-d') }}" required style="width: 100%; padding: 0.55rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.88rem;">
-                        <span class="text-danger" id="err_fecha" style="color: #ef4444; font-size: 0.78rem; display: block; margin-top: 0.2rem;"></span>
-                    </div>
-                    <div>
-                        <label style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.35rem; color: #334155;">Hora *</label>
-                        <input type="time" id="hora" name="hora" class="form-control" value="{{ \Carbon\Carbon::now()->format('H:i') }}" required style="width: 100%; padding: 0.55rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.88rem;">
-                        <span class="text-danger" id="err_hora" style="color: #ef4444; font-size: 0.78rem; display: block; margin-top: 0.2rem;"></span>
-                    </div>
-                    <div>
-                        <label style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.35rem; color: #334155;">Turno *</label>
-                        <select id="turno" name="turno" class="form-control" required style="width: 100%; padding: 0.55rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.85rem;">
-                            <option value="Mañana (06:00 - 14:00)">Mañana (06:00 - 14:00)</option>
-                            <option value="Tarde (14:00 - 22:00)">Tarde (14:00 - 22:00)</option>
-                            <option value="Noche (22:00 - 06:00)">Noche (22:00 - 06:00)</option>
+                <div class="modal-body-scroll" style="display: flex; flex-direction: column; gap: 0.9rem;">
+                    <div class="form-group-custom">
+                        <label for="personal_id" class="form-label-custom">Empleado <span class="req">*</span></label>
+                        <select id="personal_id" name="personal_id" class="form-control-custom" required>
+                            <option value="">Seleccione al colaborador</option>
+                            @foreach ($personales as $p)
+                                <option value="{{ $p->id }}">{{ $p->nombre_completo }} - DNI: {{ $p->dni }}</option>
+                            @endforeach
                         </select>
+                        <span class="form-error-text" id="err_personal_id"></span>
+                    </div>
+
+                    <!-- Tarjeta del colaborador seleccionado -->
+                    <div id="colaboradorInfoCard" class="colaborador-card" style="display: none;">
+                        <div class="colaborador-card-grid">
+                            <div class="colaborador-card-item"><i class="fa-solid fa-user"></i><strong>Nombre completo:</strong><span id="cardNombreCompleto">-</span></div>
+                            <div class="colaborador-card-item"><i class="fa-regular fa-id-card"></i><strong>DNI:</strong><span id="cardDni">-</span></div>
+                            <div class="colaborador-card-item"><i class="fa-regular fa-envelope"></i><strong>Email:</strong><span id="cardEmail">-</span></div>
+                            <div class="colaborador-card-item"><i class="fa-solid fa-phone"></i><strong>Teléfono:</strong><span id="cardTelefono">-</span></div>
+                        </div>
+                        <div class="colaborador-card-registros">
+                            <div class="colaborador-card-registros-title">
+                                <i class="fa-regular fa-clock"></i><span>Registros del día:</span>
+                            </div>
+                            <p id="cardRegistrosText">No hay registros para este día.</p>
+                            <div id="cardBadgeAlert" class="colaborador-alert colaborador-alert-entrada">
+                                <i class="fa-solid fa-circle-info"></i><span id="cardBadgeAlertText"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="asistencia-form-row-3">
+                        <div class="form-group-custom">
+                            <label for="fecha" class="form-label-custom">Fecha <span class="req">*</span></label>
+                            <input type="date" id="fecha" name="fecha" class="form-control-custom" required>
+                            <span class="form-error-text" id="err_fecha"></span>
+                        </div>
+                        <div class="form-group-custom">
+                            <label for="hora" class="form-label-custom">Hora <span class="req">*</span></label>
+                            <input type="time" id="hora" name="hora" class="form-control-custom" required>
+                            <span class="form-error-text" id="err_hora"></span>
+                        </div>
+                        <div class="form-group-custom">
+                            <label for="turno" class="form-label-custom">Turno <span class="req">*</span></label>
+                            <select id="turno" name="turno" class="form-control-custom" required>
+                                <option value="Mañana (06:00 - 14:00)">Mañana (06:00 - 14:00)</option>
+                                <option value="Tarde (14:00 - 22:00)">Tarde (14:00 - 22:00)</option>
+                                <option value="Noche (22:00 - 06:00)">Noche (22:00 - 06:00)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="asistencia-form-row-2">
+                        <div class="form-group-custom">
+                            <label for="tipo" class="form-label-custom">Tipo <span class="req">*</span></label>
+                            <select id="tipo" name="tipo" class="form-control-custom" required>
+                                <option value="Entrada">Entrada</option>
+                                <option value="Salida">Salida</option>
+                            </select>
+                            <span class="form-helper-text" id="tipoHelpText"></span>
+                            <span class="form-error-text" id="err_tipo"></span>
+                        </div>
+                        <div class="form-group-custom">
+                            <label for="estado" class="form-label-custom">Estado <span class="req">*</span></label>
+                            <select id="estado" name="estado" class="form-control-custom" required>
+                                <option value="Presente">Presente</option>
+                                <option value="Ausente">Ausente</option>
+                            </select>
+                            <span class="form-error-text" id="err_estado"></span>
+                        </div>
+                    </div>
+
+                    <div class="form-group-custom">
+                        <label for="notas" class="form-label-custom">Notas</label>
+                        <textarea id="notas" name="notas" rows="2" class="form-control-custom" placeholder="Agregue notas adicionales sobre la asistencia..."></textarea>
+                        <span class="form-error-text" id="err_notas"></span>
                     </div>
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.1rem;">
-                    <div>
-                        <label style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.35rem; color: #334155;">Tipo *</label>
-                        <select id="tipo" name="tipo" class="form-control" required style="width: 100%; padding: 0.55rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.88rem;">
-                            <option value="Entrada">Entrada</option>
-                            <option value="Salida">Salida</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.35rem; color: #334155;">Estado *</label>
-                        <select id="estado" name="estado" class="form-control" required style="width: 100%; padding: 0.55rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.88rem;">
-                            <option value="Presente">Presente</option>
-                            <option value="Tardanza">Tardanza</option>
-                            <option value="Ausente">Ausente</option>
-                            <option value="Justificado">Justificado</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div style="margin-bottom: 1.25rem;">
-                    <label style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.35rem; color: #334155;">Notas</label>
-                    <textarea id="notas" name="notas" rows="2" class="form-control" placeholder="Agregue notas adicionales sobre la asistencia..." style="width: 100%; padding: 0.55rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.88rem; resize: vertical;"></textarea>
-                </div>
-
-                <div style="display: flex; justify-content: flex-end; gap: 0.75rem; border-top: 1px solid #f1f5f9; padding-top: 1.25rem;">
-                    <button type="button" onclick="closeModalAsistencia()" style="background: #ef4444; color: #ffffff; border: none; padding: 0.6rem 1.25rem; border-radius: 8px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 0.4rem;">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                        <span>Cancelar</span>
-                    </button>
-                    <button type="submit" id="btnSaveAsistencia" style="background: #2d3b23; color: #ffffff; border: none; padding: 0.6rem 1.25rem; border-radius: 8px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 0.4rem;">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                <div class="modal-footer-styled">
+                    <button type="button" class="btn-modal-cancel" onclick="closeModalAsistencia()">Cancelar</button>
+                    <button type="submit" class="btn-modal-submit" id="btnSaveAsistencia">
+                        <i class="fa-solid fa-check"></i>
                         <span>Guardar</span>
                     </button>
                 </div>
@@ -263,50 +290,142 @@
     </div>
 @endsection
 
-
 @push('scripts')
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/i18n/es.js"></script>
 <script>
-    let asistenciasTable;
+    let asistenciasTable = null;
 
-    function initSelect2Asistencia() {
-        if ($.fn.select2) {
-            $('#personal_id').select2({
-                dropdownParent: $('#modalAsistencia'),
-                placeholder: 'Busque por nombre, apellido o DNI del empleado',
-                allowClear: true,
-                width: '100%'
-            });
-        }
+    // ---------- Popover de información ----------
+    (function () {
+        const btn = document.getElementById('asistenciasInfoBtn');
+        const pop = document.getElementById('asistenciasInfoPopover');
+        if (!btn || !pop) return;
+        const setOpen = (open) => {
+            pop.classList.toggle('is-open', open);
+            btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        };
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            setOpen(!pop.classList.contains('is-open'));
+        });
+        document.addEventListener('click', (e) => { if (!pop.contains(e.target)) setOpen(false); });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
+    })();
+
+    // ---------- Utilidades del formulario ----------
+    function turnoPorHora(horaStr) {
+        const h = parseInt(String(horaStr || '0').split(':')[0], 10);
+        if (h >= 6 && h < 14) return 'Mañana (06:00 - 14:00)';
+        if (h >= 14 && h < 22) return 'Tarde (14:00 - 22:00)';
+        return 'Noche (22:00 - 06:00)';
     }
 
-    function closeModalKiosco() {
-        $('#modalKiosco').css('display', 'none');
+    function limpiarErrores() {
+        $('.form-error-text').text('');
+        $('#formAsistencia .form-control-custom').removeClass('is-invalid');
+    }
+
+    function esEdicion() {
+        return !!$('#asistencia_id').val();
+    }
+
+    // Si el colaborador de la asistencia ya no está activo, se agrega a la lista solo para esta edición
+    function asegurarOpcionPersonal(asistencia) {
+        if ($('#personal_id option[value="' + asistencia.personal_id + '"]').length) return;
+        const p = asistencia.personal || {};
+        const etiqueta = `${p.nombres || ''} ${p.apellidos || ''} - DNI: ${p.dni || ''} (Inactivo)`.trim();
+        $('#personal_id').append($('<option>', { value: asistencia.personal_id, text: etiqueta, 'data-temporal': '1' }));
+    }
+
+    function quitarOpcionesTemporales() {
+        $('#personal_id option[data-temporal="1"]').remove();
+    }
+
+    // Muestra los datos del colaborador y, al crear, sugiere Entrada o Salida según los registros de esa fecha
+    function cargarInfoColaborador(personalId, fecha, autocompletar) {
+        if (!personalId) {
+            $('#colaboradorInfoCard').slideUp(150);
+            $('#tipoHelpText').empty();
+            return;
+        }
+
+        $.ajax({
+            url: `{{ url('/personal/asistencias/registros-dia') }}/${personalId}`,
+            type: 'GET',
+            data: { fecha: fecha },
+            success: function (res) {
+                if (!res.success) return;
+
+                $('#cardNombreCompleto').text(res.personal.nombre_completo);
+                $('#cardDni').text(res.personal.dni);
+                $('#cardEmail').text(res.personal.email || 'No registrado');
+                $('#cardTelefono').text(res.personal.telefono || 'No registrado');
+
+                const siguiente = res.siguiente_tipo;
+                let textoAlerta;
+
+                if (res.registros_count === 0) {
+                    $('#cardRegistrosText').text('No hay registros para este día.');
+                    textoAlerta = 'Primer registro del día: se sugiere ENTRADA';
+                } else {
+                    $('#cardRegistrosText').text(`Hay ${res.registros_count} registro(s) para este día.`);
+                    textoAlerta = siguiente === 'Salida'
+                        ? 'Hay una entrada abierta: se sugiere SALIDA'
+                        : 'El último registro está cerrado: se sugiere ENTRADA';
+                }
+
+                $('#cardBadgeAlert')
+                    .toggleClass('colaborador-alert-salida', siguiente === 'Salida')
+                    .toggleClass('colaborador-alert-entrada', siguiente !== 'Salida')
+                    .toggle(autocompletar);
+                $('#cardBadgeAlertText').text(textoAlerta);
+
+                if (autocompletar) {
+                    $('#tipo').val(siguiente);
+                    $('#tipoHelpText').html('<i class="fa-solid fa-lightbulb"></i> Sugerido: ' + siguiente.toUpperCase() + '. Puede cambiarlo si lo necesita.');
+                } else {
+                    $('#tipoHelpText').empty();
+                }
+
+                $('#colaboradorInfoCard').slideDown(200);
+            }
+        });
+    }
+
+    // ---------- Modal ----------
+    function openModalAsistencia() {
+        document.getElementById('modalAsistencia').classList.add('active');
     }
 
     function closeModalAsistencia() {
-        $('#modalAsistencia').css('display', 'none');
+        document.getElementById('modalAsistencia').classList.remove('active');
     }
 
     function editarAsistencia(asistencia) {
-        $('.text-danger').text('');
+        limpiarErrores();
+        quitarOpcionesTemporales();
+        asegurarOpcionPersonal(asistencia);
+
         $('#asistencia_id').val(asistencia.id);
-        $('#personal_id').val(asistencia.personal_id).prop('disabled', true).trigger('change');
-        
-        if (asistencia.fecha) {
-            $('#fecha').val(asistencia.fecha.split('T')[0]);
-        }
+        $('#personal_id').val(asistencia.personal_id).prop('disabled', true).trigger('change.select2');
+
+        const fecha = asistencia.fecha ? String(asistencia.fecha).split('T')[0] : '';
+        $('#fecha').val(fecha);
         if (asistencia.hora) {
-            $('#hora').val(asistencia.hora.substring(0, 5));
+            $('#hora').val(String(asistencia.hora).substring(0, 5));
         }
 
+        // Al editar se respetan los valores guardados: no se autocompletan tipo ni turno
         $('#turno').val(asistencia.turno);
         $('#tipo').val(asistencia.tipo);
         $('#estado').val(asistencia.estado);
         $('#notas').val(asistencia.notas || '');
 
+        cargarInfoColaborador(asistencia.personal_id, fecha, false);
+
         $('#modalAsistenciaTitle').text('Editar Asistencia');
-        $('#modalAsistencia').css('display', 'flex');
-        initSelect2Asistencia();
+        openModalAsistencia();
     }
 
     function eliminarAsistencia(id) {
@@ -320,51 +439,55 @@
             confirmButtonText: 'Sí, eliminar',
             cancelButtonText: 'Cancelar'
         }).then((result) => {
-            if (result.isConfirmed) {
-                $.ajax({
-                    url: `{{ url('/personal/asistencias') }}/${id}`,
-                    type: 'DELETE',
-                    headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') },
-                    success: function(res) {
-                        if (res.success) {
-                            Swal.fire({ icon: 'success', title: 'Eliminado', text: res.message, timer: 1500, showConfirmButton: false });
-                            asistenciasTable.ajax.reload(null, false);
-                        }
-                    },
-                    error: function(xhr) {
-                        Swal.fire('Error', 'No se pudo eliminar la asistencia.', 'error');
+            if (!result.isConfirmed) return;
+
+            $.ajax({
+                url: `{{ url('/personal/asistencias') }}/${id}`,
+                type: 'DELETE',
+                headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') },
+                success: function (res) {
+                    if (res.success) {
+                        Swal.fire({ icon: 'success', title: 'Eliminado', text: res.message, timer: 1500, showConfirmButton: false });
+                        asistenciasTable.ajax.reload(null, false);
                     }
-                });
-            }
+                },
+                error: function () {
+                    Swal.fire('Error', 'No se pudo eliminar la asistencia.', 'error');
+                }
+            });
         });
     }
 
-    $(document).ready(function() {
-        setInterval(function() {
-            const now = new Date();
-            const timeStr = now.toTimeString().split(' ')[0];
-            $('#kioscoReloj').text(timeStr);
-        }, 1000);
+    $(document).ready(function () {
+        // Selector de colaborador con buscador
+        if ($.fn.select2) {
+            $('#personal_id').select2({
+                dropdownParent: $('#modalAsistencia'),
+                placeholder: 'Busque por nombre, apellido o DNI del empleado',
+                allowClear: true,
+                width: '100%',
+                language: 'es'
+            });
+        }
 
-        $('#kiosco_dni').on('input', function() {
-            this.value = this.value.replace(/[^0-9]/g, '').slice(0, 8);
-        });
-
+        // ---------- Tabla ----------
         asistenciasTable = $('#asistenciasTable').DataTable({
             processing: true,
             serverSide: true,
+            dom: 'lrtip',
+            order: [[2, 'desc']],
             ajax: {
                 url: "{{ route('personal.asistencias.data') }}",
-                data: function(d) {
+                data: function (d) {
                     d.fecha_inicio = $('#filterFechaInicio').val();
                     d.fecha_fin = $('#filterFechaFin').val();
                     d.buscar_empleado = $('#filterBuscarEmpleado').val();
                 }
             },
             columns: [
-                { data: 'personal.dni', name: 'personal.dni' },
-                { data: 'empleado_nombre', name: 'personal.nombres' },
-                { data: 'fecha_hora_formatted', name: 'fecha' },
+                { data: 'dni_personal', name: 'dni_personal' },
+                { data: 'empleado_nombre', name: 'empleado_nombre' },
+                { data: 'fecha_hora_formatted', name: 'fecha_hora_formatted' },
                 { data: 'tipo', name: 'tipo' },
                 { data: 'estado', name: 'estado' },
                 { data: 'turno', name: 'turno' },
@@ -372,180 +495,92 @@
                 { data: 'acciones', name: 'acciones', orderable: false, searchable: false, className: 'text-center' }
             ],
             language: {
-                processing:     "Procesando...",
-                search:         "Buscar:",
-                lengthMenu:     "Mostrar _MENU_ registros",
-                info:           "Mostrando registros del _START_ al _END_ de un total de _TOTAL_ registros",
-                infoEmpty:      "Mostrando 0 a 0 de 0 registros",
-                infoFiltered:   "(filtrado de _MAX_ registros totales)",
-                infoPostFix:    "",
+                processing: "Procesando...",
+                lengthMenu: "Mostrar _MENU_ registros",
+                info: "Mostrando registros del _START_ al _END_ de un total de _TOTAL_ registros",
+                infoEmpty: "Mostrando 0 a 0 de 0 registros",
+                infoFiltered: "(filtrado de _MAX_ registros totales)",
                 loadingRecords: "Cargando...",
-                zeroRecords:    "No se encontraron resultados",
-                emptyTable:     "No hay datos disponibles en la tabla",
-                paginate: {
-                    first:      "Primero",
-                    previous:   "Anterior",
-                    next:       "Siguiente",
-                    last:       "Último"
-                }
+                zeroRecords: "No se encontraron resultados",
+                emptyTable: "No hay datos disponibles en la tabla",
+                paginate: { first: "Primero", previous: "Anterior", next: "Siguiente", last: "Último" }
             }
         });
 
-        $('#btnFiltrarAsistencias, #filterFechaInicio, #filterFechaFin').on('change click', function() {
+        // Se actualiza la tabla cuando se registra una marcación desde el modal global (DNI + Clave)
+        document.addEventListener('marcacion:registrada', function () {
+            asistenciasTable.ajax.reload(null, false);
+        });
+
+        // ---------- Filtros ----------
+        $('#filterFechaInicio').on('change', function () {
+            $('#filterFechaFin').attr('min', this.value);
+            asistenciasTable.ajax.reload();
+        });
+        $('#filterFechaFin').on('change', function () {
+            $('#filterFechaInicio').attr('max', this.value);
             asistenciasTable.ajax.reload();
         });
 
-        $('#filterBuscarEmpleado').on('keyup', function(e) {
-            if (e.key === 'Enter') {
-                asistenciasTable.ajax.reload();
-            }
+        let timerBusqueda = null;
+        document.getElementById('filterBuscarEmpleado').addEventListener('input', function () {
+            clearTimeout(timerBusqueda);
+            timerBusqueda = setTimeout(() => asistenciasTable.ajax.reload(), 300);
         });
 
-        $('#btnOpenKiosco').on('click', function() {
-            $('#formKiosco')[0].reset();
-            $('.text-danger').text('');
-            $('#modalKiosco').css('display', 'flex');
-            setTimeout(() => $('#kiosco_dni').focus(), 150);
+        // ---------- Modal de registro manual ----------
+        $('#personal_id').on('change', function () {
+            if (esEdicion()) return;
+            cargarInfoColaborador($(this).val(), $('#fecha').val(), true);
         });
 
-        $('#formKiosco').on('submit', function(e) {
-            e.preventDefault();
-            $('.text-danger').text('');
-
-            const $btn = $('#btnSubmitKiosco');
-            const originalHtml = $btn.html();
-            $btn.prop('disabled', true).css('opacity', '0.7').html(`
-                <svg style="animation: spin 1s linear infinite;" xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24">
-                    <circle style="opacity: 0.25;" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                    <path style="opacity: 0.75;" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                </svg>
-                <span>Procesando...</span>
-            `);
-
-            $.ajax({
-                url: "{{ route('personal.asistencias.marcacion') }}",
-                type: 'POST',
-                data: $(this).serialize(),
-                headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') },
-                success: function(res) {
-                    if (res.success) {
-                        closeModalKiosco();
-                        asistenciasTable.ajax.reload(null, false);
-                        Swal.fire({ icon: 'success', title: 'Marcación Exitosa', text: res.message, timer: 2000, showConfirmButton: false });
-                    }
-                },
-                error: function(xhr) {
-                    if (xhr.status === 422) {
-                        const errs = xhr.responseJSON.errors || {};
-                        for (let field in errs) {
-                            $(`#err_kiosco_${field}`).text(errs[field][0]);
-                        }
-                        if (xhr.responseJSON.message) {
-                            Swal.fire('Atención', xhr.responseJSON.message, 'warning');
-                        }
-                    } else if (xhr.status === 404) {
-                        Swal.fire('No encontrado', xhr.responseJSON.message || 'DNI no registrado', 'error');
-                    } else {
-                        Swal.fire('Error', 'Ocurrió un error al procesar la marcación.', 'error');
-                    }
-                },
-                complete: function() {
-                    $btn.prop('disabled', false).css('opacity', '1').html(originalHtml);
-                }
-            });
+        $('#fecha').on('change', function () {
+            if (esEdicion()) return;
+            const personalId = $('#personal_id').val();
+            if (personalId) cargarInfoColaborador(personalId, this.value, true);
         });
 
-        $('#personal_id').on('change', function() {
-            const val = $(this).val();
-            if (!val) {
-                $('#colaboradorInfoCard').slideUp(150);
-                return;
-            }
-
-            $.ajax({
-                url: `{{ url('/personal/asistencias/registros-dia') }}/${val}`,
-                type: 'GET',
-                success: function(res) {
-                    if (res.success) {
-                        $('#cardNombreCompleto').text(res.personal.nombre_completo);
-                        $('#cardDni').text(res.personal.dni);
-                        $('#cardEmail').text(res.personal.email || 'No registrado');
-                        $('#cardTelefono').text(res.personal.telefono || 'No registrado');
-
-                        if (res.registros_count === 0) {
-                            $('#cardRegistrosText').text('No hay registros para este día.');
-                            $('#cardBadgeAlert').css({'background': '#fef08a', 'color': '#854d0e'}).html('<svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg> <span>Primer registro del turno - debe ser ENTRADA</span>');
-                            $('#tipo').val('Entrada');
-                            $('#tipoHelpText').text('🔒 Primer registro del turno - debe ser ENTRADA').css('color', '#ca8a04');
-                        } else {
-                            $('#cardRegistrosText').text(`Se han encontrado ${res.registros_count} registro(s) para el día de hoy.`);
-                            if (res.siguiente_tipo === 'Salida') {
-                                $('#cardBadgeAlert').css({'background': '#e0f2fe', 'color': '#0369a1'}).html('<svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg> <span>Registro activo detectado - la siguiente marcación debe ser SALIDA</span>');
-                                $('#tipo').val('Salida');
-                                $('#tipoHelpText').text('🔒 Siguiente registro del turno - debe ser SALIDA').css('color', '#0284c7');
-                            } else {
-                                $('#cardBadgeAlert').css({'background': '#fef08a', 'color': '#854d0e'}).html('<svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg> <span>Último registro cerrado - la siguiente marcación debe ser ENTRADA</span>');
-                                $('#tipo').val('Entrada');
-                                $('#tipoHelpText').text('🔒 Nuevo registro del turno - debe ser ENTRADA').css('color', '#ca8a04');
-                            }
-                        }
-
-                        if (res.turno_default) {
-                            $('#turno').val(res.turno_default);
-                        }
-
-                        $('#colaboradorInfoCard').slideDown(200);
-                    }
-                }
-            });
+        $('#hora').on('change', function () {
+            if (esEdicion()) return;
+            $('#turno').val(turnoPorHora(this.value));
         });
 
-        $('#btnOpenCreateAsistencia').on('click', function() {
+        $('#btnOpenCreateAsistencia').on('click', function () {
             $('#formAsistencia')[0].reset();
             $('#asistencia_id').val('');
-            $('#personal_id').val('').trigger('change').prop('disabled', false);
+            quitarOpcionesTemporales();
+            $('#personal_id').prop('disabled', false).val('').trigger('change');
             $('#colaboradorInfoCard').css('display', 'none');
+            $('#tipoHelpText').empty();
+            limpiarErrores();
             $('#modalAsistenciaTitle').text('Nueva Asistencia');
-            $('.text-danger').text('');
 
-            // Cargar fecha y hora actual en tiempo real
+            // Fecha y hora actuales
             const now = new Date();
-            const year = now.getFullYear();
-            const month = String(now.getMonth() + 1).padStart(2, '0');
-            const day = String(now.getDate()).padStart(2, '0');
-            const hours = String(now.getHours()).padStart(2, '0');
-            const minutes = String(now.getMinutes()).padStart(2, '0');
+            const fecha = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+            const hora = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            $('#fecha').val(fecha);
+            $('#hora').val(hora);
+            $('#turno').val(turnoPorHora(hora));
 
-            $('#fecha').val(`${year}-${month}-${day}`);
-            $('#hora').val(`${hours}:${minutes}`);
-
-            // Calcular turno automático según hora actual
-            const h = now.getHours();
-            let turnoAuto = 'Mañana (06:00 - 14:00)';
-            if (h >= 14 && h < 22) {
-                turnoAuto = 'Tarde (14:00 - 22:00)';
-            } else if (h >= 22 || h < 6) {
-                turnoAuto = 'Noche (22:00 - 06:00)';
-            }
-            $('#turno').val(turnoAuto);
-
-            $('#modalAsistencia').css('display', 'flex');
-            initSelect2Asistencia();
+            openModalAsistencia();
         });
 
-        $('#formAsistencia').on('submit', function(e) {
+        // Cerrar con clic en el fondo o con Escape
+        $('#modalAsistencia').on('click', function (e) {
+            if (e.target === this) closeModalAsistencia();
+        });
+        $(document).on('keydown', function (e) {
+            if (e.key === 'Escape') closeModalAsistencia();
+        });
+
+        $('#formAsistencia').on('submit', function (e) {
             e.preventDefault();
-            $('.text-danger').text('');
+            limpiarErrores();
 
             const $btn = $('#btnSaveAsistencia');
             const originalHtml = $btn.html();
-            $btn.prop('disabled', true).css('opacity', '0.7').html(`
-                <svg style="animation: spin 1s linear infinite;" xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24">
-                    <circle style="opacity: 0.25;" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                    <path style="opacity: 0.75;" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                </svg>
-                <span>Guardando...</span>
-            `);
+            $btn.prop('disabled', true).html('<i class="fa-solid fa-spinner fa-spin"></i><span>Guardando...</span>');
 
             const id = $('#asistencia_id').val();
             const url = id ? `{{ url('/personal/asistencias') }}/${id}` : "{{ route('personal.asistencias.store') }}";
@@ -556,28 +591,29 @@
                 type: method,
                 data: $(this).serialize(),
                 headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') },
-                success: function(res) {
+                success: function (res) {
                     if (res.success) {
                         closeModalAsistencia();
                         asistenciasTable.ajax.reload(null, false);
                         Swal.fire({ icon: 'success', title: 'Guardado', text: res.message, timer: 1500, showConfirmButton: false });
                     }
                 },
-                error: function(xhr) {
+                error: function (xhr) {
                     if (xhr.status === 422) {
-                        const errs = xhr.responseJSON.errors || {};
+                        const errs = (xhr.responseJSON && xhr.responseJSON.errors) || {};
                         for (let field in errs) {
                             $(`#err_${field}`).text(errs[field][0]);
+                            $(`#${field}`).addClass('is-invalid');
                         }
-                        if (xhr.responseJSON.message) {
+                        if (!Object.keys(errs).length && xhr.responseJSON && xhr.responseJSON.message) {
                             Swal.fire('Atención', xhr.responseJSON.message, 'warning');
                         }
                     } else {
                         Swal.fire('Error', 'Ocurrió un error al procesar el registro.', 'error');
                     }
                 },
-                complete: function() {
-                    $btn.prop('disabled', false).css('opacity', '1').html(originalHtml);
+                complete: function () {
+                    $btn.prop('disabled', false).html(originalHtml);
                 }
             });
         });
