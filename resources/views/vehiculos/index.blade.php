@@ -11,32 +11,59 @@
 @endpush
 
 @section('content')
-    <!-- Banner Superior -->
-    <div class="dashboard-banner">
-        <div class="banner-content">
-            <div class="banner-status-pill">
-                <span class="status-dot"></span>
-                <span>MÓDULO VEHÍCULOS / FLOTA</span>
+    @php
+        // Datos estáticos de ejemplo: todavía no existen como columnas en la base de datos.
+        // Cuando se agreguen, reemplazar por $vehiculo->ocupantes, $vehiculo->combustible y $vehiculo->compactacion.
+        $datosEstaticos = [
+            'ocupantes' => 3,
+            'combustible' => '60 gal',
+            'compactacion' => '8 t',
+        ];
+    @endphp
+
+    <!-- Encabezado de página -->
+    <div class="page-header">
+        <div class="page-title-row">
+            <h1 class="page-title">Registro de Vehículos</h1>
+            <div class="page-info-wrap">
+                <button type="button" class="page-info-btn" id="vehiculosInfoBtn" aria-label="Información de la página" aria-expanded="false" aria-controls="vehiculosInfoPopover">
+                    <i class="fa-solid fa-circle-info"></i>
+                </button>
+                <div class="page-info-popover" id="vehiculosInfoPopover">
+                    Validación de Placa (XXXXXX, XX-XXXX, XXX-XXX) y Galería con Imagen de Perfil
+                </div>
             </div>
-            <h1 class="banner-title">Registro de Vehículos</h1>
-            <p class="banner-subtitle">Validación de Placa (XXXXXX, XX-XXXX, XXX-XXX) y Galería con Imagen de Perfil</p>
         </div>
-        <div class="banner-action" style="display: flex; gap: 0.65rem; flex-wrap: wrap;">
-            <a href="{{ route('vehiculos.catalogos') }}" class="btn-iniciar-recorrido" style="background-color: #ffffff; color: #2E3B23; border: 1px solid #d5e0cd; text-decoration: none;">
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                </svg>
-                <span>Catálogos Base</span>
+        <div class="page-header-actions">
+            <a href="{{ route('vehiculos.catalogos') }}" class="btn-page-secondary">
+                <i class="fa-solid fa-gear"></i><span>Catálogos Base</span>
             </a>
-            <button type="button" class="btn-iniciar-recorrido" id="btnOpenCreateVehiculo">
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
-                </svg>
-                <span>Registrar Vehículo</span>
+            <button type="button" class="btn-page-primary" id="btnOpenCreateVehiculo">
+                <i class="fa-solid fa-plus"></i><span>Registrar Vehículo</span>
             </button>
         </div>
     </div>
+
+    @push('scripts')
+    <script>
+        // Popover de información de la página
+        (function () {
+            const btn = document.getElementById('vehiculosInfoBtn');
+            const pop = document.getElementById('vehiculosInfoPopover');
+            if (!btn || !pop) return;
+            const setOpen = (open) => {
+                pop.classList.toggle('is-open', open);
+                btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+            };
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                setOpen(!pop.classList.contains('is-open'));
+            });
+            document.addEventListener('click', (e) => { if (!pop.contains(e.target)) setOpen(false); });
+            document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
+        })();
+    </script>
+    @endpush
 
     <!-- Mensajes de Sesión -->
     @if (session('success'))
@@ -56,58 +83,72 @@
         </div>
     @endif
 
-    <!-- Barra de Búsqueda y Filtros de Estado -->
+    @php
+        $estadoActual = in_array(request('estado'), $estadosDisponibles, true) ? request('estado') : 'Todos';
+        $hayFiltros = filled(request('buscar')) || $estadoActual !== 'Todos';
+    @endphp
+
+    <!-- Barra de búsqueda, filtros de estado y selector de vista.
+         Los filtros recargan la página con los parámetros en la URL para que la paginación funcione con todos los registros. -->
     <div class="vehiculos-toolbar-card">
-        <div class="vehiculos-toolbar-flex">
+        <form id="filtrosVehiculosForm" method="GET" action="{{ route('vehiculos.index') }}" class="vehiculos-toolbar-flex">
+            <input type="hidden" name="estado" id="estadoInput" value="{{ $estadoActual }}">
+
             <!-- Barra de búsqueda -->
             <div class="vehiculos-search-wrap">
                 <span class="vehiculos-search-icon">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-                    </svg>
+                    <i class="fa-solid fa-magnifying-glass"></i>
                 </span>
                 <input
                     type="text"
                     id="searchVehiculosInput"
+                    name="buscar"
+                    value="{{ request('buscar') }}"
                     class="vehiculos-search-input"
-                    placeholder="Buscar por código, placa, modelo o color..."
+                    placeholder="Buscar por código, placa, marca, modelo o color..."
                     autocomplete="off"
                 >
             </div>
 
-            <!-- Filtro de Estados -->
+            <!-- Filtro de estados -->
             <div class="vehiculos-filter-pills">
-                <button type="button" class="filter-pill-btn active" data-filter="Todos">Todos</button>
-                <button type="button" class="filter-pill-btn" data-filter="Disponible">Disponible</button>
-                <button type="button" class="filter-pill-btn" data-filter="En recorrido">En recorrido</button>
-                <button type="button" class="filter-pill-btn" data-filter="Mantenimiento">Mantenimiento</button>
+                @foreach ($estadosDisponibles as $estadoOpt)
+                    <button type="button" class="filter-pill-btn {{ $estadoActual === $estadoOpt ? 'active' : '' }}" data-estado="{{ $estadoOpt }}">{{ $estadoOpt }}</button>
+                @endforeach
             </div>
 
-            <!-- Selector de Vista: Tarjetas vs DataTables -->
-            <div style="display: flex; gap: 0.35rem; align-items: center; margin-left: auto;">
-                <button type="button" class="filter-pill-btn active" id="btnViewCards" onclick="switchVehiculosView('cards')" title="Vista en Tarjetas">
-                    <span>🗂️ Tarjetas</span>
+            <!-- Selector de vista: cuadrícula / lista (tabla Yajra) -->
+            <div class="vehiculos-view-toggle" role="group" aria-label="Cambiar vista">
+                <button type="button" class="view-toggle-btn active" id="btnViewCards" onclick="switchVehiculosView('cards')" title="Vista en cuadrícula" aria-label="Vista en cuadrícula">
+                    <i class="fa-solid fa-grip"></i>
                 </button>
-                <button type="button" class="filter-pill-btn" id="btnViewTable" onclick="switchVehiculosView('table')" title="Vista en Tabla Yajra DataTables">
-                    <span>📋 Tabla Yajra</span>
+                <button type="button" class="view-toggle-btn" id="btnViewTable" onclick="switchVehiculosView('table')" title="Vista en lista" aria-label="Vista en lista">
+                    <i class="fa-solid fa-list-ul"></i>
                 </button>
             </div>
-        </div>
+        </form>
     </div>
 
     <!-- Contador de Unidades -->
     <div class="vehiculos-meta-info" id="vehiculosCounterText">
-        {{ count($vehiculos) }} de {{ $totalRegistrados }} vehículos
+        {{ $vehiculos->count() }} de {{ $totalRegistrados }} vehículos
     </div>
 
-    <!-- Grilla de Tarjetas (Diseño compacto: 3 por fila) -->
+    <!-- Grilla de Tarjetas (3 por fila, paginada) -->
     <div class="vehiculos-grid" id="vehiculosCardsGrid">
         @forelse ($vehiculos as $vehiculo)
+            @php
+                // Título "Marca Modelo" sin repetir la marca si el modelo ya la incluye (ej. "Volvo VM 270 6x2")
+                $marcaNombre = trim((string) ($vehiculo->marca_nombre ?? ''));
+                $modeloNombre = (string) $vehiculo->modelo_nombre;
+                $tituloVehiculo = ($marcaNombre !== '' && ! str_contains(mb_strtolower($modeloNombre), mb_strtolower($marcaNombre)))
+                    ? $marcaNombre.' '.$modeloNombre
+                    : $modeloNombre;
+            @endphp
             <div
                 class="vehiculo-card"
                 data-id="{{ $vehiculo->id }}"
                 data-status="{{ $vehiculo->estado }}"
-                data-search="{{ $vehiculo->codigo }} {{ $vehiculo->placa }} {{ $vehiculo->modelo_nombre }} {{ $vehiculo->tipo_nombre }} {{ $vehiculo->color_nombre }}"
             >
                 <!-- Cabecera de la Tarjeta con Foto y Badges -->
                 <div class="vehiculo-card-cover">
@@ -116,7 +157,7 @@
                     <img
                         id="cardImg_{{ $vehiculo->id }}"
                         src="{{ $vehiculo->imagen_url }}"
-                        alt="{{ $vehiculo->modelo_nombre }}"
+                        alt="{{ $tituloVehiculo }}"
                         class="vehiculo-card-img"
                         onerror="this.onerror=null;this.src='{{ asset('storage/images/default-vehicle.jpg') }}';"
                     >
@@ -124,9 +165,9 @@
 
                 <!-- Cuerpo de la Tarjeta -->
                 <div class="vehiculo-card-body">
-                    <!-- Título y Estado -->
+                    <!-- Título (marca + modelo) y Estado -->
                     <div class="vehiculo-card-title-row">
-                        <h2 class="vehiculo-card-title">{{ $vehiculo->modelo_nombre }}</h2>
+                        <h2 class="vehiculo-card-title">{{ $tituloVehiculo }}</h2>
                         <span class="vehiculo-status-badge @if($vehiculo->estado === 'Disponible') status-disponible @elseif($vehiculo->estado === 'En recorrido') status-recorrido @else status-mantenimiento @endif">
                             <span class="vehiculo-status-dot"></span>
                             <span>{{ $vehiculo->estado }}</span>
@@ -138,7 +179,7 @@
                         {{ $vehiculo->tipo_nombre }} • Año {{ $vehiculo->anio ?? date('Y') }}
                     </div>
 
-                    <!-- Detalles del Vehículo (Color e Información Técnica) -->
+                    <!-- Color y datos técnicos -->
                     <div class="vehiculo-card-details">
                         <div class="vehiculo-color-tag">
                             <span class="vehiculo-color-circle" style="background-color: {{ $vehiculo->color_hex }};"></span>
@@ -146,17 +187,21 @@
                         </div>
 
                         <div class="vehiculo-icons-row">
+                            <span class="vehiculo-icon-item" title="Capacidad de personas">
+                                <i class="fa-solid fa-users"></i>
+                                <span>Ocupantes: {{ $datosEstaticos['ocupantes'] }}</span>
+                            </span>
                             <span class="vehiculo-icon-item" title="Capacidad de carga">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-                                </svg>
+                                <i class="fa-solid fa-box"></i>
                                 <span>Carga: {{ $vehiculo->capacidad }}</span>
                             </span>
-                            <span class="vehiculo-icon-item" title="Año del chasis">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                                </svg>
-                                <span>Año: {{ $vehiculo->anio ?? 2024 }}</span>
+                            <span class="vehiculo-icon-item" title="Capacidad de combustible">
+                                <i class="fa-solid fa-gas-pump"></i>
+                                <span>Combustible: {{ $datosEstaticos['combustible'] }}</span>
+                            </span>
+                            <span class="vehiculo-icon-item" title="Capacidad de compactación">
+                                <i class="fa-solid fa-compress"></i>
+                                <span>Compactación: {{ $datosEstaticos['compactacion'] }}</span>
                             </span>
                         </div>
                     </div>
@@ -219,32 +264,28 @@
                             </button>
                         </div>
                     </div>
+                </div>
 
-                    <!-- Botones de Acción (Editar y Eliminar) -->
-                    <div class="vehiculo-card-footer">
-                        <button
-                            type="button"
-                            class="btn-action-edit btn-edit-vehiculo"
-                            data-id="{{ $vehiculo->id }}"
-                        >
-                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                            </svg>
-                            <span>Editar</span>
-                        </button>
-                        <button
-                            type="button"
-                            class="btn-action-delete btn-delete-vehiculo"
-                            data-id="{{ $vehiculo->id }}"
-                            data-placa="{{ $vehiculo->placa }}"
-                            data-modelo="{{ $vehiculo->modelo_nombre }}"
-                        >
-                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                            </svg>
-                            <span>Eliminar</span>
-                        </button>
-                    </div>
+                <!-- Pie de la tarjeta: franja verde clara con Editar y Eliminar a la derecha -->
+                <div class="vehiculo-card-footer">
+                    <button
+                        type="button"
+                        class="btn-action-edit btn-edit-vehiculo"
+                        data-id="{{ $vehiculo->id }}"
+                    >
+                        <i class="fa-solid fa-pen-to-square"></i>
+                        <span>Editar</span>
+                    </button>
+                    <button
+                        type="button"
+                        class="btn-action-delete btn-delete-vehiculo"
+                        data-id="{{ $vehiculo->id }}"
+                        data-placa="{{ $vehiculo->placa }}"
+                        data-modelo="{{ $tituloVehiculo }}"
+                    >
+                        <i class="fa-solid fa-trash-can"></i>
+                        <span>Eliminar</span>
+                    </button>
                 </div>
             </div>
         @empty
@@ -254,11 +295,16 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 17a2 2 0 100-4 2 2 0 000 4zm10 0a2 2 0 100-4 2 2 0 000 4zM3 9h12v7H3V9zm12 3h4l2 3v1h-6v-4z" />
                     </svg>
                 </div>
-                <h3 class="vehiculos-empty-title">No hay vehículos registrados en este momento.</h3>
-                <p class="vehiculos-empty-desc">Comience registrando el primer vehículo de la flota municipal.</p>
-                <button type="button" class="btn-iniciar-recorrido" onclick="document.getElementById('btnOpenCreateVehiculo').click();">
-                    <span>Registrar Vehículo Ahora</span>
-                </button>
+                @if ($hayFiltros)
+                    <h3 class="vehiculos-empty-title">No se encontraron vehículos</h3>
+                    <p class="vehiculos-empty-desc">Intente con otro término de búsqueda o cambie el filtro de estado seleccionado.</p>
+                @else
+                    <h3 class="vehiculos-empty-title">No hay vehículos registrados en este momento.</h3>
+                    <p class="vehiculos-empty-desc">Comience registrando el primer vehículo de la flota municipal.</p>
+                    <button type="button" class="btn-iniciar-recorrido" onclick="document.getElementById('btnOpenCreateVehiculo').click();">
+                        <span>Registrar Vehículo Ahora</span>
+                    </button>
+                @endif
             </div>
         @endforelse
     </div>
@@ -269,17 +315,6 @@
             {{ $vehiculos->onEachSide(1)->links() }}
         </div>
     @endif
-
-    <!-- Mensaje cuando la búsqueda no devuelve resultados -->
-    <div class="vehiculos-empty-state" id="vehiculosSearchEmptyState" style="display: none; margin-top: 1rem;">
-        <div class="vehiculos-empty-icon">
-            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-            </svg>
-        </div>
-        <h3 class="vehiculos-empty-title">No se encontraron vehículos</h3>
-        <p class="vehiculos-empty-desc">Intente con otro término de búsqueda o cambie el filtro de estado seleccionado.</p>
-    </div>
 
     <!-- Vista Yajra DataTables de Vehículos -->
     <div id="vehiculosTableView" class="app-card" style="display: none; padding: 1.25rem; margin-top: 1rem;">
@@ -663,18 +698,50 @@
             }
         }
 
-        let activeEstadoFilter = 'Todos';
         let dtVehiculos = null;
+        const estadoFiltro = @json(request('estado', 'Todos'));
+        const filtrosForm = document.getElementById('filtrosVehiculosForm');
+        const searchInput = document.getElementById('searchVehiculosInput');
 
+        // ---------- Filtros y búsqueda: recargan la página con los parámetros en la URL ----------
+        document.querySelectorAll('.filter-pill-btn[data-estado]').forEach(pill => {
+            pill.addEventListener('click', function () {
+                document.getElementById('estadoInput').value = this.getAttribute('data-estado') || 'Todos';
+                filtrosForm.submit();
+            });
+        });
+
+        let timerBusqueda = null;
+        searchInput.addEventListener('input', function () {
+            clearTimeout(timerBusqueda);
+            timerBusqueda = setTimeout(() => {
+                try { sessionStorage.setItem('vehiculosFocusBusqueda', '1'); } catch (e) {}
+                filtrosForm.submit();
+            }, 500);
+        });
+        filtrosForm.addEventListener('submit', () => clearTimeout(timerBusqueda));
+
+        // Devuelve el cursor al buscador después de la recarga
+        try {
+            if (sessionStorage.getItem('vehiculosFocusBusqueda') === '1') {
+                sessionStorage.removeItem('vehiculosFocusBusqueda');
+                searchInput.focus();
+                searchInput.setSelectionRange(searchInput.value.length, searchInput.value.length);
+            }
+        } catch (e) {}
+
+        // ---------- Vista en lista (DataTables) ----------
         function initVehiculosDataTable() {
             if (dtVehiculos) return;
             dtVehiculos = $('#tablaVehiculos').DataTable({
                 processing: true,
                 serverSide: true,
+                dom: 'lrtip',
+                search: { search: searchInput.value },
                 ajax: {
                     url: "{{ route('vehiculos.data') }}",
                     data: function(d) {
-                        d.estado = activeEstadoFilter;
+                        d.estado = estadoFiltro;
                     }
                 },
                 columns: [
@@ -689,7 +756,6 @@
                 ],
                 language: {
                     processing: "Cargando vehículos con Yajra DataTables...",
-                    search: "Buscar en tabla:",
                     lengthMenu: "Mostrar _MENU_ vehículos",
                     info: "Mostrando registros del _START_ al _END_ de un total de _TOTAL_",
                     infoEmpty: "Mostrando 0 a 0 de 0 registros",
@@ -737,27 +803,31 @@
                     if (dtVehiculos) dtVehiculos.columns.adjust().responsive.recalc();
                 }, 50);
             }
+
+            try { sessionStorage.setItem('vehiculosView', view); } catch (e) {}
         }
 
-        // Integración con los botones de filtro de estado
-        document.querySelectorAll('.filter-pill-btn[data-filter]').forEach(pill => {
-            pill.addEventListener('click', function() {
-                activeEstadoFilter = this.getAttribute('data-filter') || 'Todos';
-                if (dtVehiculos) {
-                    dtVehiculos.ajax.reload();
-                }
-            });
-        });
+        // Recordar la vista elegida después de recargar la página
+        try {
+            if (sessionStorage.getItem('vehiculosView') === 'table') switchVehiculosView('table');
+        } catch (e) {}
 
-        // Búsqueda cruzada para DataTables
-        const searchInput = document.getElementById('searchVehiculosInput');
-        if (searchInput) {
-            searchInput.addEventListener('input', function() {
-                if (dtVehiculos) {
-                    dtVehiculos.search(this.value).draw();
-                }
+        // ---------- Popover de información ----------
+        (function () {
+            const btn = document.getElementById('vehiculosInfoBtn');
+            const pop = document.getElementById('vehiculosInfoPopover');
+            if (!btn || !pop) return;
+            const setOpen = (open) => {
+                pop.classList.toggle('is-open', open);
+                btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+            };
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                setOpen(!pop.classList.contains('is-open'));
             });
-        }
+            document.addEventListener('click', (e) => { if (!pop.contains(e.target)) setOpen(false); });
+            document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
+        })();
 
         // Eliminación con SweetAlert2
         function eliminarVehiculoSweetAlert(id, placa) {

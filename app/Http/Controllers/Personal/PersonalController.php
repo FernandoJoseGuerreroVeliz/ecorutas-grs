@@ -15,10 +15,33 @@ use Yajra\DataTables\Facades\DataTables;
 
 class PersonalController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
         $tipos = TipoPersonal::orderBy('nombre')->get();
-        return view('personal.index', compact('tipos'));
+
+        $query = Personal::with('tipoPersonal');
+
+        if ($request->filled('estado') && $request->estado !== 'Todos') {
+            $query->where('estado', $request->estado);
+        }
+
+        if ($request->filled('tipo_id')) {
+            $query->where('tipo_personal_id', $request->tipo_id);
+        }
+
+        if ($request->filled('buscar')) {
+            $like = '%'.mb_strtolower(trim($request->buscar)).'%';
+            $query->where(function ($q) use ($like): void {
+                $q->where('dni', 'like', $like)
+                    ->orWhereRaw('LOWER(nombres) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(apellidos) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(email) LIKE ?', [$like]);
+            });
+        }
+
+        $personales = $query->orderBy('apellidos')->orderBy('nombres')->paginate(12)->withQueryString();
+
+        return view('personal.index', compact('tipos', 'personales'));
     }
 
     public function datatable(Request $request): JsonResponse
@@ -35,9 +58,13 @@ class PersonalController extends Controller
 
         return DataTables::of($query)
             ->addColumn('foto_html', function (Personal $p) {
-                $fotoUrl = e($p->foto_url);
-                $defaultUrl = e(asset('storage/images/default-avatar.png'));
-                return '<img src="' . $fotoUrl . '" alt="' . e($p->nombre_completo) . '" style="width: 36px; height: 36px; object-fit: cover; border-radius: 50%; border: 1px solid #d5e0cd; background: #f8fafc;" onerror="this.onerror=null;this.src=\'' . $defaultUrl . '\';">';
+                if ($p->foto) {
+                    return '<img src="' . e($p->foto_url) . '" alt="' . e($p->nombres) . '" style="width: 36px; height: 36px; object-fit: cover; border-radius: 50%; border: 1px solid #d5e0cd; background: #f8fafc;">';
+                }
+
+                $iniciales = mb_strtoupper(mb_substr($p->nombres, 0, 1) . mb_substr($p->apellidos, 0, 1));
+
+                return '<div style="width: 36px; height: 36px; border-radius: 50%; background: #6B8F47; color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 700;">' . e($iniciales) . '</div>';
             })
             ->editColumn('dni', function (Personal $p) {
                 return '<span style="font-family: monospace; font-weight: 700; color: #1e293b;">' . e($p->dni) . '</span>';
@@ -66,8 +93,8 @@ class PersonalController extends Controller
                 return $p->created_at ? $p->created_at->format('d/m/Y H:i') : '-';
             })
             ->addColumn('acciones', function (Personal $p) {
-                $editBtn = '<button type="button" class="btn-action-edit" onclick="editarPersonal(' . htmlspecialchars(json_encode($p->load('tipoPersonal')), ENT_QUOTES, 'UTF-8') . ')"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg></button>';
-                $deleteBtn = '<button type="button" class="btn-action-delete" onclick="eliminarPersonal(' . $p->id . ', \'' . addslashes($p->nombre_completo) . '\')"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>';
+                $editBtn = '<button type="button" class="btn-action-edit" title="Editar" onclick="editarPersonal(' . htmlspecialchars(json_encode($p->load('tipoPersonal')), ENT_QUOTES, 'UTF-8') . ')"><i class="fa-solid fa-pen-to-square"></i></button>';
+                $deleteBtn = '<button type="button" class="btn-action-delete" title="Eliminar" onclick="eliminarPersonal(' . $p->id . ', \'' . htmlspecialchars(addslashes($p->nombre_completo), ENT_QUOTES, 'UTF-8') . '\')"><i class="fa-solid fa-trash-can"></i></button>';
 
                 return '<div style="display: flex; gap: 0.4rem; justify-content: center;">' . $editBtn . $deleteBtn . '</div>';
             })

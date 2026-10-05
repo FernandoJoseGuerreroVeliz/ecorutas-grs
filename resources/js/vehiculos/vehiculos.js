@@ -968,7 +968,10 @@ document.addEventListener('DOMContentLoaded', function () {
                     }
                 });
 
-                applyFilters();
+                const filtroEstado = new URLSearchParams(window.location.search).get('estado');
+                if (filtroEstado && filtroEstado !== 'Todos' && filtroEstado !== nuevoEstado) {
+                    card.style.display = 'none';
+                }
                 mostrarToast(`Estado cambiado a "${nuevoEstado}" correctamente.`, 'success');
             } else {
                 mostrarToast('No se pudo actualizar el estado.', 'error');

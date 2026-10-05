@@ -10,8 +10,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const themeToggleBtn = document.getElementById('themeToggleBtn');
     const themeIconSun = document.getElementById('themeIconSun');
     const themeIconMoon = document.getElementById('themeIconMoon');
-    const colorP1 = document.getElementById('colorP1');
-    const colorP2 = document.getElementById('colorP2');
 
     const updateThemeUI = (theme) => {
         document.documentElement.setAttribute('data-theme', theme);
@@ -22,15 +20,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 themeIconMoon.style.display = 'none';
                 themeToggleBtn.setAttribute('title', 'Cambiar a modo claro');
                 themeToggleBtn.setAttribute('aria-label', 'Cambiar a modo claro');
-                colorP2?.classList.add('active');
-                colorP1?.classList.remove('active');
             } else {
                 themeIconSun.style.display = 'none';
                 themeIconMoon.style.display = 'block';
                 themeToggleBtn.setAttribute('title', 'Cambiar a modo oscuro');
                 themeToggleBtn.setAttribute('aria-label', 'Cambiar a modo oscuro');
-                colorP1?.classList.add('active');
-                colorP2?.classList.remove('active');
             }
         }
     };
@@ -46,18 +40,6 @@ document.addEventListener('DOMContentLoaded', () => {
             const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
             localStorage.setItem('theme', newTheme);
             updateThemeUI(newTheme);
-        });
-    }
-
-    if (colorP1 && colorP2) {
-        colorP1.addEventListener('click', () => {
-            localStorage.setItem('theme', 'light');
-            updateThemeUI('light');
-        });
-
-        colorP2.addEventListener('click', () => {
-            localStorage.setItem('theme', 'dark');
-            updateThemeUI('dark');
         });
     }
 
@@ -92,32 +74,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     updateClock();
     setInterval(updateClock, 1000);
-
-    // ==========================================================================
-    // Font Selector (Poppins + Inter vs Outfit)
-    // ==========================================================================
-    const fontPoppins = document.getElementById('fontPoppins');
-    const fontOutfit = document.getElementById('fontOutfit');
-
-    const updateFontUI = (font) => {
-        document.documentElement.setAttribute('data-font', font);
-        localStorage.setItem('font', font);
-        if (font === 'outfit') {
-            fontOutfit?.classList.add('active');
-            fontPoppins?.classList.remove('active');
-        } else {
-            fontPoppins?.classList.add('active');
-            fontOutfit?.classList.remove('active');
-        }
-    };
-
-    const savedFont = localStorage.getItem('font') || 'poppins';
-    updateFontUI(savedFont);
-
-    if (fontPoppins && fontOutfit) {
-        fontPoppins.addEventListener('click', () => updateFontUI('poppins'));
-        fontOutfit.addEventListener('click', () => updateFontUI('outfit'));
-    }
 
     // ==========================================================================
     // Interactive Buttons y Modal Global
@@ -222,18 +178,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    const btnMarcacion = document.getElementById('btnMarcacionDiaria');
-    if (btnMarcacion) {
-        btnMarcacion.addEventListener('click', () => {
-            window.mostrarAppModal({
-                title: 'Marcación Diaria',
-                message: 'Marcación diaria registrada correctamente para el turno actual de la jornada.',
-                type: 'success',
-                confirmText: 'Aceptar'
-            });
-        });
-    }
-
     const btnIniciarRecorrido = document.getElementById('btnIniciarRecorrido');
     if (btnIniciarRecorrido) {
         btnIniciarRecorrido.addEventListener('click', () => {
@@ -255,6 +199,120 @@ document.addEventListener('DOMContentLoaded', () => {
                 type: 'info',
                 confirmText: 'Entendido'
             });
+        });
+    }
+
+    // ==========================================================================
+    // Marcación Diaria (DNI + Clave): modal global disponible en todo el sistema
+    // ==========================================================================
+    const modalMarcacion = document.getElementById('modalMarcacion');
+    const formMarcacion = document.getElementById('formMarcacion');
+    let relojMarcacionTimer = null;
+
+    const actualizarRelojMarcacion = () => {
+        const ahora = new Date();
+        const reloj = document.getElementById('marcacionReloj');
+        const fecha = document.getElementById('marcacionFecha');
+        if (reloj) {
+            reloj.textContent = ahora.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+        }
+        if (fecha) {
+            fecha.textContent = ahora.toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+        }
+    };
+
+    const limpiarErroresMarcacion = () => {
+        document.getElementById('err_marcacion_dni').textContent = '';
+        document.getElementById('err_marcacion_password').textContent = '';
+        formMarcacion.querySelectorAll('.form-control-custom').forEach(el => el.classList.remove('is-invalid'));
+    };
+
+    window.abrirMarcacion = function () {
+        if (!modalMarcacion || !formMarcacion) return;
+        formMarcacion.reset();
+        limpiarErroresMarcacion();
+        actualizarRelojMarcacion();
+        clearInterval(relojMarcacionTimer);
+        relojMarcacionTimer = setInterval(actualizarRelojMarcacion, 1000);
+        modalMarcacion.classList.add('active');
+        setTimeout(() => document.getElementById('marcacion_dni')?.focus(), 150);
+    };
+
+    window.cerrarMarcacion = function () {
+        if (!modalMarcacion) return;
+        modalMarcacion.classList.remove('active');
+        clearInterval(relojMarcacionTimer);
+    };
+
+    const btnMarcacion = document.getElementById('btnMarcacionDiaria');
+    if (btnMarcacion) {
+        btnMarcacion.addEventListener('click', () => window.abrirMarcacion());
+    }
+
+    if (modalMarcacion && formMarcacion) {
+        document.getElementById('btnCerrarMarcacion')?.addEventListener('click', () => window.cerrarMarcacion());
+        document.getElementById('btnCancelarMarcacion')?.addEventListener('click', () => window.cerrarMarcacion());
+
+        modalMarcacion.addEventListener('click', (e) => {
+            if (e.target === modalMarcacion) window.cerrarMarcacion();
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && modalMarcacion.classList.contains('active')) window.cerrarMarcacion();
+        });
+
+        // Solo números en el DNI
+        document.getElementById('marcacion_dni')?.addEventListener('input', function () {
+            this.value = this.value.replace(/[^0-9]/g, '').slice(0, 8);
+        });
+
+        formMarcacion.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            limpiarErroresMarcacion();
+
+            const btn = document.getElementById('btnSubmitMarcacion');
+            const textoOriginal = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Procesando...</span>';
+
+            try {
+                const respuesta = await fetch(formMarcacion.getAttribute('action'), {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
+                    },
+                    body: new FormData(formMarcacion)
+                });
+                const data = await respuesta.json().catch(() => ({}));
+
+                if (respuesta.ok && data.success) {
+                    window.cerrarMarcacion();
+                    Swal.fire({ icon: 'success', title: 'Marcación exitosa', text: data.message, timer: 2500, showConfirmButton: false });
+                    // Las páginas que muestran asistencias (por ejemplo, Control de Asistencias) se actualizan con este evento
+                    document.dispatchEvent(new CustomEvent('marcacion:registrada', { detail: data }));
+                } else if (respuesta.status === 422 && data.errors) {
+                    for (const campo in data.errors) {
+                        const span = document.getElementById('err_marcacion_' + campo);
+                        if (span) span.textContent = data.errors[campo][0];
+                        document.getElementById('marcacion_' + campo)?.classList.add('is-invalid');
+                    }
+                } else if (data.message) {
+                    Swal.fire({
+                        icon: respuesta.status === 404 ? 'error' : 'warning',
+                        title: respuesta.status === 404 ? 'No encontrado' : 'Atención',
+                        text: data.message
+                    });
+                } else {
+                    Swal.fire('Error', 'Ocurrió un error al procesar la marcación.', 'error');
+                }
+            } catch (err) {
+                Swal.fire('Error', 'No se pudo conectar con el servidor.', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = textoOriginal;
+            }
         });
     }
 

@@ -2,81 +2,315 @@
 
 @section('title', 'Directorio de Personal - EcoRutas')
 
-@section('content')
+@push('styles')
     <style>
-        @keyframes spin {
-            from { transform: rotate(0deg); }
-            to { transform: rotate(360deg); }
+        /* ---------- Tarjeta de colaborador ---------- */
+        .personal-card-main {
+            display: flex;
+            align-items: flex-start;
+            gap: 1rem;
+            padding: 1.15rem 1.25rem;
+            flex: 1;
         }
-        .dataTables_length select,
-        .dt-length select,
-        select[name$="_length"] {
-            padding: 0.35rem 2.25rem 0.35rem 0.85rem !important;
-            min-width: 80px !important;
-            height: 38px !important;
-            border-radius: 8px !important;
-            border: 1px solid #cbd5e1 !important;
-            background-color: #ffffff !important;
-            font-size: 0.88rem !important;
-            font-weight: 600 !important;
-            color: #1e293b !important;
+        .personal-avatar {
+            width: 64px;
+            height: 64px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            overflow: hidden;
+            background-color: #6B8F47;
+            color: #ffffff;
+            border: 2px solid #d5e0cd;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.15rem;
+            font-weight: 700;
+        }
+        .personal-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+        .personal-card-info {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+        }
+        .personal-card-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+        }
+        .personal-card-name {
+            font-size: 1rem;
+            font-weight: 800;
+            color: #2E3B23;
+            margin: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .personal-card-email {
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #15803d;
+            margin: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .personal-card-meta {
+            font-size: 0.75rem;
+            color: #64748b;
+            font-family: monospace;
+            margin: 0;
+        }
+        .badge-estado {
+            display: inline-block;
+            flex-shrink: 0;
+            padding: 2px 10px;
+            border-radius: 9999px;
+            font-size: 0.72rem;
+            font-weight: 700;
+        }
+        .badge-estado-activo {
+            background-color: #dcfce7;
+            color: #166534;
+            border: 1px solid #86efac;
+        }
+        .badge-estado-inactivo {
+            background-color: #fee2e2;
+            color: #991b1b;
+            border: 1px solid #fca5a5;
+        }
+        .badge-tipo-personal {
+            align-self: flex-start;
+            background-color: #e0f2fe;
+            color: #0369a1;
+            padding: 2px 10px;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        /* ---------- Formulario del modal ---------- */
+        .personal-form-grid {
+            display: grid;
+            grid-template-columns: 1fr 280px;
+            gap: 1.5rem;
+        }
+        .personal-form-fields {
+            display: flex;
+            flex-direction: column;
+            gap: 0.9rem;
+        }
+        .personal-form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.85rem;
+            align-items: start;
+        }
+        @media (max-width: 860px) {
+            .personal-form-grid { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 560px) {
+            .personal-form-row { grid-template-columns: 1fr; }
+        }
+        .personal-photo-box {
+            width: 100%;
+            height: 260px;
+            border: 2px dashed #6B8F47;
+            border-radius: 12px;
+            background-color: rgba(107, 143, 71, 0.05);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            overflow: hidden;
+            transition: background-color 0.15s ease;
+        }
+        .personal-photo-box:hover {
+            background-color: rgba(107, 143, 71, 0.12);
+        }
+        .personal-photo-box img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .personal-photo-placeholder {
+            text-align: center;
+            padding: 1rem;
+            color: #7A7A5C;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+        .personal-photo-placeholder i {
+            display: block;
+            font-size: 2.2rem;
+            margin-bottom: 0.5rem;
+            color: #6B8F47;
+        }
+        .form-hint {
+            font-size: 0.72rem;
+            color: #7A7A5C;
         }
     </style>
+@endpush
 
-    <div class="page-header-clean" style="margin-bottom: 1.25rem;">
-        <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem;">
-            <span style="width: 7px; height: 7px; border-radius: 50%; background-color: #6B8F47; display: inline-block;"></span>
-            <span style="font-weight: 700; color: #6B8F47; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.5px;">MÓDULO PERSONAL / DIRECTORIO</span>
-        </div>
-        <h1 style="font-size: 1.85rem; font-weight: 800; color: #2E3B23; margin: 0 0 0.25rem 0; line-height: 1.2;">Lista de Personal</h1>
-        <p style="color: #64748b; font-size: 0.92rem; margin: 0;">Registro y administración de conductores, ayudantes de recojo y supervisores operacionales.</p>
-    </div>
-
-    <div class="vehiculos-toolbar-card" style="background: #ffffff; padding: 0.85rem 1.25rem; border-radius: 12px; margin-bottom: 1.25rem; border: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-        <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
-            <div style="display: flex; align-items: center; gap: 0.5rem;">
-                <label style="font-weight: 600; font-size: 0.88rem; color: #475569; margin: 0;">Estado:</label>
-                <select id="filterEstado" class="form-control" style="padding: 0.45rem 2.25rem 0.45rem 0.85rem; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 0.88rem; min-width: 175px; background-color: #ffffff; color: #1e293b;">
-                    <option value="Todos">Todos los estados</option>
-                    <option value="Activo">Activo</option>
-                    <option value="Inactivo">Inactivo</option>
-                </select>
-            </div>
-
-            <div style="display: flex; align-items: center; gap: 0.5rem;">
-                <label style="font-weight: 600; font-size: 0.88rem; color: #475569; margin: 0;">Tipo:</label>
-                <select id="filterTipo" class="form-control" style="padding: 0.45rem 2.25rem 0.45rem 0.85rem; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 0.88rem; min-width: 175px; background-color: #ffffff; color: #1e293b;">
-                    <option value="">Todos los tipos</option>
-                    @foreach($tipos as $t)
-                        <option value="{{ $t->id }}">{{ $t->nombre }}</option>
-                    @endforeach
-                </select>
+@section('content')
+    <!-- Encabezado de página -->
+    <div class="page-header">
+        <div class="page-title-row">
+            <h1 class="page-title">Lista de Personal</h1>
+            <div class="page-info-wrap">
+                <button type="button" class="page-info-btn" id="personalInfoBtn" aria-label="Información de la página" aria-expanded="false" aria-controls="personalInfoPopover">
+                    <i class="fa-solid fa-circle-info"></i>
+                </button>
+                <div class="page-info-popover" id="personalInfoPopover">
+                    Registro y administración de conductores, ayudantes de recojo y supervisores operacionales.
+                </div>
             </div>
         </div>
-
-        <div style="display: flex; gap: 0.65rem; align-items: center; flex-wrap: wrap; margin-left: auto;">
-            <a href="{{ route('personal.tipos.index') }}" style="background-color: #ffffff; color: #2E3B23; border: 1px solid #cbd5e1; padding: 0.55rem 1rem; font-size: 0.88rem; font-weight: 600; border-radius: 9px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.4rem; transition: all 0.15s ease;">
-                <span>Catálogos de Tipo</span>
+        <div class="page-header-actions">
+            <a href="{{ route('personal.tipos.index') }}" class="btn-page-secondary">
+                <i class="fa-solid fa-id-badge"></i><span>Catálogos de Tipo</span>
             </a>
-            <button type="button" id="btnOpenCreatePersonal" style="background-color: #2E3B23; color: #ffffff; border: none; padding: 0.55rem 1.1rem; font-size: 0.88rem; font-weight: 600; border-radius: 9px; display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; box-shadow: 0 2px 4px rgba(46,59,35,0.15); transition: all 0.15s ease;">
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
-                </svg>
-                <span>Nuevo Personal</span>
+            <button type="button" class="btn-page-primary" id="btnOpenCreatePersonal">
+                <i class="fa-solid fa-plus"></i><span>Personal</span>
             </button>
         </div>
     </div>
 
-    <div class="vehiculos-table-card" style="background: var(--card-bg, #ffffff); border-radius: 16px; padding: 1.25rem; border: 1px solid var(--border-color, #e2e8f0); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
-        <div class="table-responsive">
-            <table id="personalTable" class="display responsive nowrap w-100" style="width: 100%;">
+    <!-- Barra de búsqueda, filtros y selector de vista.
+         Los filtros recargan la página con los parámetros en la URL para que la paginación funcione con todos los registros. -->
+    <div class="vehiculos-toolbar-card">
+        <form id="filtrosPersonalForm" method="GET" action="{{ route('personal.index') }}" class="vehiculos-toolbar-flex">
+            <div class="vehiculos-search-wrap">
+                <span class="vehiculos-search-icon">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                </span>
+                <input
+                    type="text"
+                    id="searchPersonalInput"
+                    name="buscar"
+                    value="{{ request('buscar') }}"
+                    class="vehiculos-search-input"
+                    placeholder="Buscar por nombre, DNI o email..."
+                    autocomplete="off"
+                >
+            </div>
+
+            <div class="toolbar-filters">
+                <div class="toolbar-filter">
+                    <label for="filterEstado">Estado:</label>
+                    <select id="filterEstado" name="estado" class="toolbar-select">
+                        <option value="Todos">Todos los estados</option>
+                        <option value="Activo" @selected(request('estado') === 'Activo')>Activo</option>
+                        <option value="Inactivo" @selected(request('estado') === 'Inactivo')>Inactivo</option>
+                    </select>
+                </div>
+
+                <div class="toolbar-filter">
+                    <label for="filterTipo">Tipo:</label>
+                    <select id="filterTipo" name="tipo_id" class="toolbar-select">
+                        <option value="">Todos los tipos</option>
+                        @foreach ($tipos as $t)
+                            <option value="{{ $t->id }}" @selected((string) request('tipo_id') === (string) $t->id)>{{ $t->nombre }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            </div>
+
+            <div class="vehiculos-view-toggle" role="group" aria-label="Cambiar vista">
+                <button type="button" class="view-toggle-btn active" id="btnViewCards" onclick="switchPersonalView('cards')" title="Vista en cuadrícula" aria-label="Vista en cuadrícula">
+                    <i class="fa-solid fa-grip"></i>
+                </button>
+                <button type="button" class="view-toggle-btn" id="btnViewTable" onclick="switchPersonalView('table')" title="Vista en lista" aria-label="Vista en lista">
+                    <i class="fa-solid fa-list-ul"></i>
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Contador -->
+    <div class="vehiculos-meta-info" id="personalCounterText">
+        {{ $personales->count() }} de {{ $personales->total() }} colaboradores
+    </div>
+
+    <!-- Vista en tarjetas (3 por fila, paginada) -->
+    <div class="cards-grid" id="personalCardsGrid">
+        @forelse ($personales as $personal)
+            @php
+                $nombreCompleto = trim($personal->nombres.' '.$personal->apellidos);
+                $iniciales = mb_strtoupper(mb_substr($personal->nombres, 0, 1).mb_substr($personal->apellidos, 0, 1));
+                $personalJs = $personal->only([
+                    'id', 'dni', 'tipo_personal_id', 'nombres', 'apellidos', 'fecha_nacimiento',
+                    'telefono', 'email', 'estado', 'direccion', 'licencia', 'foto',
+                ]);
+            @endphp
+            <div class="item-card">
+                <div class="personal-card-main">
+                    <div class="personal-avatar">
+                        @if ($personal->foto)
+                            <img src="{{ $personal->foto_url }}" alt="{{ $nombreCompleto }}">
+                        @else
+                            {{ $iniciales }}
+                        @endif
+                    </div>
+
+                    <div class="personal-card-info">
+                        <div class="personal-card-top">
+                            <h3 class="personal-card-name" title="{{ $nombreCompleto }}">{{ $nombreCompleto }}</h3>
+                            <span class="badge-estado {{ $personal->estado === 'Activo' ? 'badge-estado-activo' : 'badge-estado-inactivo' }}">{{ $personal->estado }}</span>
+                        </div>
+                        <p class="personal-card-email"><i class="fa-regular fa-envelope"></i> {{ $personal->email }}</p>
+                        <p class="personal-card-meta">DNI: {{ $personal->dni }} • Licencia: {{ $personal->licencia ?: 'No aplica' }}</p>
+                        <span class="badge-tipo-personal">{{ $personal->tipoPersonal->nombre ?? 'N/A' }}</span>
+                    </div>
+                </div>
+
+                <div class="item-card-footer">
+                    <button type="button" class="btn-action-edit" onclick="editarPersonal(@json($personalJs))">
+                        <i class="fa-solid fa-pen-to-square"></i>
+                        <span>Editar</span>
+                    </button>
+                    <button type="button" class="btn-action-delete" onclick="eliminarPersonal({{ $personal->id }}, @json($nombreCompleto))">
+                        <i class="fa-solid fa-trash-can"></i>
+                        <span>Eliminar</span>
+                    </button>
+                </div>
+            </div>
+        @empty
+            <div class="vehiculos-empty-state">
+                <h3 class="vehiculos-empty-title">No se encontraron colaboradores</h3>
+                <p class="vehiculos-empty-desc">Pruebe con otro término de búsqueda o cambie los filtros.</p>
+            </div>
+        @endforelse
+    </div>
+
+    <!-- Paginación de las tarjetas -->
+    @if ($personales->hasPages())
+        <div id="personalPaginationWrap" style="margin-top: 1.25rem;">
+            {{ $personales->onEachSide(1)->links() }}
+        </div>
+    @endif
+
+    <!-- Vista en lista (Yajra DataTables) -->
+    <div id="personalTableView" class="app-card" style="display: none; padding: 1.25rem; margin-top: 1rem;">
+        <div class="catalogos-table-wrap">
+            <table id="personalTable" style="width: 100%;">
                 <thead>
                     <tr>
                         <th style="width: 45px;">Foto</th>
                         <th>DNI</th>
                         <th>Nombres</th>
                         <th>Apellidos</th>
-                        <th>email</th>
+                        <th>Email</th>
                         <th>Tipo</th>
                         <th>Estado</th>
                         <th>Creación</th>
@@ -88,129 +322,134 @@
         </div>
     </div>
 
-    <div id="modalPersonal" class="custom-modal-overlay" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(4px); z-index: 9999; align-items: center; justify-content: center; padding: 1rem; overflow-y: auto;">
-        <div class="custom-modal-content" style="background: #ffffff; width: 100%; max-width: 850px; border-radius: 16px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1); overflow: hidden; margin: auto;">
-            <div class="custom-modal-header" style="background: #2d3b23; color: #ffffff; padding: 1.1rem 1.5rem; display: flex; justify-content: space-between; align-items: center;">
-                <div style="display: flex; align-items: center; gap: 0.5rem;">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
-                    </svg>
-                    <h3 id="modalPersonalTitle" style="font-size: 1.1rem; font-weight: 700; margin: 0; color: #ffffff;">Nuevo Personal</h3>
+    <!-- Modal crear / editar -->
+    <div class="modal-overlay" id="modalPersonal" role="dialog" aria-modal="true" aria-labelledby="modalPersonalTitle">
+        <div class="modal-dialog-large" style="max-width: 880px;">
+            <div class="modal-header-styled">
+                <div class="modal-header-info">
+                    <div class="modal-header-icon">
+                        <i class="fa-solid fa-user-plus"></i>
+                    </div>
+                    <div>
+                        <h2 class="modal-title-text" id="modalPersonalTitle">Nuevo Personal</h2>
+                        <p class="modal-subtitle-text">Registro de datos personales y laborales del colaborador</p>
+                    </div>
                 </div>
-                <button type="button" onclick="closeModalPersonal()" style="background: transparent; border: none; color: #ffffff; cursor: pointer;">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                <button type="button" class="btn-close-modal" onclick="closeModalPersonal()" aria-label="Cerrar modal">
+                    <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
-            
-            <form id="formPersonal" enctype="multipart/form-data" style="padding: 1.5rem;">
+
+            <form id="formPersonal" enctype="multipart/form-data" style="display: flex; flex-direction: column; flex: 1; overflow: hidden;">
                 @csrf
                 <input type="hidden" id="personal_id" name="personal_id">
 
-                <div style="display: grid; grid-template-columns: 1fr 280px; gap: 1.5rem;">
-                    <div>
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
-                            <div>
-                                <label style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.3rem; color: #334155;">DNI *</label>
-                                <input type="text" id="dni" name="dni" maxlength="8" class="form-control" placeholder="12345678" required style="width: 100%; padding: 0.55rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.88rem;">
-                                <span class="text-danger" id="err_dni" style="color: #ef4444; font-size: 0.78rem; display: block; margin-top: 0.2rem;"></span>
+                <div class="modal-body-scroll">
+                    <div class="personal-form-grid">
+                        <!-- Columna izquierda: datos -->
+                        <div class="personal-form-fields">
+                            <div class="personal-form-row">
+                                <div class="form-group-custom">
+                                    <label for="dni" class="form-label-custom">DNI <span class="req">*</span></label>
+                                    <input type="text" id="dni" name="dni" maxlength="8" class="form-control-custom" placeholder="12345678" required autocomplete="off">
+                                    <span class="form-error-text" id="err_dni"></span>
+                                </div>
+                                <div class="form-group-custom">
+                                    <label for="tipo_personal_id" class="form-label-custom">Tipo de Personal <span class="req">*</span></label>
+                                    <select id="tipo_personal_id" name="tipo_personal_id" class="form-control-custom" required>
+                                        <option value="">Seleccione un tipo</option>
+                                        @foreach ($tipos as $t)
+                                            <option value="{{ $t->id }}">{{ $t->nombre }}</option>
+                                        @endforeach
+                                    </select>
+                                    <span class="form-error-text" id="err_tipo_personal_id"></span>
+                                </div>
                             </div>
-                            <div>
-                                <label style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.3rem; color: #334155;">Tipo de Personal *</label>
-                                <select id="tipo_personal_id" name="tipo_personal_id" class="form-control" required style="width: 100%; padding: 0.55rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.88rem;">
-                                    <option value="">Seleccione un tipo</option>
-                                    @foreach($tipos as $t)
-                                        <option value="{{ $t->id }}">{{ $t->nombre }}</option>
-                                    @endforeach
-                                </select>
-                                <span class="text-danger" id="err_tipo_personal_id" style="color: #ef4444; font-size: 0.78rem; display: block; margin-top: 0.2rem;"></span>
+
+                            <div class="personal-form-row">
+                                <div class="form-group-custom">
+                                    <label for="nombres" class="form-label-custom">Nombres <span class="req">*</span></label>
+                                    <input type="text" id="nombres" name="nombres" class="form-control-custom" placeholder="Ingrese los nombres" required autocomplete="off">
+                                    <span class="form-error-text" id="err_nombres"></span>
+                                </div>
+                                <div class="form-group-custom">
+                                    <label for="apellidos" class="form-label-custom">Apellidos <span class="req">*</span></label>
+                                    <input type="text" id="apellidos" name="apellidos" class="form-control-custom" placeholder="Ingrese los apellidos" required autocomplete="off">
+                                    <span class="form-error-text" id="err_apellidos"></span>
+                                </div>
+                            </div>
+
+                            <div class="personal-form-row">
+                                <div class="form-group-custom">
+                                    <label for="fecha_nacimiento" class="form-label-custom">Fecha de Nacimiento <span class="req">*</span></label>
+                                    <input type="date" id="fecha_nacimiento" name="fecha_nacimiento" class="form-control-custom" required>
+                                    <span class="form-error-text" id="err_fecha_nacimiento"></span>
+                                </div>
+                                <div class="form-group-custom">
+                                    <label for="telefono" class="form-label-custom">Teléfono</label>
+                                    <input type="text" id="telefono" name="telefono" maxlength="9" class="form-control-custom" placeholder="987654321" autocomplete="off" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 9);">
+                                    <span class="form-error-text" id="err_telefono"></span>
+                                </div>
+                            </div>
+
+                            <div class="personal-form-row">
+                                <div class="form-group-custom">
+                                    <label for="email" class="form-label-custom">Email <span class="req">*</span></label>
+                                    <input type="email" id="email" name="email" class="form-control-custom" placeholder="personal@ejemplo.com" required autocomplete="off">
+                                    <span class="form-error-text" id="err_email"></span>
+                                </div>
+                                <div class="form-group-custom">
+                                    <label for="estado" class="form-label-custom">Estado <span class="req">*</span></label>
+                                    <select id="estado" name="estado" class="form-control-custom" required>
+                                        <option value="Activo">Activo</option>
+                                        <option value="Inactivo">Inactivo</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="personal-form-row">
+                                <div class="form-group-custom">
+                                    <label for="password" class="form-label-custom">Contraseña <span class="req">*</span></label>
+                                    <input type="password" id="password" name="password" class="form-control-custom" placeholder="Mínimo 6 caracteres" autocomplete="new-password">
+                                    <span class="form-hint" id="passHelpText"></span>
+                                    <span class="form-error-text" id="err_password"></span>
+                                </div>
+                                <div id="licenciaContainer" style="display: none;">
+                                    <div class="form-group-custom">
+                                        <label for="licencia" class="form-label-custom">Licencia (Conductor)</label>
+                                        <input type="text" id="licencia" name="licencia" maxlength="9" class="form-control-custom" placeholder="Ej. Q12345678" autocomplete="off" style="text-transform: uppercase;">
+                                        <span class="form-error-text" id="err_licencia"></span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-group-custom">
+                                <label for="direccion" class="form-label-custom">Dirección <span class="req">*</span></label>
+                                <input type="text" id="direccion" name="direccion" class="form-control-custom" placeholder="Av. Principal 123, Distrito, Ciudad" required autocomplete="off">
+                                <span class="form-error-text" id="err_direccion"></span>
                             </div>
                         </div>
 
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
-                            <div>
-                                <label style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.3rem; color: #334155;">Nombres *</label>
-                                <input type="text" id="nombres" name="nombres" class="form-control" placeholder="Ingrese los nombres" required style="width: 100%; padding: 0.55rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.88rem;">
-                                <span class="text-danger" id="err_nombres" style="color: #ef4444; font-size: 0.78rem; display: block; margin-top: 0.2rem;"></span>
+                        <!-- Columna derecha: foto -->
+                        <div>
+                            <label class="form-label-custom" style="margin-bottom: 0.5rem; display: block;">Foto de Perfil</label>
+                            <div class="personal-photo-box" id="photoContainer" onclick="document.getElementById('fotoInput').click()">
+                                <img id="photoPreview" alt="Vista previa de la foto" style="display: none;">
+                                <div class="personal-photo-placeholder" id="photoPlaceholder">
+                                    <i class="fa-regular fa-image"></i>
+                                    Haga clic para seleccionar una imagen
+                                </div>
                             </div>
-                            <div>
-                                <label style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.3rem; color: #334155;">Apellidos *</label>
-                                <input type="text" id="apellidos" name="apellidos" class="form-control" placeholder="Ingrese los apellidos" required style="width: 100%; padding: 0.55rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.88rem;">
-                                <span class="text-danger" id="err_apellidos" style="color: #ef4444; font-size: 0.78rem; display: block; margin-top: 0.2rem;"></span>
-                            </div>
+                            <input type="file" id="fotoInput" name="foto" accept="image/*" style="display: none;" onchange="previewImage(this)">
+                            <span class="form-error-text" id="err_foto" style="display: block; margin-top: 0.4rem;"></span>
                         </div>
-
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
-                            <div>
-                                <label style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.3rem; color: #334155;">Fecha de Nacimiento *</label>
-                                <input type="date" id="fecha_nacimiento" name="fecha_nacimiento" class="form-control" required style="width: 100%; padding: 0.55rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.88rem;">
-                                <span class="text-danger" id="err_fecha_nacimiento" style="color: #ef4444; font-size: 0.78rem; display: block; margin-top: 0.2rem;"></span>
-                            </div>
-                            <div>
-                                <label style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.3rem; color: #334155;">Teléfono</label>
-                                <input type="text" id="telefono" name="telefono" maxlength="9" class="form-control" placeholder="987654321" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 9);" style="width: 100%; padding: 0.55rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.88rem;">
-                                <span class="text-danger" id="err_telefono" style="color: #ef4444; font-size: 0.78rem; display: block; margin-top: 0.2rem;"></span>
-                            </div>
-                        </div>
-
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
-                            <div>
-                                <label style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.3rem; color: #334155;">Email *</label>
-                                <input type="email" id="email" name="email" class="form-control" placeholder="personal@ejemplo.com" required style="width: 100%; padding: 0.55rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.88rem;">
-                                <span class="text-danger" id="err_email" style="color: #ef4444; font-size: 0.78rem; display: block; margin-top: 0.2rem;"></span>
-                            </div>
-                            <div>
-                                <label style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.3rem; color: #334155;">Estado *</label>
-                                <select id="estado" name="estado" class="form-control" required style="width: 100%; padding: 0.55rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.88rem;">
-                                    <option value="Activo">Activo</option>
-                                    <option value="Inactivo">Inactivo</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
-                            <div>
-                                <label style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.3rem; color: #334155;">Contraseña *</label>
-                                <input type="password" id="password" name="password" class="form-control" placeholder="Mínimo 6 caracteres" style="width: 100%; padding: 0.55rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.88rem;">
-                                <span style="font-size: 0.72rem; color: #64748b; display: block; margin-top: 0.2rem;" id="passHelpText"></span>
-                                <span class="text-danger" id="err_password" style="color: #ef4444; font-size: 0.78rem; display: block; margin-top: 0.2rem;"></span>
-                            </div>
-                            <div id="licenciaContainer" style="display: none;">
-                                <label style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.3rem; color: #334155;">Licencia (Conductor)</label>
-                                <input type="text" id="licencia" name="licencia" maxlength="9" class="form-control" placeholder="Ej. Q12345678" style="width: 100%; padding: 0.55rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.88rem; text-transform: uppercase;">
-                                <span class="text-danger" id="err_licencia" style="color: #ef4444; font-size: 0.78rem; display: block; margin-top: 0.2rem;"></span>
-                            </div>
-                        </div>
-
-                        <div style="margin-bottom: 0.5rem;">
-                            <label style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.3rem; color: #334155;">Dirección *</label>
-                            <input type="text" id="direccion" name="direccion" class="form-control" placeholder="Av. Principal 123, Distrito, Ciudad" required style="width: 100%; padding: 0.55rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.88rem;">
-                            <span class="text-danger" id="err_direccion" style="color: #ef4444; font-size: 0.78rem; display: block; margin-top: 0.2rem;"></span>
-                        </div>
-                    </div>
-
-                    <div style="display: flex; flex-direction: column; align-items: center; justify-content: flex-start;">
-                        <label style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.5rem; color: #334155; align-self: flex-start;">Foto de Perfil</label>
-                        <div id="photoContainer" onclick="$('#fotoInput').click()" style="width: 100%; height: 260px; border: 2px dashed #cbd5e1; border-radius: 12px; background: #f8fafc; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; overflow: hidden; position: relative;">
-                            <img id="photoPreview" src="{{ asset('storage/images/default-avatar.png') }}" style="width: 100%; height: 100%; object-fit: cover; display: none;">
-                            <div id="photoPlaceholder" style="text-align: center; padding: 1rem; color: #94a3b8;">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" fill="none" viewBox="0 0 24 24" stroke="currentColor" style="margin: 0 auto 0.5rem auto;">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                                </svg>
-                                <span style="font-size: 0.8rem; font-weight: 500; display: block;">Haga click para seleccionar una imagen</span>
-                            </div>
-                        </div>
-                        <input type="file" id="fotoInput" name="foto" accept="image/*" style="display: none;" onchange="previewImage(this)">
-                        <span class="text-danger" id="err_foto" style="color: #ef4444; font-size: 0.78rem; display: block; margin-top: 0.4rem;"></span>
                     </div>
                 </div>
 
-                <div style="display: flex; justify-content: flex-end; gap: 0.75rem; border-top: 1px solid #f1f5f9; padding-top: 1.25rem; margin-top: 1rem;">
-                    <button type="button" onclick="closeModalPersonal()" style="background: #ef4444; color: #ffffff; border: none; padding: 0.6rem 1.25rem; border-radius: 8px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 0.4rem;">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                        <span>Cancelar</span>
-                    </button>
-                    <button type="submit" id="btnSavePersonal" style="background: #2d3b23; color: #ffffff; border: none; padding: 0.6rem 1.25rem; border-radius: 8px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 0.4rem;">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                <div class="modal-footer-styled">
+                    <button type="button" class="btn-modal-cancel" onclick="closeModalPersonal()">Cancelar</button>
+                    <button type="submit" class="btn-modal-submit" id="btnSavePersonal">
+                        <i class="fa-solid fa-check"></i>
                         <span>Guardar</span>
                     </button>
                 </div>
@@ -221,8 +460,121 @@
 
 @push('scripts')
 <script>
-    let personalTable;
+    let personalTable = null;
+    let vistaActual = 'cards';
 
+    const filtrosForm = document.getElementById('filtrosPersonalForm');
+    const searchInput = document.getElementById('searchPersonalInput');
+    const counterText = document.getElementById('personalCounterText');
+
+    // ---------- Filtros y búsqueda: recargan la página con los parámetros en la URL ----------
+    document.getElementById('filterEstado').addEventListener('change', () => filtrosForm.submit());
+    document.getElementById('filterTipo').addEventListener('change', () => filtrosForm.submit());
+
+    let timerBusqueda = null;
+    searchInput.addEventListener('input', () => {
+        clearTimeout(timerBusqueda);
+        timerBusqueda = setTimeout(() => {
+            try { sessionStorage.setItem('personalFocusBusqueda', '1'); } catch (e) {}
+            filtrosForm.submit();
+        }, 500);
+    });
+    filtrosForm.addEventListener('submit', () => clearTimeout(timerBusqueda));
+
+    // Devuelve el cursor al buscador después de la recarga
+    try {
+        if (sessionStorage.getItem('personalFocusBusqueda') === '1') {
+            sessionStorage.removeItem('personalFocusBusqueda');
+            searchInput.focus();
+            searchInput.setSelectionRange(searchInput.value.length, searchInput.value.length);
+        }
+    } catch (e) {}
+
+    // ---------- Vista en lista (DataTables) ----------
+    function initPersonalDataTable() {
+        if (personalTable) return;
+        personalTable = $('#personalTable').DataTable({
+            processing: true,
+            serverSide: true,
+            dom: 'lrtip',
+            search: { search: searchInput.value },
+            order: [[2, 'asc']],
+            ajax: {
+                url: "{{ route('personal.data') }}",
+                data: function (d) {
+                    d.estado = $('#filterEstado').val();
+                    d.tipo_id = $('#filterTipo').val();
+                }
+            },
+            columns: [
+                { data: 'foto_html', name: 'foto_html', orderable: false, searchable: false },
+                { data: 'dni', name: 'dni' },
+                { data: 'nombre_completo', name: 'nombres' },
+                { data: 'apellidos', name: 'apellidos' },
+                { data: 'email', name: 'email' },
+                { data: 'tipo_nombre', name: 'tipoPersonal.nombre' },
+                { data: 'estado_badge', name: 'estado' },
+                { data: 'created_at', name: 'created_at' },
+                { data: 'acciones', name: 'acciones', orderable: false, searchable: false, className: 'text-center' }
+            ],
+            language: {
+                processing: "Procesando...",
+                lengthMenu: "Mostrar _MENU_ registros",
+                info: "Mostrando registros del _START_ al _END_ de un total de _TOTAL_ registros",
+                infoEmpty: "Mostrando 0 a 0 de 0 registros",
+                infoFiltered: "(filtrado de _MAX_ registros totales)",
+                loadingRecords: "Cargando...",
+                zeroRecords: "No se encontraron resultados",
+                emptyTable: "No hay datos disponibles en la tabla",
+                paginate: { first: "Primero", previous: "Anterior", next: "Siguiente", last: "Último" }
+            }
+        });
+    }
+
+    function switchPersonalView(view) {
+        vistaActual = view;
+        const grid = document.getElementById('personalCardsGrid');
+        const tableView = document.getElementById('personalTableView');
+        const pagination = document.getElementById('personalPaginationWrap');
+
+        document.getElementById('btnViewCards').classList.toggle('active', view === 'cards');
+        document.getElementById('btnViewTable').classList.toggle('active', view === 'table');
+
+        if (view === 'cards') {
+            grid.style.display = 'grid';
+            tableView.style.display = 'none';
+            counterText.style.display = 'block';
+            if (pagination) pagination.style.display = 'block';
+        } else {
+            grid.style.display = 'none';
+            tableView.style.display = 'block';
+            counterText.style.display = 'none';
+            if (pagination) pagination.style.display = 'none';
+            initPersonalDataTable();
+            setTimeout(() => personalTable.columns.adjust(), 50);
+        }
+
+        try { sessionStorage.setItem('personalView', view); } catch (e) {}
+    }
+
+    // ---------- Popover de información ----------
+    (function () {
+        const btn = document.getElementById('personalInfoBtn');
+        const pop = document.getElementById('personalInfoPopover');
+        if (!btn || !pop) return;
+        const setOpen = (open) => {
+            pop.classList.toggle('is-open', open);
+            btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        };
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            setOpen(!pop.classList.contains('is-open'));
+        });
+        document.addEventListener('click', (e) => { if (!pop.contains(e.target)) setOpen(false); });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
+    })();
+
+    // ---------- Validaciones del formulario ----------
     function checkTipoPersonalLicencia() {
         const selectedText = $('#tipo_personal_id option:selected').text().toLowerCase();
         const isConductor = selectedText.includes('conductor') || selectedText.includes('chofer');
@@ -230,9 +582,8 @@
             $('#licenciaContainer').slideDown(150);
         } else {
             $('#licenciaContainer').slideUp(150);
-            $('#licencia').val('');
+            $('#licencia').val('').removeClass('is-invalid');
             $('#err_licencia').text('');
-            $('#licencia').css('border-color', '#cbd5e1');
         }
     }
 
@@ -243,7 +594,7 @@
         let errorMsg = '';
         const isEdit = !!$('#personal_id').val();
 
-        switch(fieldId) {
+        switch (fieldId) {
             case 'dni':
                 if (!val) {
                     errorMsg = 'El DNI es obligatorio.';
@@ -252,19 +603,13 @@
                 }
                 break;
             case 'tipo_personal_id':
-                if (!val) {
-                    errorMsg = 'Debe seleccionar un tipo de personal.';
-                }
+                if (!val) errorMsg = 'Debe seleccionar un tipo de personal.';
                 break;
             case 'nombres':
-                if (!val) {
-                    errorMsg = 'El nombre es obligatorio.';
-                }
+                if (!val) errorMsg = 'El nombre es obligatorio.';
                 break;
             case 'apellidos':
-                if (!val) {
-                    errorMsg = 'Los apellidos son obligatorios.';
-                }
+                if (!val) errorMsg = 'Los apellidos son obligatorios.';
                 break;
             case 'fecha_nacimiento':
                 if (!val) {
@@ -276,17 +621,13 @@
                         const today = new Date();
                         let age = today.getFullYear() - birthDate.getFullYear();
                         const m = today.getMonth() - birthDate.getMonth();
-                        if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
-                            age--;
-                        }
-                        if (age < 18) {
-                            errorMsg = 'El colaborador debe ser mayor de edad (al menos 18 años).';
-                        }
+                        if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) age--;
+                        if (age < 18) errorMsg = 'El colaborador debe ser mayor de edad (al menos 18 años).';
                     }
                 }
                 break;
             case 'telefono':
-                if (val && (!/^9\d{8}$/.test(val))) {
+                if (val && !/^9\d{8}$/.test(val)) {
                     errorMsg = 'El teléfono debe tener 9 dígitos y empezar con 9 (ej. 987654321).';
                 }
                 break;
@@ -312,197 +653,52 @@
                 }
                 break;
             case 'licencia':
-                if ($('#licenciaContainer').is(':visible') && val) {
-                    if (!/^[A-Za-z][0-9]{8}$/.test(val)) {
-                        errorMsg = 'El formato de licencia debe ser 1 letra y 8 números (Ej. Q12345678).';
-                    }
+                if ($('#licenciaContainer').is(':visible') && val && !/^[A-Za-z][0-9]{8}$/.test(val)) {
+                    errorMsg = 'El formato de licencia debe ser 1 letra y 8 números (Ej. Q12345678).';
                 }
                 break;
         }
 
-        if (errorMsg) {
-            $(`#err_${fieldId}`).text(errorMsg);
-            $input.css('border-color', '#ef4444');
-            return false;
-        } else {
-            $(`#err_${fieldId}`).text('');
-            $input.css('border-color', '#cbd5e1');
-            return true;
-        }
+        $(`#err_${fieldId}`).text(errorMsg);
+        $input.toggleClass('is-invalid', Boolean(errorMsg));
+        return !errorMsg;
     }
 
-    $(document).ready(function() {
-        $('#dni').on('input', function() {
-            this.value = this.value.replace(/[^0-9]/g, '').slice(0, 8);
-        });
+    function limpiarErrores() {
+        $('.form-error-text').text('');
+        $('#formPersonal .form-control-custom').removeClass('is-invalid');
+    }
 
-        $('#tipo_personal_id').on('change', function() {
-            checkTipoPersonalLicencia();
-            validateField('tipo_personal_id');
-        });
-
-        $('#dni, #nombres, #apellidos, #fecha_nacimiento, #telefono, #email, #password, #direccion, #licencia').on('input blur change', function() {
-            validateField(this.id);
-        });
-
-        personalTable = $('#personalTable').DataTable({
-            processing: true,
-            serverSide: true,
-            ajax: {
-                url: "{{ route('personal.data') }}",
-                data: function(d) {
-                    d.estado = $('#filterEstado').val();
-                    d.tipo_id = $('#filterTipo').val();
-                }
-            },
-            columns: [
-                { data: 'foto_html', name: 'foto_html', orderable: false, searchable: false },
-                { data: 'dni', name: 'dni' },
-                { data: 'nombre_completo', name: 'nombres' },
-                { data: 'apellidos', name: 'apellidos' },
-                { data: 'email', name: 'email' },
-                { data: 'tipo_nombre', name: 'tipoPersonal.nombre' },
-                { data: 'estado_badge', name: 'estado' },
-                { data: 'created_at', name: 'created_at' },
-                { data: 'acciones', name: 'acciones', orderable: false, searchable: false, className: 'text-center' }
-            ],
-            language: {
-                processing:     "Procesando...",
-                search:         "Buscar:",
-                lengthMenu:     "Mostrar _MENU_ registros",
-                info:           "Mostrando registros del _START_ al _END_ de un total de _TOTAL_ registros",
-                infoEmpty:      "Mostrando 0 a 0 de 0 registros",
-                infoFiltered:   "(filtrado de _MAX_ registros totales)",
-                infoPostFix:    "",
-                loadingRecords: "Cargando...",
-                zeroRecords:    "No se encontraron resultados",
-                emptyTable:     "No hay datos disponibles en la tabla",
-                paginate: {
-                    first:      "Primero",
-                    previous:   "Anterior",
-                    next:       "Siguiente",
-                    last:       "Último"
-                }
-            }
-        });
-
-        $('#filterEstado, #filterTipo').on('change', function() {
-            personalTable.ajax.reload();
-        });
-
-        $('#btnOpenCreatePersonal').on('click', function() {
-            $('#formPersonal')[0].reset();
-            $('#personal_id').val('');
-            $('#modalPersonalTitle').text('Nuevo Personal');
-            $('#password').prop('required', true);
-            $('#passHelpText').text('');
-            $('#photoPreview').hide();
-            $('#photoPlaceholder').show();
-            $('.text-danger').text('');
-            $('.form-control').css('border-color', '#cbd5e1');
-            checkTipoPersonalLicencia();
-            $('#modalPersonal').css('display', 'flex');
-        });
-
-        $('#formPersonal').on('submit', function(e) {
-            e.preventDefault();
-            
-            let isValid = true;
-            const fieldsToValidate = ['dni', 'tipo_personal_id', 'nombres', 'apellidos', 'fecha_nacimiento', 'telefono', 'email', 'password', 'direccion'];
-            if ($('#licenciaContainer').is(':visible')) {
-                fieldsToValidate.push('licencia');
-            }
-
-            fieldsToValidate.forEach(function(field) {
-                if (!validateField(field)) {
-                    isValid = false;
-                }
-            });
-
-            if (!isValid) {
-                return false;
-            }
-
-            const $btn = $('#btnSavePersonal');
-            const originalHtml = $btn.html();
-            $btn.prop('disabled', true).css('opacity', '0.7').html(`
-                <svg style="animation: spin 1s linear infinite;" xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24">
-                    <circle style="opacity: 0.25;" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                    <path style="opacity: 0.75;" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                </svg>
-                <span>Guardando...</span>
-            `);
-
-            const id = $('#personal_id').val();
-            const url = id ? `{{ url('/personal') }}/${id}` : "{{ route('personal.store') }}";
-            
-            const formData = new FormData(this);
-            if (id) {
-                formData.append('_method', 'PUT');
-            }
-
-            $.ajax({
-                url: url,
-                type: 'POST',
-                data: formData,
-                contentType: false,
-                processData: false,
-                headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') },
-                success: function(res) {
-                    if (res.success) {
-                        closeModalPersonal();
-                        personalTable.ajax.reload(null, false);
-                        Swal.fire({ icon: 'success', title: 'Guardado', text: res.message, timer: 1500, showConfirmButton: false });
-                    }
-                },
-                error: function(xhr) {
-                    if (xhr.status === 422) {
-                        const errs = xhr.responseJSON.errors || {};
-                        for (let field in errs) {
-                            $(`#err_${field}`).text(errs[field][0]);
-                            $(`#${field}`).css('border-color', '#ef4444');
-                        }
-                        if (xhr.responseJSON.message && !Object.keys(errs).length) {
-                            Swal.fire('Atención', xhr.responseJSON.message, 'warning');
-                        }
-                    } else {
-                        Swal.fire('Error', 'Ocurrió un error al procesar la solicitud.', 'error');
-                    }
-                },
-                complete: function() {
-                    $btn.prop('disabled', false).css('opacity', '1').html(originalHtml);
-                }
-            });
-        });
-    });
+    // ---------- Modal crear / editar ----------
+    function openModalPersonal() {
+        document.getElementById('modalPersonal').classList.add('active');
+    }
 
     function closeModalPersonal() {
-        $('#modalPersonal').css('display', 'none');
+        document.getElementById('modalPersonal').classList.remove('active');
     }
 
     function previewImage(input) {
         if (input.files && input.files[0]) {
             const reader = new FileReader();
-            reader.onload = function(e) {
+            reader.onload = function (e) {
                 $('#photoPreview').attr('src', e.target.result).show();
                 $('#photoPlaceholder').hide();
-            }
+            };
             reader.readAsDataURL(input.files[0]);
         }
     }
 
     function editarPersonal(personal) {
-        $('.text-danger').text('');
-        $('.form-control').css('border-color', '#cbd5e1');
+        limpiarErrores();
         $('#personal_id').val(personal.id);
         $('#dni').val(personal.dni);
         $('#tipo_personal_id').val(personal.tipo_personal_id);
         $('#nombres').val(personal.nombres);
         $('#apellidos').val(personal.apellidos);
-        
+
         if (personal.fecha_nacimiento) {
-            const dateStr = personal.fecha_nacimiento.split('T')[0];
-            $('#fecha_nacimiento').val(dateStr);
+            $('#fecha_nacimiento').val(String(personal.fecha_nacimiento).split('T')[0]);
         }
 
         $('#telefono').val(personal.telefono || '');
@@ -528,7 +724,7 @@
         }
 
         $('#modalPersonalTitle').text('Editar Personal');
-        $('#modalPersonal').css('display', 'flex');
+        openModalPersonal();
     }
 
     function eliminarPersonal(id, nombre) {
@@ -542,24 +738,121 @@
             confirmButtonText: 'Sí, eliminar',
             cancelButtonText: 'Cancelar'
         }).then((result) => {
-            if (result.isConfirmed) {
-                $.ajax({
-                    url: `{{ url('/personal') }}/${id}`,
-                    type: 'DELETE',
-                    headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') },
-                    success: function(res) {
-                        if (res.success) {
-                            Swal.fire({ icon: 'success', title: 'Eliminado', text: res.message, timer: 1500, showConfirmButton: false });
-                            personalTable.ajax.reload(null, false);
-                        }
-                    },
-                    error: function(xhr) {
-                        const msg = xhr.responseJSON ? xhr.responseJSON.message : 'No se pudo eliminar el registro.';
-                        Swal.fire('Error', msg, 'error');
+            if (!result.isConfirmed) return;
+
+            $.ajax({
+                url: `{{ url('/personal') }}/${id}`,
+                type: 'DELETE',
+                headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') },
+                success: function (res) {
+                    if (res.success) {
+                        Swal.fire({ icon: 'success', title: 'Eliminado', text: res.message, timer: 1500, showConfirmButton: false })
+                            .then(() => window.location.reload());
                     }
-                });
-            }
+                },
+                error: function (xhr) {
+                    const msg = xhr.responseJSON ? xhr.responseJSON.message : 'No se pudo eliminar el registro.';
+                    Swal.fire('Error', msg, 'error');
+                }
+            });
         });
     }
+
+    $(document).ready(function () {
+        $('#dni').on('input', function () {
+            this.value = this.value.replace(/[^0-9]/g, '').slice(0, 8);
+        });
+
+        $('#tipo_personal_id').on('change', function () {
+            checkTipoPersonalLicencia();
+            validateField('tipo_personal_id');
+        });
+
+        $('#dni, #nombres, #apellidos, #fecha_nacimiento, #telefono, #email, #password, #direccion, #licencia').on('input blur change', function () {
+            validateField(this.id);
+        });
+
+        $('#btnOpenCreatePersonal').on('click', function () {
+            $('#formPersonal')[0].reset();
+            $('#personal_id').val('');
+            $('#modalPersonalTitle').text('Nuevo Personal');
+            $('#password').prop('required', true);
+            $('#passHelpText').text('');
+            $('#photoPreview').hide();
+            $('#photoPlaceholder').show();
+            limpiarErrores();
+            checkTipoPersonalLicencia();
+            openModalPersonal();
+        });
+
+        // Cerrar con clic en el fondo o con Escape
+        $('#modalPersonal').on('click', function (e) {
+            if (e.target === this) closeModalPersonal();
+        });
+        $(document).on('keydown', function (e) {
+            if (e.key === 'Escape') closeModalPersonal();
+        });
+
+        $('#formPersonal').on('submit', function (e) {
+            e.preventDefault();
+
+            let isValid = true;
+            const fieldsToValidate = ['dni', 'tipo_personal_id', 'nombres', 'apellidos', 'fecha_nacimiento', 'telefono', 'email', 'password', 'direccion'];
+            if ($('#licenciaContainer').is(':visible')) fieldsToValidate.push('licencia');
+
+            fieldsToValidate.forEach(function (field) {
+                if (!validateField(field)) isValid = false;
+            });
+            if (!isValid) return false;
+
+            const $btn = $('#btnSavePersonal');
+            const originalHtml = $btn.html();
+            $btn.prop('disabled', true).html('<i class="fa-solid fa-spinner fa-spin"></i><span>Guardando...</span>');
+
+            const id = $('#personal_id').val();
+            const url = id ? `{{ url('/personal') }}/${id}` : "{{ route('personal.store') }}";
+
+            const formData = new FormData(this);
+            if (id) formData.append('_method', 'PUT');
+
+            $.ajax({
+                url: url,
+                type: 'POST',
+                data: formData,
+                contentType: false,
+                processData: false,
+                headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') },
+                success: function (res) {
+                    if (res.success) {
+                        closeModalPersonal();
+                        Swal.fire({ icon: 'success', title: 'Guardado', text: res.message, timer: 1500, showConfirmButton: false })
+                            .then(() => window.location.reload());
+                    }
+                },
+                error: function (xhr) {
+                    if (xhr.status === 422) {
+                        const errs = xhr.responseJSON.errors || {};
+                        for (let field in errs) {
+                            $(`#err_${field}`).text(errs[field][0]);
+                            $(`#${field}`).addClass('is-invalid');
+                        }
+                        if (xhr.responseJSON.message && !Object.keys(errs).length) {
+                            Swal.fire('Atención', xhr.responseJSON.message, 'warning');
+                        }
+                    } else {
+                        Swal.fire('Error', 'Ocurrió un error al procesar la solicitud.', 'error');
+                    }
+                },
+                complete: function () {
+                    $btn.prop('disabled', false).html(originalHtml);
+                }
+            });
+        });
+
+        // Recordar la vista elegida después de recargar la página
+        let vistaGuardada = null;
+        try { vistaGuardada = sessionStorage.getItem('personalView'); } catch (e) {}
+        if (vistaGuardada === 'table') switchPersonalView('table');
+    });
 </script>
 @endpush

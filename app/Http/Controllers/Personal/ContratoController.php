@@ -32,20 +32,46 @@ class ContratoController extends Controller
         }
 
         return DataTables::of($query)
-            ->editColumn('personal.dni', function (Contrato $c) {
+            ->addColumn('dni_personal', function (Contrato $c) {
                 return '<span style="font-family: monospace; font-weight: 700;">' . e($c->personal->dni ?? 'N/A') . '</span>';
             })
             ->addColumn('empleado_nombre', function (Contrato $c) {
                 return '<strong>' . e($c->personal ? $c->personal->nombre_completo : 'Desconocido') . '</strong>';
             })
+            // Búsqueda por DNI, nombres y apellidos del colaborador
+            ->filterColumn('dni_personal', function ($query, $keyword) {
+                $query->whereHas('personal', function ($q) use ($keyword): void {
+                    $q->where('dni', 'like', "%{$keyword}%");
+                });
+            })
+            ->filterColumn('empleado_nombre', function ($query, $keyword) {
+                $like = '%' . mb_strtolower($keyword) . '%';
+                $query->whereHas('personal', function ($q) use ($like): void {
+                    $q->whereRaw('LOWER(nombres) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(apellidos) LIKE ?', [$like]);
+                });
+            })
+            // Ordenar por datos del colaborador (columnas que no pertenecen a la tabla contratos)
+            ->orderColumn('dni_personal', function ($query, $order) {
+                $query->orderBy(
+                    Personal::select('dni')->whereColumn('personals.id', 'contratos.personal_id')->limit(1),
+                    $order
+                );
+            })
+            ->orderColumn('empleado_nombre', function ($query, $order) {
+                $query->orderBy(
+                    Personal::select('nombres')->whereColumn('personals.id', 'contratos.personal_id')->limit(1),
+                    $order
+                );
+            })
             ->editColumn('tipo_contrato', function (Contrato $c) {
                 $styles = [
-                    'Permanente' => 'background: #dbeafe; color: #1e40af; border: 1px solid #93c5fd;',
-                    'Nombrado' => 'background: #f3e8ff; color: #6b21a8; border: 1px solid #d8b4fe;',
+                    'Nombrado' => 'background: #dbeafe; color: #1e40af; border: 1px solid #93c5fd;',
+                    'Permanente' => 'background: #dcfce7; color: #166534; border: 1px solid #86efac;',
                     'Temporal' => 'background: #fef3c7; color: #92400e; border: 1px solid #fcd34d;',
                 ];
                 $style = $styles[$c->tipo_contrato] ?? 'background: #f1f5f9; color: #475569;';
-                return '<span style="display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 700; ' . $style . '">' . e($c->tipo_contrato) . '</span>';
+                return '<span style="display: inline-block; padding: 2px 10px; border-radius: 9999px; font-size: 0.75rem; font-weight: 700; ' . $style . '">' . e($c->tipo_contrato) . '</span>';
             })
             ->editColumn('fecha_inicio', function (Contrato $c) {
                 return $c->fecha_inicio ? $c->fecha_inicio->format('d/m/Y') : '-';
@@ -60,7 +86,7 @@ class ContratoController extends Controller
                 $pos = $c->personal && $c->personal->tipoPersonal ? $c->personal->tipoPersonal->nombre : 'N/A';
                 return e($pos);
             })
-            ->editColumn('activo_badge', function (Contrato $c) {
+            ->addColumn('activo_badge', function (Contrato $c) {
                 $style = $c->activo
                     ? 'background: #dcfce7; color: #166534; border: 1px solid #86efac;'
                     : 'background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5;';
@@ -68,102 +94,24 @@ class ContratoController extends Controller
                 return '<span style="display: inline-block; padding: 2px 8px; border-radius: 9999px; font-size: 0.75rem; font-weight: 700; ' . $style . '">' . $text . '</span>';
             })
             ->addColumn('acciones', function (Contrato $c) {
-                $editBtn = '<button type="button" class="btn-action-edit" onclick="editarContrato(' . htmlspecialchars(json_encode($c->load('personal')), ENT_QUOTES, 'UTF-8') . ')"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg></button>';
-                $deleteBtn = '<button type="button" class="btn-action-delete" onclick="eliminarContrato(' . $c->id . ')"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>';
+                $editBtn = '<button type="button" class="btn-action-edit" title="Editar" onclick="editarContrato(' . htmlspecialchars(json_encode($c->loadMissing('personal')), ENT_QUOTES, 'UTF-8') . ')"><i class="fa-solid fa-pen-to-square"></i></button>';
+                $deleteBtn = '<button type="button" class="btn-action-delete" title="Eliminar" onclick="eliminarContrato(' . $c->id . ')"><i class="fa-solid fa-trash-can"></i></button>';
 
                 return '<div style="display: flex; gap: 0.4rem; justify-content: center;">' . $editBtn . $deleteBtn . '</div>';
             })
-            ->rawColumns(['personal.dni', 'empleado_nombre', 'tipo_contrato', 'salario', 'activo_badge', 'acciones'])
+            ->rawColumns(['dni_personal', 'empleado_nombre', 'tipo_contrato', 'salario', 'activo_badge', 'acciones'])
             ->make(true);
     }
 
     public function store(Request $request): JsonResponse
     {
-        $validated = $request->validate([
-            'personal_id' => 'required|exists:personals,id',
-            'tipo_contrato' => 'required|in:Permanente,Nombrado,Temporal',
-            'fecha_inicio' => 'required|date',
-            'fecha_fin' => 'required_if:tipo_contrato,Temporal|nullable|date|after_or_equal:fecha_inicio',
-            'salario' => 'required|numeric|min:0',
-            'activo' => 'required|boolean',
-        ], [
-            'personal_id.required' => 'Debe seleccionar a un colaborador.',
-            'tipo_contrato.required' => 'El tipo de contrato es obligatorio.',
-            'fecha_inicio.required' => 'La fecha de inicio es obligatoria.',
-            'fecha_fin.required_if' => 'Para contratos temporales se debe especificar la fecha de finalización.',
-            'fecha_fin.after_or_equal' => 'La fecha de finalización debe ser posterior a la fecha de inicio.',
-            'salario.required' => 'El salario es obligatorio.',
-            'salario.numeric' => 'El salario debe ser un número válido.',
-        ]);
+        $validated = $request->validate($this->reglas(), $this->mensajes());
 
-        $personal = Personal::findOrFail($validated['personal_id']);
-        $fechaInicio = Carbon::parse($validated['fecha_inicio']);
-        $isTemporal = $validated['tipo_contrato'] === 'Temporal';
-        $fechaFin = $isTemporal ? Carbon::parse($validated['fecha_fin']) : null;
-        $isActivo = filter_var($validated['activo'], FILTER_VALIDATE_BOOLEAN);
-
-        // Validar 1: No tener 2 contratos activos simultáneos si este nuevo está activo
-        if ($isActivo) {
-            $contratoActivoExistente = Contrato::where('personal_id', $personal->id)
-                ->where('activo', true)
-                ->first();
-
-            if ($contratoActivoExistente) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Este colaborador ya cuenta con un contrato activo registrado. Desactive el contrato anterior antes de registrar uno nuevo.',
-                ], 422);
-            }
+        if ($error = $this->validarReglasDeNegocio($validated)) {
+            return $error;
         }
 
-        // Validar 2: No solapamiento de fechas con contratos anteriores
-        $solapado = Contrato::where('personal_id', $personal->id)
-            ->where(function ($q) use ($fechaInicio, $fechaFin) {
-                $q->where(function ($sub) use ($fechaInicio, $fechaFin) {
-                    $sub->where('fecha_inicio', '<=', $fechaFin ?? '9999-12-31')
-                        ->where(function ($s2) use ($fechaInicio) {
-                            $s2->whereNull('fecha_fin')
-                               ->orWhere('fecha_fin', '>=', $fechaInicio);
-                        });
-                });
-            })->exists();
-
-        if ($solapado) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Las fechas de este contrato se cruzan (solapan) con un contrato registrado anteriormente para este colaborador.',
-            ], 422);
-        }
-
-        // Validar 3: Regla de los 2 meses para contratos temporales / eventuales
-        if ($isTemporal) {
-            $ultimoTemporalTerminado = Contrato::where('personal_id', $personal->id)
-                ->where('tipo_contrato', 'Temporal')
-                ->whereNotNull('fecha_fin')
-                ->orderBy('fecha_fin', 'desc')
-                ->first();
-
-            if ($ultimoTemporalTerminado) {
-                $fechaTerminoUltimo = Carbon::parse($ultimoTemporalTerminado->fecha_fin);
-                $fechaMinimaRecontratacion = $fechaTerminoUltimo->copy()->addMonths(2);
-
-                if ($fechaInicio->lt($fechaMinimaRecontratacion)) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Para contratos temporales, deben transcurrir al menos 2 meses (60 días) desde la finalización del último contrato temporal (concluyó el ' . $fechaTerminoUltimo->format('d/m/Y') . '). Fecha mínima permitida de inicio: ' . $fechaMinimaRecontratacion->format('d/m/Y') . '.',
-                    ], 422);
-                }
-            }
-        }
-
-        $contrato = Contrato::create([
-            'personal_id' => $personal->id,
-            'tipo_contrato' => $validated['tipo_contrato'],
-            'fecha_inicio' => $fechaInicio->format('Y-m-d'),
-            'fecha_fin' => $fechaFin ? $fechaFin->format('Y-m-d') : null,
-            'salario' => $validated['salario'],
-            'activo' => $isActivo,
-        ]);
+        $contrato = Contrato::create($this->datosContrato($validated));
 
         return response()->json([
             'success' => true,
@@ -174,45 +122,13 @@ class ContratoController extends Controller
 
     public function update(Request $request, Contrato $contrato): JsonResponse
     {
-        $validated = $request->validate([
-            'personal_id' => 'required|exists:personals,id',
-            'tipo_contrato' => 'required|in:Permanente,Nombrado,Temporal',
-            'fecha_inicio' => 'required|date',
-            'fecha_fin' => 'required_if:tipo_contrato,Temporal|nullable|date|after_or_equal:fecha_inicio',
-            'salario' => 'required|numeric|min:0',
-            'activo' => 'required|boolean',
-        ], [
-            'fecha_fin.required_if' => 'Para contratos temporales se debe especificar la fecha de finalización.',
-            'fecha_fin.after_or_equal' => 'La fecha de finalización debe ser posterior a la fecha de inicio.',
-        ]);
+        $validated = $request->validate($this->reglas(), $this->mensajes());
 
-        $fechaInicio = Carbon::parse($validated['fecha_inicio']);
-        $isTemporal = $validated['tipo_contrato'] === 'Temporal';
-        $fechaFin = $isTemporal ? Carbon::parse($validated['fecha_fin']) : null;
-        $isActivo = filter_var($validated['activo'], FILTER_VALIDATE_BOOLEAN);
-
-        // Validar 1: No tener 2 contratos activos simultáneos
-        if ($isActivo) {
-            $contratoActivoExistente = Contrato::where('personal_id', $validated['personal_id'])
-                ->where('activo', true)
-                ->where('id', '!=', $contrato->id)
-                ->first();
-
-            if ($contratoActivoExistente) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Este colaborador ya cuenta con otro contrato activo registrado.',
-                ], 422);
-            }
+        if ($error = $this->validarReglasDeNegocio($validated, $contrato)) {
+            return $error;
         }
 
-        $contrato->personal_id = $validated['personal_id'];
-        $contrato->tipo_contrato = $validated['tipo_contrato'];
-        $contrato->fecha_inicio = $fechaInicio->format('Y-m-d');
-        $contrato->fecha_fin = $fechaFin ? $fechaFin->format('Y-m-d') : null;
-        $contrato->salario = $validated['salario'];
-        $contrato->activo = $isActivo;
-        $contrato->save();
+        $contrato->update($this->datosContrato($validated));
 
         return response()->json([
             'success' => true,
@@ -258,5 +174,108 @@ class ContratoController extends Controller
             'message' => 'Contrato eliminado correctamente.',
         ]);
     }
-}
 
+    /**
+     * Reglas de validación de formato (las mismas al crear y al editar).
+     */
+    private function reglas(): array
+    {
+        return [
+            'personal_id' => 'required|exists:personals,id',
+            'tipo_contrato' => 'required|in:Permanente,Nombrado,Temporal',
+            'fecha_inicio' => 'required|date',
+            'fecha_fin' => 'required_if:tipo_contrato,Temporal|nullable|date|after_or_equal:fecha_inicio',
+            'salario' => 'required|numeric|min:0',
+            'activo' => 'required|boolean',
+        ];
+    }
+
+    private function mensajes(): array
+    {
+        return [
+            'personal_id.required' => 'Debe seleccionar a un colaborador.',
+            'tipo_contrato.required' => 'El tipo de contrato es obligatorio.',
+            'fecha_inicio.required' => 'La fecha de inicio es obligatoria.',
+            'fecha_fin.required_if' => 'Para contratos temporales se debe especificar la fecha de finalización.',
+            'fecha_fin.after_or_equal' => 'La fecha de finalización debe ser posterior a la fecha de inicio.',
+            'salario.required' => 'El salario es obligatorio.',
+            'salario.numeric' => 'El salario debe ser un número válido.',
+        ];
+    }
+
+    /**
+     * Reglas de negocio, compartidas por store() y update().
+     * Al editar se excluye el propio contrato de las comparaciones.
+     */
+    private function validarReglasDeNegocio(array $validated, ?Contrato $contrato = null): ?JsonResponse
+    {
+        $fechaInicio = Carbon::parse($validated['fecha_inicio']);
+        $isTemporal = $validated['tipo_contrato'] === 'Temporal';
+        $fechaFin = $isTemporal ? Carbon::parse($validated['fecha_fin']) : null;
+        $isActivo = filter_var($validated['activo'], FILTER_VALIDATE_BOOLEAN);
+
+        $otros = Contrato::where('personal_id', $validated['personal_id'])
+            ->when($contrato, fn ($q) => $q->where('id', '!=', $contrato->id));
+
+        // Regla 1: un colaborador no puede tener dos contratos activos a la vez
+        if ($isActivo && (clone $otros)->where('activo', true)->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Este colaborador ya cuenta con otro contrato activo registrado. Desactive el contrato anterior antes de continuar.',
+            ], 422);
+        }
+
+        // Regla 2: las fechas no pueden cruzarse con las de otro contrato del colaborador
+        $solapado = (clone $otros)
+            ->where('fecha_inicio', '<=', $fechaFin ? $fechaFin->format('Y-m-d') : '9999-12-31')
+            ->where(function ($q) use ($fechaInicio): void {
+                $q->whereNull('fecha_fin')
+                    ->orWhere('fecha_fin', '>=', $fechaInicio->format('Y-m-d'));
+            })
+            ->exists();
+
+        if ($solapado) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Las fechas de este contrato se cruzan (solapan) con un contrato registrado anteriormente para este colaborador.',
+            ], 422);
+        }
+
+        // Regla 3: los contratos temporales solo pueden darse cada 2 meses
+        if ($isTemporal) {
+            $ultimoTemporal = (clone $otros)
+                ->where('tipo_contrato', 'Temporal')
+                ->whereNotNull('fecha_fin')
+                ->orderBy('fecha_fin', 'desc')
+                ->first();
+
+            if ($ultimoTemporal) {
+                $fechaTerminoUltimo = Carbon::parse($ultimoTemporal->fecha_fin);
+                $fechaMinimaRecontratacion = $fechaTerminoUltimo->copy()->addMonths(2);
+
+                if ($fechaInicio->lt($fechaMinimaRecontratacion)) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Para contratos temporales, deben transcurrir al menos 2 meses (60 días) desde la finalización del último contrato temporal (concluyó el ' . $fechaTerminoUltimo->format('d/m/Y') . '). Fecha mínima permitida de inicio: ' . $fechaMinimaRecontratacion->format('d/m/Y') . '.',
+                    ], 422);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private function datosContrato(array $validated): array
+    {
+        $isTemporal = $validated['tipo_contrato'] === 'Temporal';
+
+        return [
+            'personal_id' => $validated['personal_id'],
+            'tipo_contrato' => $validated['tipo_contrato'],
+            'fecha_inicio' => Carbon::parse($validated['fecha_inicio'])->format('Y-m-d'),
+            'fecha_fin' => $isTemporal ? Carbon::parse($validated['fecha_fin'])->format('Y-m-d') : null,
+            'salario' => $validated['salario'],
+            'activo' => filter_var($validated['activo'], FILTER_VALIDATE_BOOLEAN),
+        ];
+    }
+}

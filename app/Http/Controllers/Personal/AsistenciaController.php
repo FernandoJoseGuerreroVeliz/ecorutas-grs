@@ -24,70 +24,94 @@ class AsistenciaController extends Controller
     {
         $query = Asistencia::with(['personal.tipoPersonal'])->select('asistencias.*');
 
-        // Filtro por rango de fechas (Por defecto fecha de hoy)
-        $fechaInicio = $request->filled('fecha_inicio') ? $request->fecha_inicio : Carbon::today()->format('Y-m-d');
+        // Rango de fechas (por defecto: desde el primer día del mes hasta hoy)
+        $fechaInicio = $request->filled('fecha_inicio') ? $request->fecha_inicio : Carbon::now()->startOfMonth()->format('Y-m-d');
         $fechaFin = $request->filled('fecha_fin') ? $request->fecha_fin : Carbon::today()->format('Y-m-d');
 
         $query->whereBetween('fecha', [$fechaInicio, $fechaFin]);
 
         if ($request->filled('buscar_empleado')) {
-            $buscar = trim($request->buscar_empleado);
-            $query->whereHas('personal', function ($q) use ($buscar) {
-                $q->where('dni', 'like', "%{$buscar}%")
-                  ->orWhere('nombres', 'like', "%{$buscar}%")
-                  ->orWhere('apellidos', 'like', "%{$buscar}%");
+            $like = '%' . mb_strtolower(trim($request->buscar_empleado)) . '%';
+            $query->whereHas('personal', function ($q) use ($like): void {
+                $q->where('dni', 'like', $like)
+                    ->orWhereRaw('LOWER(nombres) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(apellidos) LIKE ?', [$like]);
             });
         }
 
-        $query->orderBy('fecha', 'desc')->orderBy('hora', 'desc');
-
         return DataTables::of($query)
-            ->editColumn('personal.dni', function (Asistencia $a) {
+            ->addColumn('dni_personal', function (Asistencia $a) {
                 return '<span style="font-family: monospace; font-weight: 700;">' . e($a->personal->dni ?? 'N/A') . '</span>';
             })
             ->addColumn('empleado_nombre', function (Asistencia $a) {
                 return '<strong>' . e($a->personal ? $a->personal->nombre_completo : 'Desconocido') . '</strong>';
             })
             ->addColumn('fecha_hora_formatted', function (Asistencia $a) {
-                $f = $a->fecha ? $a->fecha->format('d/m/Y') : '';
-                $h = substr($a->hora, 0, 5);
-                return '<div>' . $f . '</div><span style="font-size:0.75rem; color:#64748b;">' . $h . '</span>';
+                $fecha = $a->fecha ? $a->fecha->format('d/m/Y') : '';
+                $hora = $a->hora ? Carbon::parse($a->hora)->format('h:i A') : '';
+                return '<div style="font-weight: 700;">' . e($fecha) . '</div><span style="font-size: 0.78rem; font-weight: 700; color: #15803d;">' . e($hora) . '</span>';
+            })
+            // Ordenar por datos del colaborador y por fecha + hora
+            ->orderColumn('dni_personal', function ($query, $order) {
+                $query->orderBy(
+                    Personal::select('dni')->whereColumn('personals.id', 'asistencias.personal_id')->limit(1),
+                    $order
+                );
+            })
+            ->orderColumn('empleado_nombre', function ($query, $order) {
+                $query->orderBy(
+                    Personal::select('nombres')->whereColumn('personals.id', 'asistencias.personal_id')->limit(1),
+                    $order
+                );
+            })
+            ->orderColumn('fecha_hora_formatted', function ($query, $order) {
+                $query->orderBy('fecha', $order)->orderBy('hora', $order);
             })
             ->editColumn('tipo', function (Asistencia $a) {
-                $isEntrada = $a->tipo === 'Entrada';
-                $style = $isEntrada
+                $style = $a->tipo === 'Entrada'
                     ? 'background: #dcfce7; color: #166534; border: 1px solid #86efac;'
-                    : 'background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5;';
-                return '<span style="display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 700; ' . $style . '">' . e($a->tipo) . '</span>';
+                    : 'background: #e2e8f0; color: #334155; border: 1px solid #cbd5e1;';
+                return '<span style="display: inline-block; padding: 2px 10px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; ' . $style . '">' . e($a->tipo) . '</span>';
             })
             ->editColumn('estado', function (Asistencia $a) {
-                $isPresente = $a->estado === 'Presente';
-                $style = $isPresente
-                    ? 'background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc;'
-                    : 'background: #fef3c7; color: #92400e; border: 1px solid #fcd34d;';
-                return '<span style="display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 700; ' . $style . '">' . e($a->estado) . '</span>';
+                $styles = [
+                    'Presente' => 'background: #dcfce7; color: #166534; border: 1px solid #86efac;',
+                    'Ausente' => 'background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5;',
+                ];
+                $style = $styles[$a->estado] ?? 'background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1;';
+                return '<span style="display: inline-block; padding: 2px 10px; border-radius: 9999px; font-size: 0.75rem; font-weight: 700; ' . $style . '">' . e($a->estado) . '</span>';
             })
             ->editColumn('turno', function (Asistencia $a) {
-                return '<span style="background: #f1f5f9; color: #334155; padding: 2px 6px; border-radius: 4px; font-size: 0.75rem;">' . e($a->turno) . '</span>';
+                return '<span style="background: #f1f5f9; color: #334155; padding: 2px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 600;">' . e($a->turno) . '</span>';
             })
             ->editColumn('notas', function (Asistencia $a) {
-                return e($a->notas ?? '-');
+                $notas = $a->notas ?: '-';
+                return '<span title="' . e($notas) . '" style="display: inline-block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom;">' . e($notas) . '</span>';
             })
             ->addColumn('acciones', function (Asistencia $a) {
-                $editBtn = '<button type="button" class="btn-action-edit" onclick="editarAsistencia(' . htmlspecialchars(json_encode($a->load('personal')), ENT_QUOTES, 'UTF-8') . ')"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg></button>';
-                $deleteBtn = '<button type="button" class="btn-action-delete" onclick="eliminarAsistencia(' . $a->id . ')"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>';
+                $editBtn = '<button type="button" class="btn-action-edit" title="Editar" onclick="editarAsistencia(' . htmlspecialchars(json_encode($a->loadMissing('personal')), ENT_QUOTES, 'UTF-8') . ')"><i class="fa-solid fa-pen-to-square"></i></button>';
+                $deleteBtn = '<button type="button" class="btn-action-delete" title="Eliminar" onclick="eliminarAsistencia(' . $a->id . ')"><i class="fa-solid fa-trash-can"></i></button>';
 
                 return '<div style="display: flex; gap: 0.4rem; justify-content: center;">' . $editBtn . $deleteBtn . '</div>';
             })
-            ->rawColumns(['personal.dni', 'empleado_nombre', 'fecha_hora_formatted', 'tipo', 'estado', 'turno', 'acciones'])
+            ->rawColumns(['dni_personal', 'empleado_nombre', 'fecha_hora_formatted', 'tipo', 'estado', 'turno', 'notas', 'acciones'])
             ->make(true);
     }
 
-    public function registrosDia(Personal $personal): JsonResponse
+    /**
+     * Datos del colaborador y tipo sugerido (Entrada/Salida) según los registros de la fecha indicada
+     * (por defecto, hoy).
+     */
+    public function registrosDia(Request $request, Personal $personal): JsonResponse
     {
-        $hoy = Carbon::today()->format('Y-m-d');
+        $request->validate(['fecha' => 'nullable|date']);
+
+        $fecha = $request->filled('fecha')
+            ? Carbon::parse($request->fecha)->format('Y-m-d')
+            : Carbon::today()->format('Y-m-d');
+
         $registros = Asistencia::where('personal_id', $personal->id)
-            ->where('fecha', $hoy)
+            ->where('fecha', $fecha)
             ->orderBy('hora', 'asc')
             ->get();
 
@@ -95,14 +119,13 @@ class AsistenciaController extends Controller
         $siguienteTipo = ($count % 2 === 0) ? 'Entrada' : 'Salida';
 
         $horaActual = Carbon::now();
-        $turnoDefault = $this->calcularTurnoPorHora($horaActual);
 
         return response()->json([
             'success' => true,
             'registros_count' => $count,
             'siguiente_tipo' => $siguienteTipo,
-            'turno_default' => $turnoDefault,
-            'fecha_hoy' => $hoy,
+            'turno_default' => $this->calcularTurnoPorHora($horaActual),
+            'fecha' => $fecha,
             'hora_ahora' => $horaActual->format('H:i'),
             'personal' => [
                 'id' => $personal->id,
@@ -110,7 +133,7 @@ class AsistenciaController extends Controller
                 'dni' => $personal->dni,
                 'email' => $personal->email,
                 'telefono' => $personal->telefono ?? 'No registrado',
-            ]
+            ],
         ]);
     }
 
@@ -128,6 +151,8 @@ class AsistenciaController extends Controller
             'personal_id.required' => 'Debe seleccionar un colaborador.',
             'fecha.required' => 'La fecha es obligatoria.',
             'hora.required' => 'La hora es obligatoria.',
+            'tipo.in' => 'El tipo debe ser Entrada o Salida.',
+            'estado.in' => 'El estado debe ser Presente o Ausente.',
         ]);
 
         $asistencia = Asistencia::create([
@@ -156,6 +181,9 @@ class AsistenciaController extends Controller
             'tipo' => 'required|in:Entrada,Salida',
             'estado' => 'required|in:Presente,Ausente',
             'notas' => 'nullable|string|max:500',
+        ], [
+            'tipo.in' => 'El tipo debe ser Entrada o Salida.',
+            'estado.in' => 'El estado debe ser Presente o Ausente.',
         ]);
 
         $asistencia->fecha = $validated['fecha'];
@@ -256,4 +284,3 @@ class AsistenciaController extends Controller
         }
     }
 }
-

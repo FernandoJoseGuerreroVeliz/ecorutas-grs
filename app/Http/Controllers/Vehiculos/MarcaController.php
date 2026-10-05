@@ -40,19 +40,19 @@ class MarcaController extends Controller
             ->editColumn('descripcion', function (Marca $m) {
                 return '<span style="color: #7A7A5C;">'.e($m->descripcion ?? 'Sin descripción adicional').'</span>';
             })
-            ->addColumn('modelos_count', function (Marca $m) {
-                return '<span class="badge-count-pill">'.$m->modelos_count.' modelos</span>';
+            ->addColumn('created_at', function (Marca $m) {
+                return $m->created_at->format('d/m/Y H:i');
             })
-            ->addColumn('vehiculos_count', function (Marca $m) {
-                return '<span class="badge-count-pill">'.$m->vehiculos_count.' vehículos</span>';
+            ->addColumn('updated_at', function (Marca $m) {
+                return $m->updated_at->format('d/m/Y H:i');
             })
             ->addColumn('acciones', function (Marca $m) {
                 return '<div style="display: inline-flex; gap: 0.4rem; justify-content: flex-end;">
-                    <button type="button" class="btn-action-edit" onclick="editarMarcaModal(this)" data-id="'.$m->id.'" data-nombre="'.e($m->nombre).'" data-pais="'.e($m->pais ?? '').'" data-descripcion="'.e($m->descripcion ?? '').'" data-logo="'.e($m->logo_url ?? '').'">Editar</button>
-                    <button type="button" class="btn-action-delete" onclick="eliminarMarca('.$m->id.', \''.addslashes($m->nombre).'\')">Eliminar</button>
+                    <button type="button" class="btn-action-edit" onclick="editarMarcaModal(this)" data-id="'.$m->id.'" data-nombre="'.e($m->nombre).'" data-pais="'.e($m->pais ?? '').'" data-descripcion="'.e($m->descripcion ?? '').'" data-logo="'.e($m->logo_url ?? '').'"></button>
+                    <button type="button" class="btn-action-delete" onclick="eliminarMarca('.$m->id.', \''.addslashes($m->nombre).'\')"></button>
                 </div>';
             })
-            ->rawColumns(['logo_html', 'nombre', 'descripcion', 'modelos_count', 'vehiculos_count', 'acciones'])
+            ->rawColumns(['logo_html', 'nombre', 'descripcion', 'created_at', 'updated_at', 'acciones'])
             ->make(true);
     }
 

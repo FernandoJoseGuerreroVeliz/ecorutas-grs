@@ -9,78 +9,217 @@
         <link rel="stylesheet" href="{{ asset('css/vehiculos/vehiculos.css') }}">
     @endif
     <style>
-        .catalogos-nav-tabs {
+        /* ---------- Encabezado de página ---------- */
+        .catalogos-page-header {
             display: flex;
-            gap: 0.75rem;
-            margin-bottom: 1.5rem;
-            border-bottom: 2px solid #edebe1;
-            padding-bottom: 0.25rem;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
             flex-wrap: wrap;
+            margin-bottom: 1.5rem;
         }
-        .catalogos-tab-btn {
-            background: none;
-            border: none;
-            font-size: 0.92rem;
-            font-weight: 700;
-            color: #7A7A5C;
-            padding: 0.65rem 1.15rem;
-            cursor: pointer;
-            border-radius: 8px 8px 0 0;
+        .catalogos-title-row {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+        }
+        .catalogos-page-title {
+            font-size: 1.75rem;
+            font-weight: 800;
+            color: #2E3B23;
+            letter-spacing: -0.02em;
+            line-height: 1.2;
+            margin: 0;
+        }
+        .catalogos-info-wrap {
             position: relative;
+        }
+        .catalogos-info-btn {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            border: none;
+            background: transparent;
+            color: #7A7A5C;
+            font-size: 1.05rem;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
             transition: all 0.15s ease;
-            font-family: inherit;
         }
-        .catalogos-tab-btn:hover {
-            color: #2E3B23;
+        .catalogos-info-btn:hover,
+        .catalogos-info-btn[aria-expanded="true"] {
+            color: #6B8F47;
+            background-color: rgba(107, 143, 71, 0.12);
         }
-        .catalogos-tab-btn.active {
-            color: #2E3B23;
-            background-color: rgba(107, 143, 71, 0.1);
-        }
-        .catalogos-tab-btn.active::after {
-            content: '';
+        .catalogos-info-popover {
+            display: none;
             position: absolute;
-            bottom: -0.35rem;
+            top: calc(100% + 8px);
             left: 0;
-            right: 0;
-            height: 3px;
-            background-color: #6B8F47;
-            border-radius: 3px 3px 0 0;
-        }
-        .catalogos-table-wrap {
-            overflow-x: auto;
+            width: min(320px, 80vw);
+            background-color: #ffffff;
             border: 1px solid #edebe1;
             border-radius: 12px;
-            background-color: #ffffff;
-        }
-        .catalogos-table {
-            width: 100%;
-            border-collapse: collapse;
-            text-align: left;
-            font-size: 0.88rem;
-        }
-        .catalogos-table th {
-            background-color: #fafaf8;
-            padding: 0.85rem 1.15rem;
+            box-shadow: 0 10px 25px -5px rgba(46, 59, 35, 0.18);
+            padding: 0.75rem 1rem;
+            font-size: 0.82rem;
+            line-height: 1.45;
             color: #7A7A5C;
+            z-index: 60;
+        }
+        .catalogos-info-popover.is-open {
+            display: block;
+        }
+        .catalogos-header-actions {
+            display: flex;
+            gap: 0.6rem;
+            flex-wrap: wrap;
+        }
+        .btn-catalogo-add {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            background-color: #6B8F47;
+            color: #ffffff;
+            border: none;
+            border-radius: 12px;
+            padding: 0.65rem 1.1rem;
+            font-size: 0.88rem;
             font-weight: 700;
-            border-bottom: 1px solid #edebe1;
+            font-family: inherit;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(107, 143, 71, 0.3);
+            transition: all 0.15s ease;
+        }
+        .btn-catalogo-add:hover {
+            background-color: #557238;
+            transform: translateY(-1px);
+        }
+
+        /* ---------- Tarjetas de navegación ---------- */
+        .catalogos-tabs {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        @media (max-width: 1100px) {
+            .catalogos-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+        @media (max-width: 560px) {
+            .catalogos-tabs { grid-template-columns: 1fr; }
+        }
+        .catalogos-tab-card {
+            display: flex;
+            align-items: center;
+            gap: 0.85rem;
+            text-align: left;
+            background-color: #ffffff;
+            border: 2px solid #e2e8f0;
+            border-radius: 16px;
+            padding: 0.9rem 1rem;
+            color: #2E3B23;
+            font-family: inherit;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .catalogos-tab-card:hover {
+            border-color: #6B8F47;
+        }
+        .catalogos-tab-card.active {
+            background-color: #6B8F47;
+            border-color: #6B8F47;
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(107, 143, 71, 0.25);
+        }
+        .catalogos-tab-icon {
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            background-color: #F6D998;
+            color: #6B8F47;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.05rem;
+            flex-shrink: 0;
+            transition: all 0.15s ease;
+        }
+        .catalogos-tab-card.active .catalogos-tab-icon {
+            background-color: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+        }
+        .catalogos-tab-text {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+        .catalogos-tab-title {
             font-size: 0.78rem;
+            font-weight: 800;
             text-transform: uppercase;
-            letter-spacing: 0.04em;
+            letter-spacing: 0.05em;
+        }
+        .catalogos-tab-sub {
+            font-size: 0.76rem;
+            font-weight: 600;
+            opacity: 0.8;
+        }
+
+        /* ---------- Encabezado de cada listado ---------- */
+        .catalogos-list-header {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            padding-bottom: 0.85rem;
+            margin-bottom: 1rem;
+            border-bottom: 1px solid #edebe1;
+            color: #2E3B23;
+        }
+        .catalogos-list-header i {
+            font-size: 1rem;
+        }
+        .catalogos-list-title {
+            font-size: 1rem;
+            font-weight: 700;
+            margin: 0;
+        }
+
+        /* ---------- Tabla ---------- */
+        .catalogos-table-wrap {
+            overflow-x: auto;
+        }
+        /* Encabezado sin color de fondo (anula el fondo oscuro del tema en app.blade.php) */
+        html[data-theme] .catalogos-table-wrap table.dataTable thead th {
+            background-color: transparent !important;
+            color: #94a3b8 !important;
+            font-size: 0.74rem !important;
+            border-bottom: 1px solid #edebe1 !important;
         }
         .catalogos-table td {
-            padding: 0.85rem 1.15rem;
-            border-bottom: 1px solid #f0eee6;
             color: #2E3B23;
-            vertical-align: middle;
-        }
-        .catalogos-table tr:last-child td {
-            border-bottom: none;
         }
         .catalogos-table tr:hover td {
             background-color: #fbfbf9;
         }
+
+        /* Íconos Font Awesome en Editar / Eliminar (sin tocar el HTML que genera el controlador) */
+        .catalogos-table .btn-action-edit,
+        .catalogos-table .btn-action-delete {
+            padding: 0.3rem 0.65rem;
+            font-size: 0.78rem;
+        }
+        .catalogos-table .btn-action-edit::before,
+        .catalogos-table .btn-action-delete::before {
+            font-family: "Font Awesome 6 Free";
+            font-weight: 900;
+            font-size: 0.72rem;
+        }
+        .catalogos-table .btn-action-edit::before { content: "\f044"; }
+        .catalogos-table .btn-action-delete::before { content: "\f2ed"; }
+
         .color-preview-box {
             display: inline-flex;
             align-items: center;
@@ -107,40 +246,31 @@
 @endpush
 
 @section('content')
-    <!-- Banner Superior -->
-    <div class="dashboard-banner">
-        <div class="banner-content">
-            <div class="banner-status-pill">
-                <span class="status-dot"></span>
-                <span>MÓDULO VEHÍCULOS / CATÁLOGOS BASE</span>
+    <!-- Encabezado de página -->
+    <div class="catalogos-page-header">
+        <div class="catalogos-title-row">
+            <h1 class="catalogos-page-title">Catálogos Base de Vehículos</h1>
+            <div class="catalogos-info-wrap">
+                <button type="button" class="catalogos-info-btn" id="catalogosInfoBtn" aria-label="Información de la página" aria-expanded="false" aria-controls="catalogosInfoPopover">
+                    <i class="fa-solid fa-circle-info"></i>
+                </button>
+                <div class="catalogos-info-popover" id="catalogosInfoPopover">
+                    Parámetros maestros y clasificaciones técnicas para el parque vehicular municipal
+                </div>
             </div>
-            <h1 class="banner-title">Catálogos de Marcas, Modelos, Colores y Tipos</h1>
-            <p class="banner-subtitle">Parámetros maestros y clasificaciones técnicas para el parque vehicular municipal</p>
         </div>
-        <div class="banner-action" style="display: flex; gap: 0.65rem; flex-wrap: wrap;">
-            <button type="button" class="btn-iniciar-recorrido" id="btnOpenCreateMarca">
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
-                </svg>
-                <span>Nueva Marca</span>
+        <div class="catalogos-header-actions">
+            <button type="button" class="btn-catalogo-add" id="btnOpenCreateMarca">
+                <i class="fa-solid fa-plus"></i><span>Marca</span>
             </button>
-            <button type="button" class="btn-iniciar-recorrido" id="btnOpenCreateModelo" style="background-color: #ffffff; color: #2E3B23; border: 1px solid #d5e0cd;">
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
-                </svg>
-                <span>Nuevo Modelo</span>
+            <button type="button" class="btn-catalogo-add" id="btnOpenCreateModelo">
+                <i class="fa-solid fa-plus"></i><span>Modelo</span>
             </button>
-            <button type="button" class="btn-iniciar-recorrido" id="btnOpenCreateColor" style="background-color: #ffffff; color: #2E3B23; border: 1px solid #d5e0cd;">
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
-                </svg>
-                <span>Nuevo Color</span>
+            <button type="button" class="btn-catalogo-add" id="btnOpenCreateTipo">
+                <i class="fa-solid fa-plus"></i><span>Tipo</span>
             </button>
-            <button type="button" class="btn-iniciar-recorrido" id="btnOpenCreateTipo" style="background-color: #ffffff; color: #2E3B23; border: 1px solid #d5e0cd;">
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
-                </svg>
-                <span>Nuevo Tipo</span>
+            <button type="button" class="btn-catalogo-add" id="btnOpenCreateColor">
+                <i class="fa-solid fa-plus"></i><span>Color</span>
             </button>
         </div>
     </div>
@@ -163,39 +293,43 @@
         </div>
     @endif
 
-    <!-- Navegación de Pestañas -->
-    <div class="catalogos-nav-tabs">
-        <button type="button" class="catalogos-tab-btn active" id="tabBtnMarcas" onclick="switchCatalogTab('marcas')">
-            Marcas de Fabricantes ({{ count($marcas) }})
+    <!-- Navegación por tarjetas (orden del Figma: Marcas, Modelos, Tipos, Colores) -->
+    <div class="catalogos-tabs">
+        <button type="button" class="catalogos-tab-card active" id="tabBtnMarcas" onclick="switchCatalogTab('marcas')">
+            <span class="catalogos-tab-icon"><i class="fa-solid fa-tag"></i></span>
+            <span class="catalogos-tab-text">
+                <span class="catalogos-tab-title">Marcas</span>
+                <span class="catalogos-tab-sub">Catálogo Maestro</span>
+            </span>
         </button>
-        <button type="button" class="catalogos-tab-btn" id="tabBtnModelos" onclick="switchCatalogTab('modelos')">
-            Modelos de Flota ({{ count($modelos) }})
+        <button type="button" class="catalogos-tab-card" id="tabBtnModelos" onclick="switchCatalogTab('modelos')">
+            <span class="catalogos-tab-icon"><i class="fa-solid fa-layer-group"></i></span>
+            <span class="catalogos-tab-text">
+                <span class="catalogos-tab-title">Modelos</span>
+                <span class="catalogos-tab-sub">Catálogo Maestro</span>
+            </span>
         </button>
-        <button type="button" class="catalogos-tab-btn" id="tabBtnColores" onclick="switchCatalogTab('colores')">
-            Colores de Identificación ({{ count($colores) }})
+        <button type="button" class="catalogos-tab-card" id="tabBtnTipos" onclick="switchCatalogTab('tipos')">
+            <span class="catalogos-tab-icon"><i class="fa-solid fa-truck"></i></span>
+            <span class="catalogos-tab-text">
+                <span class="catalogos-tab-title">Tipos</span>
+                <span class="catalogos-tab-sub">Catálogo Maestro</span>
+            </span>
         </button>
-        <button type="button" class="catalogos-tab-btn" id="tabBtnTipos" onclick="switchCatalogTab('tipos')">
-            Tipos de Vehículo ({{ count($tipos) }})
+        <button type="button" class="catalogos-tab-card" id="tabBtnColores" onclick="switchCatalogTab('colores')">
+            <span class="catalogos-tab-icon"><i class="fa-solid fa-palette"></i></span>
+            <span class="catalogos-tab-text">
+                <span class="catalogos-tab-title">Colores</span>
+                <span class="catalogos-tab-sub">Catálogo Maestro</span>
+            </span>
         </button>
     </div>
 
     <!-- SECCIÓN 1: MARCAS -->
     <div id="tabContentMarcas" class="app-card" style="padding: 1.25rem;">
-        <div class="card-header-styled space-between">
-            <div class="header-info-group">
-                <div class="card-icon-amber">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-                    </svg>
-                </div>
-                <div>
-                    <h2 class="card-title-text">Marcas de Fabricantes</h2>
-                    <p class="card-subtitle-text">Registro oficial de marcas y procedencia técnica de vehículos</p>
-                </div>
-            </div>
-            <button type="button" class="btn-action-edit" onclick="document.getElementById('btnOpenCreateMarca').click();">
-                + Agregar Marca
-            </button>
+        <div class="catalogos-list-header">
+            <i class="fa-solid fa-tag"></i>
+            <h2 class="catalogos-list-title">Listado de Marcas</h2>
         </div>
 
         <div class="catalogos-table-wrap">
@@ -206,8 +340,8 @@
                         <th>Marca</th>
                         <th>País de Origen</th>
                         <th>Descripción</th>
-                        <th>Modelos</th>
-                        <th>Vehículos</th>
+                        <th>Creado</th>
+                        <th>Modificado</th>
                         <th style="text-align: right; width: 140px;">Acciones</th>
                     </tr>
                 </thead>
@@ -219,21 +353,9 @@
 
     <!-- SECCIÓN 2: MODELOS -->
     <div id="tabContentModelos" class="app-card" style="padding: 1.25rem; display: none;">
-        <div class="card-header-styled space-between">
-            <div class="header-info-group">
-                <div class="card-icon-amber">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 17a2 2 0 100-4 2 2 0 000 4zm10 0a2 2 0 100-4 2 2 0 000 4zM3 9h12v7H3V9zm12 3h4l2 3v1h-6v-4z" />
-                    </svg>
-                </div>
-                <div>
-                    <h2 class="card-title-text">Modelos de Flota Registrados</h2>
-                    <p class="card-subtitle-text">Tipos de chasis, configuraciones y marcas asociadas</p>
-                </div>
-            </div>
-            <button type="button" class="btn-action-edit" onclick="document.getElementById('btnOpenCreateModelo').click();">
-                + Agregar Modelo
-            </button>
+        <div class="catalogos-list-header">
+            <i class="fa-solid fa-layer-group"></i>
+            <h2 class="catalogos-list-title">Listado de Modelos</h2>
         </div>
 
         <div class="catalogos-table-wrap">
@@ -243,7 +365,8 @@
                         <th>Modelo</th>
                         <th>Marca</th>
                         <th>Descripción</th>
-                        <th>Vehículos Asignados</th>
+                        <th>Creado</th>
+                        <th>Modificado</th>
                         <th style="text-align: right; width: 140px;">Acciones</th>
                     </tr>
                 </thead>
@@ -255,21 +378,9 @@
 
     <!-- SECCIÓN 3: COLORES -->
     <div id="tabContentColores" class="app-card" style="padding: 1.25rem; display: none;">
-        <div class="card-header-styled space-between">
-            <div class="header-info-group">
-                <div class="card-icon-amber">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
-                    </svg>
-                </div>
-                <div>
-                    <h2 class="card-title-text">Colores de Identificación</h2>
-                    <p class="card-subtitle-text">Colores institucionales y categorías cromáticas de los vehículos</p>
-                </div>
-            </div>
-            <button type="button" class="btn-action-edit" onclick="document.getElementById('btnOpenCreateColor').click();">
-                + Agregar Color
-            </button>
+        <div class="catalogos-list-header">
+            <i class="fa-solid fa-palette"></i>
+            <h2 class="catalogos-list-title">Listado de Colores</h2>
         </div>
 
         <div class="catalogos-table-wrap">
@@ -278,7 +389,8 @@
                     <tr>
                         <th>Color</th>
                         <th>Código HEX</th>
-                        <th>Vehículos Asignados</th>
+                        <th>Creado</th>
+                        <th>Modificado</th>
                         <th style="text-align: right; width: 140px;">Acciones</th>
                     </tr>
                 </thead>
@@ -290,22 +402,9 @@
 
     <!-- SECCIÓN 4: TIPOS DE VEHÍCULO -->
     <div id="tabContentTipos" class="app-card" style="padding: 1.25rem; display: none;">
-        <div class="card-header-styled space-between">
-            <div class="header-info-group">
-                <div class="card-icon-amber">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z" />
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0" />
-                    </svg>
-                </div>
-                <div>
-                    <h2 class="card-title-text">Tipos de Vehículo Registrados</h2>
-                    <p class="card-subtitle-text">Clasificación operativa y funcional de las unidades de la flota</p>
-                </div>
-            </div>
-            <button type="button" class="btn-action-edit" onclick="document.getElementById('btnOpenCreateTipo').click();">
-                + Agregar Tipo
-            </button>
+        <div class="catalogos-list-header">
+            <i class="fa-solid fa-truck"></i>
+            <h2 class="catalogos-list-title">Listado de Tipos</h2>
         </div>
 
         <div class="catalogos-table-wrap">
@@ -314,7 +413,8 @@
                     <tr>
                         <th>Tipo de Vehículo</th>
                         <th>Descripción</th>
-                        <th>Vehículos Asignados</th>
+                        <th>Creado</th>
+                        <th>Modificado</th>
                         <th style="text-align: right; width: 140px;">Acciones</th>
                     </tr>
                 </thead>
@@ -600,8 +700,8 @@
             { data: 'nombre', name: 'nombre' },
             { data: 'pais', name: 'pais' },
             { data: 'descripcion', name: 'descripcion' },
-            { data: 'modelos_count', name: 'modelos_count', searchable: false },
-            { data: 'vehiculos_count', name: 'vehiculos_count', searchable: false },
+            { data: 'created_at', name: 'created_at'},
+            { data: 'updated_at', name: 'updated_at'},
             { data: 'acciones', name: 'acciones', orderable: false, searchable: false, className: 'text-right' }
         ],
         language: dataTableSpanish,
@@ -618,7 +718,8 @@
             { data: 'nombre', name: 'nombre' },
             { data: 'marca_badge', name: 'marca' },
             { data: 'descripcion', name: 'descripcion' },
-            { data: 'vehiculos_count', name: 'vehiculos_count', searchable: false },
+            { data: 'created_at', name: 'created_at'},
+            { data: 'updated_at', name: 'updated_at'},
             { data: 'acciones', name: 'acciones', orderable: false, searchable: false, className: 'text-right' }
         ],
         language: dataTableSpanish,
@@ -634,7 +735,8 @@
         columns: [
             { data: 'color_preview', name: 'nombre' },
             { data: 'hex', name: 'hex' },
-            { data: 'vehiculos_count', name: 'vehiculos_count', searchable: false },
+            { data: 'created_at', name: 'created_at'},
+            { data: 'updated_at', name: 'updated_at'},
             { data: 'acciones', name: 'acciones', orderable: false, searchable: false, className: 'text-right' }
         ],
         language: dataTableSpanish,
@@ -650,7 +752,8 @@
         columns: [
             { data: 'nombre', name: 'nombre' },
             { data: 'descripcion', name: 'descripcion' },
-            { data: 'vehiculos_count', name: 'vehiculos_count', searchable: false },
+            { data: 'created_at', name: 'created_at'},
+            { data: 'updated_at', name: 'updated_at'},
             { data: 'acciones', name: 'acciones', orderable: false, searchable: false, className: 'text-right' }
         ],
         language: dataTableSpanish,
@@ -1126,5 +1229,21 @@
             }
         });
     });
+
+    (function () {
+        const btn = document.getElementById('catalogosInfoBtn');
+        const pop = document.getElementById('catalogosInfoPopover');
+        if (!btn || !pop) return;
+        const setOpen = (open) => {
+            pop.classList.toggle('is-open', open);
+            btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        };
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            setOpen(!pop.classList.contains('is-open'));
+        });
+        document.addEventListener('click', (e) => { if (!pop.contains(e.target)) setOpen(false); });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
+    })();
 </script>
 @endpush

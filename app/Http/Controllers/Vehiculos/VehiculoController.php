@@ -78,8 +78,10 @@ class VehiculoController extends Controller
                 $showUrl = route('vehiculos.show', $v);
 
                 return '<div style="display: inline-flex; gap: 0.4rem; justify-content: flex-end;">
-                    <a href="'.$showUrl.'" class="btn-action-edit" style="text-decoration: none;">Ver Detalle</a>
-                    <button type="button" class="btn-action-delete" onclick="eliminarVehiculoSweetAlert('.$v->id.', \''.addslashes($v->placa).'\')">Eliminar</button>
+                    <a href="'.$showUrl.'" class="btn-action-edit" style="text-decoration: none;">
+                    </a>
+                    <button type="button" class="btn-action-delete" onclick="eliminarVehiculoSweetAlert('.$v->id.', \''.addslashes($v->placa).'\')">
+                    </button>
                 </div>';
             })
             ->rawColumns(['foto_html', 'codigo', 'placa', 'modelo_nombre', 'color_badge', 'estado_badge', 'acciones'])
@@ -88,25 +90,27 @@ class VehiculoController extends Controller
 
     public function index(Request $request): View|JsonResponse
     {
-        $query = Vehiculo::with(['imagenes', 'modeloRelacion', 'colorRelacion', 'tipoRelacion']);
+        $query = Vehiculo::with(['imagenes', 'modeloRelacion.marca', 'colorRelacion', 'tipoRelacion']);
 
         if ($request->filled('estado') && $request->estado !== 'Todos') {
             $query->where('estado', $request->estado);
         }
 
         if ($request->filled('buscar')) {
-            $buscar = trim($request->buscar);
-            $query->where(function ($q) use ($buscar): void {
-                $q->where('placa', 'like', "%{$buscar}%")
-                    ->orWhere('modelo', 'like', "%{$buscar}%")
-                    ->orWhere('codigo', 'like', "%{$buscar}%")
-                    ->orWhere('color', 'like', "%{$buscar}%")
-                    ->orWhere('tipo', 'like', "%{$buscar}%")
-                    ->orWhereHas('modeloRelacion', function ($mq) use ($buscar): void {
-                        $mq->where('nombre', 'like', "%{$buscar}%");
+            $like = '%'.mb_strtolower(trim($request->buscar)).'%';
+
+            $query->where(function ($q) use ($like): void {
+                $q->whereRaw('LOWER(placa) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(modelo) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(codigo) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(color) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(tipo) LIKE ?', [$like])
+                    ->orWhereHas('modeloRelacion', function ($mq) use ($like): void {
+                        $mq->whereRaw('LOWER(nombre) LIKE ?', [$like])
+                            ->orWhereRaw('LOWER(marca) LIKE ?', [$like]);
                     })
-                    ->orWhereHas('tipoRelacion', function ($tq) use ($buscar): void {
-                        $tq->where('nombre', 'like', "%{$buscar}%");
+                    ->orWhereHas('tipoRelacion', function ($tq) use ($like): void {
+                        $tq->whereRaw('LOWER(nombre) LIKE ?', [$like]);
                     });
             });
         }

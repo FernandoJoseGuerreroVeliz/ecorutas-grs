@@ -26,16 +26,19 @@ class ModeloController extends Controller
             ->editColumn('descripcion', function (Modelo $m) {
                 return '<span style="color: #7A7A5C;">'.e($m->descripcion ?? 'Sin descripción adicional').'</span>';
             })
-            ->addColumn('vehiculos_count', function (Modelo $m) {
-                return '<span class="badge-count-pill">'.$m->vehiculos_count.' vehículos</span>';
+            ->addColumn('created_at', function (Modelo $m) {
+                return $m->created_at->format('d/m/Y H:i');
+            })
+            ->addColumn('updated_at', function (Modelo $m) {
+                return $m->updated_at->format('d/m/Y H:i');
             })
             ->addColumn('acciones', function (Modelo $m) {
                 return '<div style="display: inline-flex; gap: 0.4rem; justify-content: flex-end;">
-                    <button type="button" class="btn-action-edit" onclick="editarModeloModal(this)" data-id="'.$m->id.'" data-nombre="'.e($m->nombre).'" data-marca-id="'.e($m->marca_id ?? '').'" data-marca-nombre="'.e($m->marca ?? '').'" data-descripcion="'.e($m->descripcion ?? '').'">Editar</button>
-                    <button type="button" class="btn-action-delete" onclick="eliminarModelo('.$m->id.', \''.addslashes($m->nombre).'\')">Eliminar</button>
+                    <button type="button" class="btn-action-edit" onclick="editarModeloModal(this)" data-id="'.$m->id.'" data-nombre="'.e($m->nombre).'" data-marca-id="'.e($m->marca_id ?? '').'" data-marca-nombre="'.e($m->marca ?? '').'" data-descripcion="'.e($m->descripcion ?? '').'"></button>
+                    <button type="button" class="btn-action-delete" onclick="eliminarModelo('.$m->id.', \''.addslashes($m->nombre).'\')"></button>
                 </div>';
             })
-            ->rawColumns(['nombre', 'marca_badge', 'descripcion', 'vehiculos_count', 'acciones'])
+            ->rawColumns(['nombre', 'marca_badge', 'descripcion', 'created_at', 'updated_at', 'acciones'])
             ->make(true);
     }
 
