@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Personal;
 use App\Http\Controllers\Controller;
 use App\Models\Personal;
 use App\Models\TipoPersonal;
+use App\Services\SupabaseStorageService;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -15,6 +16,10 @@ use Yajra\DataTables\Facades\DataTables;
 
 class PersonalController extends Controller
 {
+    public function __construct(
+        protected SupabaseStorageService $storage
+    ) {}
+
     public function index(Request $request): View
     {
         $tipos = TipoPersonal::orderBy('nombre')->get();
@@ -58,13 +63,10 @@ class PersonalController extends Controller
 
         return DataTables::of($query)
             ->addColumn('foto_html', function (Personal $p) {
-                if ($p->foto) {
-                    return '<img src="' . e($p->foto_url) . '" alt="' . e($p->nombres) . '" style="width: 36px; height: 36px; object-fit: cover; border-radius: 50%; border: 1px solid #d5e0cd; background: #f8fafc;">';
-                }
+                $fotoUrl = e($p->foto_url);
+                $defaultUrl = e('https://ui-avatars.com/api/?name='.urlencode($p->nombre_completo ?: 'Usuario').'&background=2d3b23&color=ffffff&size=200');
 
-                $iniciales = mb_strtoupper(mb_substr($p->nombres, 0, 1) . mb_substr($p->apellidos, 0, 1));
-
-                return '<div style="width: 36px; height: 36px; border-radius: 50%; background: #6B8F47; color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 700;">' . e($iniciales) . '</div>';
+                return '<img src="'.$fotoUrl.'" alt="'.e($p->nombre_completo).'" style="width: 36px; height: 36px; object-fit: cover; border-radius: 50%; border: 1px solid #d5e0cd; background: #f8fafc;" onerror="this.onerror=null;this.src=\''.$defaultUrl.'\';">';
             })
             ->editColumn('dni', function (Personal $p) {
                 return '<span style="font-family: monospace; font-weight: 700; color: #1e293b;">' . e($p->dni) . '</span>';
@@ -93,10 +95,10 @@ class PersonalController extends Controller
                 return $p->created_at ? $p->created_at->format('d/m/Y H:i') : '-';
             })
             ->addColumn('acciones', function (Personal $p) {
-                $editBtn = '<button type="button" class="btn-action-edit" title="Editar" onclick="editarPersonal(' . htmlspecialchars(json_encode($p->load('tipoPersonal')), ENT_QUOTES, 'UTF-8') . ')"><i class="fa-solid fa-pen-to-square"></i></button>';
-                $deleteBtn = '<button type="button" class="btn-action-delete" title="Eliminar" onclick="eliminarPersonal(' . $p->id . ', \'' . htmlspecialchars(addslashes($p->nombre_completo), ENT_QUOTES, 'UTF-8') . '\')"><i class="fa-solid fa-trash-can"></i></button>';
+                $editBtn = '<button type="button" class="btn-action-edit" onclick="editarPersonal('.htmlspecialchars(json_encode($p->load('tipoPersonal')), ENT_QUOTES, 'UTF-8').')"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg></button>';
+                $deleteBtn = '<button type="button" class="btn-action-delete" onclick="eliminarPersonal('.$p->id.', \''.addslashes($p->nombre_completo).'\')"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>';
 
-                return '<div style="display: flex; gap: 0.4rem; justify-content: center;">' . $editBtn . $deleteBtn . '</div>';
+                return '<div style="display: flex; gap: 0.4rem; justify-content: center;">'.$editBtn.$deleteBtn.'</div>';
             })
             ->rawColumns(['foto_html', 'dni', 'nombre_completo', 'tipo_nombre', 'estado_badge', 'acciones'])
             ->make(true);
@@ -138,10 +140,7 @@ class PersonalController extends Controller
             'licencia.regex' => 'El formato de licencia deber ser 1 letra seguida de 8 números (Ej. Q12345678).',
         ]);
 
-        $fotoPath = null;
-        if ($request->hasFile('foto')) {
-            $fotoPath = $request->file('foto')->store('personal_fotos', 'public');
-        }
+        
 
         $personal = Personal::create([
             'dni' => $validated['dni'],
@@ -155,14 +154,26 @@ class PersonalController extends Controller
             'password' => Hash::make($validated['password']),
             'direccion' => trim($validated['direccion']),
             'licencia' => isset($validated['licencia']) && $validated['licencia'] ? strtoupper(trim($validated['licencia'])) : null,
-            'foto' => $fotoPath,
+            'foto' => null,
         ]);
+
+
+        if ($request->hasFile('foto')) {
+            $fotoPath = $this->storage->upload(
+                $request->file('foto'),
+                'personal',
+                'personal',
+                'personal_'.$personal->id
+            );
+            $personal->update(['foto' => $fotoPath]);
+        }
 
         return response()->json([
             'success' => true,
             'message' => 'Colaborador registrado correctamente.',
             'data' => $personal->load('tipoPersonal'),
         ]);
+
     }
 
     public function show(Personal $personal): JsonResponse
@@ -173,18 +184,19 @@ class PersonalController extends Controller
         ]);
     }
 
+
     public function update(Request $request, Personal $personal): JsonResponse
     {
         $maxFechaNacimiento = Carbon::now()->subYears(18)->format('Y-m-d');
 
         $validated = $request->validate([
-            'dni' => 'required|digits:8|unique:personals,dni,' . $personal->id,
+            'dni' => 'required|digits:8|unique:personals,dni,'.$personal->id,
             'tipo_personal_id' => 'required|exists:tipos_personal,id',
             'nombres' => 'required|string|max:100',
             'apellidos' => 'required|string|max:100',
-            'fecha_nacimiento' => 'required|date|before_or_equal:' . $maxFechaNacimiento,
+            'fecha_nacimiento' => 'required|date|before_or_equal:'.$maxFechaNacimiento,
             'telefono' => 'nullable|string|max:20',
-            'email' => 'required|email|max:150|unique:personals,email,' . $personal->id,
+            'email' => 'required|email|max:150|unique:personals,email,'.$personal->id,
             'estado' => 'required|in:Activo,Inactivo',
             'password' => 'nullable|string|min:6',
             'direccion' => 'required|string|min:10|max:500',
@@ -202,10 +214,12 @@ class PersonalController extends Controller
         ]);
 
         if ($request->hasFile('foto')) {
-            if ($personal->foto && Storage::disk('public')->exists($personal->foto)) {
-                Storage::disk('public')->delete($personal->foto);
-            }
-            $personal->foto = $request->file('foto')->store('personal_fotos', 'public');
+            $personal->foto = $this->storage->upload(
+                $request->file('foto'),
+                'personal',
+                'personal',
+                'personal_'.$personal->id
+            );
         }
 
         $personal->dni = $validated['dni'];
@@ -234,8 +248,8 @@ class PersonalController extends Controller
 
     public function destroy(Personal $personal): JsonResponse
     {
-        if ($personal->foto && Storage::disk('public')->exists($personal->foto)) {
-            Storage::disk('public')->delete($personal->foto);
+        if ($personal->foto) {
+            $this->storage->delete($personal->foto);
         }
 
         $personal->delete();
@@ -245,5 +259,6 @@ class PersonalController extends Controller
             'message' => 'Colaborador eliminado correctamente.',
         ]);
     }
+
 }
 

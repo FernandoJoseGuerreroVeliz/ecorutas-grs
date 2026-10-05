@@ -59,14 +59,20 @@ class Personal extends Model
 
     public function getFotoUrlAttribute(): string
     {
+        $version = $this->updated_at ? $this->updated_at->timestamp : time();
+
         if ($this->foto) {
             if (str_starts_with($this->foto, 'http://') || str_starts_with($this->foto, 'https://')) {
-                return $this->foto;
+                return "{$this->foto}?v={$version}";
             }
-            return asset('storage/' . $this->foto);
+            if (file_exists(public_path('storage/' . $this->foto))) {
+                return asset('storage/' . $this->foto) . "?v={$version}";
+            }
+            return "{$this->foto}?v={$version}";
         }
 
-        return asset('storage/images/default-avatar.png');
+        $name = urlencode($this->nombre_completo ?: 'Usuario');
+        return "https://ui-avatars.com/api/?name={$name}&background=2d3b23&color=ffffff&size=200";
     }
 }
 
