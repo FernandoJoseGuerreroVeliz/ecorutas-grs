@@ -24,8 +24,8 @@ class AsistenciaController extends Controller
     {
         $query = Asistencia::with(['personal.tipoPersonal'])->select('asistencias.*');
 
-        // Rango de fechas (por defecto: desde el primer día del mes hasta hoy)
-        $fechaInicio = $request->filled('fecha_inicio') ? $request->fecha_inicio : Carbon::now()->startOfMonth()->format('Y-m-d');
+        // Rango de fechas (por defecto: fecha actual / hoy)
+        $fechaInicio = $request->filled('fecha_inicio') ? $request->fecha_inicio : Carbon::today()->format('Y-m-d');
         $fechaFin = $request->filled('fecha_fin') ? $request->fecha_fin : Carbon::today()->format('Y-m-d');
 
         $query->whereBetween('fecha', [$fechaInicio, $fechaFin]);

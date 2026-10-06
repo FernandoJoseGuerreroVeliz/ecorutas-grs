@@ -146,11 +146,11 @@
             <div class="toolbar-filters">
                 <div class="toolbar-filter">
                     <label for="filterFechaInicio">Desde:</label>
-                    <input type="date" id="filterFechaInicio" class="toolbar-select" style="min-width: 150px;" value="{{ now()->startOfMonth()->format('Y-m-d') }}" max="{{ now()->format('Y-m-d') }}">
+                    <input type="date" id="filterFechaInicio" class="toolbar-select" style="min-width: 150px;" value="{{ now()->format('Y-m-d') }}" max="{{ now()->format('Y-m-d') }}">
                 </div>
                 <div class="toolbar-filter">
                     <label for="filterFechaFin">Hasta:</label>
-                    <input type="date" id="filterFechaFin" class="toolbar-select" style="min-width: 150px;" value="{{ now()->format('Y-m-d') }}" min="{{ now()->startOfMonth()->format('Y-m-d') }}">
+                    <input type="date" id="filterFechaFin" class="toolbar-select" style="min-width: 150px;" value="{{ now()->format('Y-m-d') }}">
                 </div>
             </div>
         </div>
