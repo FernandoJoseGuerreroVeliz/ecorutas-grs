@@ -32,6 +32,11 @@ class Personal extends Model
         'password' => 'hashed',
     ];
 
+    protected $appends = [
+        'nombre_completo',
+        'foto_url',
+    ];
+
     public function tipoPersonal()
     {
         return $this->belongsTo(TipoPersonal::class, 'tipo_personal_id');

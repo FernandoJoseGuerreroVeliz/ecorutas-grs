@@ -254,7 +254,7 @@
                 ]);
                 $personalJs['foto_url'] = $personal->foto_url;
             @endphp
-            <div class="item-card">
+            <div class="item-card" id="personal-card-{{ $personal->id }}" data-id="{{ $personal->id }}">
                 <div class="personal-card-main">
                     <div class="personal-avatar">
                         @if ($personal->foto)
@@ -690,6 +690,86 @@
         }
     }
 
+    function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+
+    function getIniciales(nombres, apellidos) {
+        const n = (nombres || '').trim();
+        const a = (apellidos || '').trim();
+        const i1 = n ? n.charAt(0).toUpperCase() : '';
+        const i2 = a ? a.charAt(0).toUpperCase() : '';
+        return (i1 + i2) || 'U';
+    }
+
+    function renderPersonalCardHtml(personal) {
+        const nombreCompleto = ((personal.nombres || '') + ' ' + (personal.apellidos || '')).trim();
+        const iniciales = getIniciales(personal.nombres, personal.apellidos);
+        const badgeEstadoClass = personal.estado === 'Activo' ? 'badge-estado-activo' : 'badge-estado-inactivo';
+        const licenciaText = personal.licencia ? personal.licencia : 'No aplica';
+        const tipoNombre = (personal.tipo_personal && personal.tipo_personal.nombre)
+            ? personal.tipo_personal.nombre
+            : (personal.tipoPersonal ? personal.tipoPersonal.nombre : 'N/A');
+
+        const avatarSrc = personal.foto_url || personal.foto;
+        const avatarInner = (personal.foto || personal.foto_url)
+            ? `<img src="${escapeHtml(avatarSrc)}" alt="${escapeHtml(nombreCompleto)}">`
+            : escapeHtml(iniciales);
+
+        const personalJs = {
+            id: personal.id,
+            dni: personal.dni,
+            tipo_personal_id: personal.tipo_personal_id,
+            nombres: personal.nombres,
+            apellidos: personal.apellidos,
+            fecha_nacimiento: personal.fecha_nacimiento,
+            telefono: personal.telefono,
+            email: personal.email,
+            estado: personal.estado,
+            direccion: personal.direccion,
+            licencia: personal.licencia,
+            foto: personal.foto,
+            foto_url: personal.foto_url
+        };
+
+        return `
+            <div class="item-card" id="personal-card-${personal.id}" data-id="${personal.id}">
+                <div class="personal-card-main">
+                    <div class="personal-avatar">
+                        ${avatarInner}
+                    </div>
+
+                    <div class="personal-card-info">
+                        <div class="personal-card-top">
+                            <h3 class="personal-card-name" title="${escapeHtml(nombreCompleto)}">${escapeHtml(nombreCompleto)}</h3>
+                            <span class="badge-estado ${badgeEstadoClass}">${escapeHtml(personal.estado)}</span>
+                        </div>
+                        <p class="personal-card-email"><i class="fa-regular fa-envelope"></i> ${escapeHtml(personal.email)}</p>
+                        <p class="personal-card-meta">DNI: ${escapeHtml(personal.dni)} • Licencia: ${escapeHtml(licenciaText)}</p>
+                        <span class="badge-tipo-personal">${escapeHtml(tipoNombre)}</span>
+                    </div>
+                </div>
+
+                <div class="item-card-footer">
+                    <button type="button" class="btn-action-edit btn-edit-personal" data-personal='${escapeHtml(JSON.stringify(personalJs))}'>
+                        <i class="fa-solid fa-pen-to-square"></i>
+                        <span>Editar</span>
+                    </button>
+                    <button type="button" class="btn-action-delete btn-delete-personal" data-id="${personal.id}" data-nombre="${escapeHtml(nombreCompleto)}">
+                        <i class="fa-solid fa-trash-can"></i>
+                        <span>Eliminar</span>
+                    </button>
+                </div>
+            </div>
+        `;
+    }
+
     function editarPersonal(personal) {
         limpiarErrores();
         $('#personal_id').val(personal.id);
@@ -715,7 +795,7 @@
         const fotoUrl = personal.foto_url || personal.foto;
         if (fotoUrl) {
             let src = fotoUrl;
-            if (!src.startsWith('http')) {
+            if (!src.startsWith('http') && !src.startsWith('/') && !src.startsWith('data:')) {
                 src = `{{ asset('storage') }}/${src}`;
             }
             $('#photoPreview').attr('src', src).show();
@@ -748,8 +828,23 @@
                 headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') },
                 success: function (res) {
                     if (res.success) {
-                        Swal.fire({ icon: 'success', title: 'Eliminado', text: res.message, timer: 1500, showConfirmButton: false })
-                            .then(() => window.location.reload());
+                        Swal.fire({ icon: 'success', title: 'Eliminado', text: res.message, timer: 1500, showConfirmButton: false });
+
+                        $(`#personal-card-${id}`).fadeOut(300, function() {
+                            $(this).remove();
+                            if ($('#personalCardsGrid .item-card').length === 0) {
+                                $('#personalCardsGrid').html(`
+                                    <div class="vehiculos-empty-state">
+                                        <h3 class="vehiculos-empty-title">No se encontraron colaboradores</h3>
+                                        <p class="vehiculos-empty-desc">Pruebe con otro término de búsqueda o cambie los filtros.</p>
+                                    </div>
+                                `);
+                            }
+                        });
+
+                        if (personalTable) {
+                            personalTable.ajax.reload(null, false);
+                        }
                     }
                 },
                 error: function (xhr) {
@@ -762,7 +857,10 @@
 
     $(document).ready(function () {
         $(document).on('click', '.btn-edit-personal', function () {
-            const personalData = $(this).data('personal');
+            let personalData = $(this).data('personal');
+            if (typeof personalData === 'string') {
+                try { personalData = JSON.parse(personalData); } catch (e) {}
+            }
             editarPersonal(personalData);
         });
 
@@ -838,8 +936,22 @@
                 success: function (res) {
                     if (res.success) {
                         closeModalPersonal();
-                        Swal.fire({ icon: 'success', title: 'Guardado', text: res.message, timer: 1500, showConfirmButton: false })
-                            .then(() => window.location.reload());
+                        Swal.fire({ icon: 'success', title: 'Guardado', text: res.message, timer: 1500, showConfirmButton: false });
+
+                        const pData = res.data;
+                        if (pData) {
+                            const existingCard = $(`#personal-card-${pData.id}`);
+                            if (existingCard.length) {
+                                existingCard.replaceWith(renderPersonalCardHtml(pData));
+                            } else {
+                                $('.vehiculos-empty-state').remove();
+                                $('#personalCardsGrid').prepend(renderPersonalCardHtml(pData));
+                            }
+                        }
+
+                        if (personalTable) {
+                            personalTable.ajax.reload(null, false);
+                        }
                     }
                 },
                 error: function (xhr) {

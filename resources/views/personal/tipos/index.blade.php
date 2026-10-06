@@ -198,8 +198,8 @@
                 <div class="tipo-card-footer">
                     <button
                         type="button"
-                        class="btn-action-edit"
-                        onclick="editarTipo(@json($tipoJs))"
+                        class="btn-action-edit btn-edit-tipo"
+                        data-tipo="{{ json_encode($tipoJs) }}"
                     >
                         <i class="fa-solid fa-pen-to-square"></i>
                         <span>Editar</span>
@@ -212,8 +212,9 @@
                     @else
                         <button
                             type="button"
-                            class="btn-action-delete"
-                            onclick="eliminarTipo({{ $tipo->id }}, @json($tipo->nombre))"
+                            class="btn-action-delete btn-delete-tipo"
+                            data-id="{{ $tipo->id }}"
+                            data-nombre="{{ $tipo->nombre }}"
                         >
                             <i class="fa-solid fa-trash-can"></i>
                             <span>Eliminar</span>
@@ -424,6 +425,16 @@
         openModalTipo();
     }
 
+    function escapeHtml(str) {
+        if (!str) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+
     function eliminarTipo(id, nombre) {
         Swal.fire({
             title: '¿Eliminar tipo de personal?',
@@ -443,8 +454,20 @@
                 headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') },
                 success: function (res) {
                     if (res.success) {
-                        Swal.fire({ icon: 'success', title: 'Eliminado', text: res.message, timer: 1500, showConfirmButton: false })
-                            .then(() => window.location.reload());
+                        Swal.fire({ icon: 'success', title: 'Eliminado', text: res.message, timer: 1500, showConfirmButton: false });
+                        
+                        // Eliminar asíncronamente de la cuadrícula de tarjetas
+                        const $card = $(`.btn-delete-tipo[data-id="${id}"]`).closest('.tipo-card');
+                        $card.fadeOut(300, function() {
+                            $(this).remove();
+                            tipoCards = Array.from(document.querySelectorAll('.tipo-card'));
+                            aplicarBusqueda();
+                        });
+
+                        // Recargar tabla de DataTables si está activa
+                        if (tiposTable) {
+                            tiposTable.ajax.reload(null, false);
+                        }
                     }
                 },
                 error: function (xhr) {
@@ -456,6 +479,17 @@
     }
 
     $(document).ready(function () {
+        $(document).on('click', '.btn-edit-tipo', function () {
+            const tipoData = $(this).data('tipo');
+            editarTipo(tipoData);
+        });
+
+        $(document).on('click', '.btn-delete-tipo', function () {
+            const id = $(this).data('id');
+            const nombre = $(this).data('nombre');
+            eliminarTipo(id, nombre);
+        });
+
         $('#btnOpenCreateTipo').on('click', function () {
             $('#formTipoPersonal')[0].reset();
             $('#tipo_id').val('');
@@ -493,8 +527,70 @@
                 success: function (res) {
                     if (res.success) {
                         closeModalTipo();
-                        Swal.fire({ icon: 'success', title: 'Guardado', text: res.message, timer: 1500, showConfirmButton: false })
-                            .then(() => window.location.reload());
+                        Swal.fire({ icon: 'success', title: 'Guardado', text: res.message, timer: 1500, showConfirmButton: false });
+
+                        const tipo = res.data;
+                        const tipoJs = {
+                            id: tipo.id,
+                            nombre: tipo.nombre,
+                            descripcion: tipo.descripcion || '',
+                            es_protegido: Boolean(tipo.es_protegido)
+                        };
+                        const searchData = (tipo.nombre + ' ' + (tipo.descripcion || '')).toLowerCase();
+
+                        if (id) {
+                            // MODO EDICIÓN ASÍNCRONA: actualizar la tarjeta existente en el DOM
+                            const $card = $(`.btn-edit-tipo`).filter(function() {
+                                const data = $(this).data('tipo');
+                                return data && (data.id == tipo.id);
+                            }).closest('.tipo-card');
+
+                            if ($card.length) {
+                                $card.attr('data-search', searchData);
+                                $card.find('.tipo-card-title').text(tipo.nombre);
+                                $card.find('.tipo-card-desc').text(tipo.descripcion || 'Sin descripción');
+                                $card.find('.btn-edit-tipo').data('tipo', tipoJs);
+                                $card.find('.btn-delete-tipo').attr('data-nombre', tipo.nombre);
+                            }
+                        } else {
+                            // MODO CREACIÓN ASÍNCRONA: insertar la nueva tarjeta en el DOM sin recargar
+                            const newCardHtml = `
+                                <div class="tipo-card" data-search="${searchData}">
+                                    <div class="tipo-card-body">
+                                        <div class="tipo-card-top">
+                                            <div class="tipo-card-icon"><i class="fa-solid fa-id-badge"></i></div>
+                                        </div>
+                                        <h3 class="tipo-card-title">${escapeHtml(tipo.nombre)}</h3>
+                                        <p class="tipo-card-desc">${escapeHtml(tipo.descripcion || 'Sin descripción')}</p>
+                                        <div class="tipo-card-meta">
+                                            <i class="fa-solid fa-users"></i>
+                                            <span>0 colaboradores</span>
+                                        </div>
+                                    </div>
+                                    <div class="tipo-card-footer">
+                                        <button type="button" class="btn-action-edit btn-edit-tipo" data-tipo='${JSON.stringify(tipoJs)}'>
+                                            <i class="fa-solid fa-pen-to-square"></i>
+                                            <span>Editar</span>
+                                        </button>
+                                        <button type="button" class="btn-action-delete btn-delete-tipo" data-id="${tipo.id}" data-nombre="${escapeHtml(tipo.nombre)}">
+                                            <i class="fa-solid fa-trash-can"></i>
+                                            <span>Eliminar</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            `;
+                            $('#tiposCardsGrid .vehiculos-empty-state').remove();
+                            $('#tiposCardsGrid').prepend(newCardHtml);
+                        }
+
+                        // Actualizar la lista de tarjetas para la búsqueda
+                        tipoCards = Array.from(document.querySelectorAll('.tipo-card'));
+                        aplicarBusqueda();
+
+                        // Recargar tabla de DataTables si está activa
+                        if (tiposTable) {
+                            tiposTable.ajax.reload(null, false);
+                        }
                     }
                 },
                 error: function (xhr) {
