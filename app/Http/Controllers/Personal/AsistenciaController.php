@@ -116,7 +116,13 @@ class AsistenciaController extends Controller
             ->get();
 
         $count = $registros->count();
-        $siguienteTipo = ($count % 2 === 0) ? 'Entrada' : 'Salida';
+        if ($count === 0) {
+            $siguienteTipo = 'Entrada';
+        } elseif ($count === 1) {
+            $siguienteTipo = 'Salida';
+        } else {
+            $siguienteTipo = 'Completado';
+        }
 
         $horaActual = Carbon::now();
 
@@ -155,6 +161,44 @@ class AsistenciaController extends Controller
             'estado.in' => 'El estado debe ser Presente o Ausente.',
         ]);
 
+        $fechaFmt = Carbon::parse($validated['fecha'])->format('Y-m-d');
+        $existentes = Asistencia::where('personal_id', $validated['personal_id'])
+            ->where('fecha', $fechaFmt)
+            ->get();
+
+        $count = $existentes->count();
+
+        // Regla: En 1 día solo se permite 1 Entrada y 1 Salida (máximo 2 registros)
+        if ($count >= 2) {
+            return response()->json([
+                'success' => false,
+                'message' => 'El colaborador ya completó sus 2 marcaciones (Entrada y Salida) para el día ' . Carbon::parse($fechaFmt)->format('d/m/Y') . '. No se permiten más registros en un mismo día.',
+            ], 422);
+        }
+
+        if ($count === 0 && $validated['tipo'] !== 'Entrada') {
+            return response()->json([
+                'success' => false,
+                'message' => 'El primer registro del día para el colaborador debe ser una Entrada.',
+            ], 422);
+        }
+
+        if ($count === 1) {
+            $primerRegistro = $existentes->first();
+            if ($primerRegistro->tipo === 'Entrada' && $validated['tipo'] === 'Entrada') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'El colaborador ya cuenta con una Entrada registrada el día ' . Carbon::parse($fechaFmt)->format('d/m/Y') . '. La siguiente marcación debe ser Salida.',
+                ], 422);
+            }
+            if ($primerRegistro->tipo === 'Salida' && $validated['tipo'] === 'Salida') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'El colaborador ya cuenta con una Salida registrada el día ' . Carbon::parse($fechaFmt)->format('d/m/Y') . '.',
+                ], 422);
+            }
+        }
+
         $asistencia = Asistencia::create([
             'personal_id' => $validated['personal_id'],
             'fecha' => $validated['fecha'],
@@ -185,6 +229,29 @@ class AsistenciaController extends Controller
             'tipo.in' => 'El tipo debe ser Entrada o Salida.',
             'estado.in' => 'El estado debe ser Presente o Ausente.',
         ]);
+
+        $fechaFmt = Carbon::parse($validated['fecha'])->format('Y-m-d');
+        $existentes = Asistencia::where('personal_id', $asistencia->personal_id)
+            ->where('fecha', $fechaFmt)
+            ->where('id', '!=', $asistencia->id)
+            ->get();
+
+        if ($existentes->count() >= 2) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Ya existen 2 registros de asistencia para este colaborador en la fecha seleccionada.',
+            ], 422);
+        }
+
+        if ($existentes->count() === 1) {
+            $otro = $existentes->first();
+            if ($otro->tipo === $validated['tipo']) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Ya existe un registro de ' . $validated['tipo'] . ' para este colaborador en la fecha seleccionada.',
+                ], 422);
+            }
+        }
 
         $asistencia->fecha = $validated['fecha'];
         $asistencia->hora = $validated['hora'];
@@ -239,9 +306,17 @@ class AsistenciaController extends Controller
         $hoy = $ahora->format('Y-m-d');
         $horaStr = $ahora->format('H:i:s');
 
-        // Alternancia automática Entrada / Salida
-        $countDia = Asistencia::where('personal_id', $personal->id)->where('fecha', $hoy)->count();
-        $tipoCalculado = ($countDia % 2 === 0) ? 'Entrada' : 'Salida';
+        $existentes = Asistencia::where('personal_id', $personal->id)->where('fecha', $hoy)->get();
+        $countDia = $existentes->count();
+
+        if ($countDia >= 2) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Hola ' . $personal->nombres . ', ya registraste tu Entrada y Salida de hoy (' . $ahora->format('d/m/Y') . '). No se permiten más de 2 marcaciones al día.',
+            ], 422);
+        }
+
+        $tipoCalculado = ($countDia === 0) ? 'Entrada' : 'Salida';
         $turnoCalculado = $this->calcularTurnoPorHora($ahora);
 
         $asistencia = Asistencia::create([

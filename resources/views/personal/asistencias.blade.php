@@ -367,24 +367,32 @@
 
                 if (res.registros_count === 0) {
                     $('#cardRegistrosText').text('No hay registros para este día.');
-                    textoAlerta = 'Primer registro del día: se sugiere ENTRADA';
+                    textoAlerta = 'Primer registro del día: se selecciona automáticamente ENTRADA';
+                } else if (res.registros_count === 1) {
+                    $('#cardRegistrosText').text('Hay 1 registro de Entrada para este día.');
+                    textoAlerta = 'Entrada abierta detectada: se selecciona automáticamente SALIDA';
                 } else {
-                    $('#cardRegistrosText').text(`Hay ${res.registros_count} registro(s) para este día.`);
-                    textoAlerta = siguiente === 'Salida'
-                        ? 'Hay una entrada abierta: se sugiere SALIDA'
-                        : 'El último registro está cerrado: se sugiere ENTRADA';
+                    $('#cardRegistrosText').text(`El colaborador ya completó sus ${res.registros_count} marcaciones (Entrada y Salida) de este día.`);
+                    textoAlerta = 'Marcaciones del día completadas (Entrada y Salida)';
                 }
 
                 $('#cardBadgeAlert')
                     .toggleClass('colaborador-alert-salida', siguiente === 'Salida')
-                    .toggleClass('colaborador-alert-entrada', siguiente !== 'Salida')
+                    .toggleClass('colaborador-alert-entrada', siguiente === 'Entrada')
                     .toggle(autocompletar);
                 $('#cardBadgeAlertText').text(textoAlerta);
 
                 if (autocompletar) {
-                    $('#tipo').val(siguiente);
-                    $('#tipoHelpText').html('<i class="fa-solid fa-lightbulb"></i> Sugerido: ' + siguiente.toUpperCase() + '. Puede cambiarlo si lo necesita.');
+                    if (siguiente === 'Completado') {
+                        $('#btnSaveAsistencia').prop('disabled', true);
+                        $('#tipoHelpText').html('<span style="color: #ef4444; font-weight: 700;"><i class="fa-solid fa-triangle-exclamation"></i> Ya completó Entrada y Salida hoy.</span>');
+                    } else {
+                        $('#btnSaveAsistencia').prop('disabled', false);
+                        $('#tipo').val(siguiente);
+                        $('#tipoHelpText').html('<i class="fa-solid fa-circle-check"></i> Tipo seleccionado automáticamente: <strong>' + siguiente.toUpperCase() + '</strong>.');
+                    }
                 } else {
+                    $('#btnSaveAsistencia').prop('disabled', false);
                     $('#tipoHelpText').empty();
                 }
 
