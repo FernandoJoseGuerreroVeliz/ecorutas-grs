@@ -6,8 +6,8 @@ RUN npm install
 COPY . .
 RUN npm run build
 
-# Etapa 2: Entorno PHP 8.3 con Apache
-FROM php:8.3-apache
+# Etapa 2: Entorno PHP 8.4 con Apache
+FROM php:8.4-apache
 
 # Dependencias del sistema y extensiones requeridas por Laravel y PostgreSQL
 RUN apt-get update && apt-get install -y --no-install-recommends \
