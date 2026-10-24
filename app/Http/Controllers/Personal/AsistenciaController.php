@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Personal;
 
 use App\Http\Controllers\Controller;
 use App\Models\Asistencia;
+use App\Models\Contrato;
 use App\Models\Personal;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
@@ -16,7 +17,12 @@ class AsistenciaController extends Controller
 {
     public function index(): View
     {
-        $personales = Personal::where('estado', 'Activo')->orderBy('nombres')->get();
+        $personales = Personal::where('estado', 'Activo')
+            ->whereHas('contratoActivo')
+            ->with('contratoActivo')
+            ->orderBy('nombres')
+            ->get();
+
         return view('personal.asistencias', compact('personales'));
     }
 
@@ -162,6 +168,11 @@ class AsistenciaController extends Controller
         ]);
 
         $fechaFmt = Carbon::parse($validated['fecha'])->format('Y-m-d');
+
+        if ($errorContrato = $this->validarContratoVigente((int) $validated['personal_id'], $fechaFmt)) {
+            return $errorContrato;
+        }
+
         $existentes = Asistencia::where('personal_id', $validated['personal_id'])
             ->where('fecha', $fechaFmt)
             ->get();
@@ -231,6 +242,11 @@ class AsistenciaController extends Controller
         ]);
 
         $fechaFmt = Carbon::parse($validated['fecha'])->format('Y-m-d');
+
+        if ($errorContrato = $this->validarContratoVigente((int) $asistencia->personal_id, $fechaFmt)) {
+            return $errorContrato;
+        }
+
         $existentes = Asistencia::where('personal_id', $asistencia->personal_id)
             ->where('fecha', $fechaFmt)
             ->where('id', '!=', $asistencia->id)
@@ -306,6 +322,10 @@ class AsistenciaController extends Controller
         $hoy = $ahora->format('Y-m-d');
         $horaStr = $ahora->format('H:i:s');
 
+        if ($errorContrato = $this->validarContratoVigente((int) $personal->id, $hoy)) {
+            return $errorContrato;
+        }
+
         $existentes = Asistencia::where('personal_id', $personal->id)->where('fecha', $hoy)->get();
         $countDia = $existentes->count();
 
@@ -357,5 +377,34 @@ class AsistenciaController extends Controller
         } else {
             return 'Noche (22:00 - 06:00)';
         }
+    }
+
+    /**
+     * Verifica que el colaborador tenga un contrato activo y vigente para la fecha de la asistencia.
+     */
+    private function validarContratoVigente(int $personalId, string $fecha): ?JsonResponse
+    {
+        $contrato = Contrato::where('personal_id', $personalId)
+            ->where('activo', true)
+            ->first();
+
+        if (!$contrato) {
+            return response()->json([
+                'success' => false,
+                'message' => 'El colaborador no cuenta con un contrato activo registrado. Solo el personal contratado puede marcar asistencia.',
+            ], 422);
+        }
+
+        $inicio = $contrato->fecha_inicio ? $contrato->fecha_inicio->format('Y-m-d') : null;
+        $fin = $contrato->fecha_fin ? $contrato->fecha_fin->format('Y-m-d') : null;
+
+        if (($inicio && $fecha < $inicio) || ($fin && $fecha > $fin)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'El contrato activo del colaborador no se encuentra vigente para la fecha ' . Carbon::parse($fecha)->format('d/m/Y') . '. Solo el personal con contrato vigente puede marcar asistencia.',
+            ], 422);
+        }
+
+        return null;
     }
 }
