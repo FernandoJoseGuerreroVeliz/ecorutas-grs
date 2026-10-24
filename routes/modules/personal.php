@@ -4,6 +4,7 @@ use App\Http\Controllers\Personal\AsistenciaController;
 use App\Http\Controllers\Personal\ContratoController;
 use App\Http\Controllers\Personal\PersonalController;
 use App\Http\Controllers\Personal\TipoPersonalController;
+use App\Http\Controllers\Personal\VacacionController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -46,5 +47,14 @@ Route::prefix('personal')->name('personal.')->group(function () {
     Route::post('/asistencias/marcacion-rapida', [AsistenciaController::class, 'marcacionRapida'])->name('asistencias.marcacion_rapida');
     Route::post('/asistencias/marcacion', [AsistenciaController::class, 'marcacionRapida'])->name('asistencias.marcacion');
     Route::get('/asistencias/registros-dia/{personal}', [AsistenciaController::class, 'registrosDia'])->name('asistencias.registros_dia');
+
+    // 5. Vacaciones
+    Route::get('/vacaciones/index', [VacacionController::class, 'index'])->name('vacaciones.index');
+    Route::get('/vacaciones/data', [VacacionController::class, 'datatable'])->name('vacaciones.data');
+    Route::post('/vacaciones', [VacacionController::class, 'store'])->name('vacaciones.store');
+    Route::put('/vacaciones/{vacacion}', [VacacionController::class, 'update'])->name('vacaciones.update');
+    Route::patch('/vacaciones/{vacacion}/aprobar', [VacacionController::class, 'aprobar'])->name('vacaciones.aprobar');
+    Route::patch('/vacaciones/{vacacion}/rechazar', [VacacionController::class, 'rechazar'])->name('vacaciones.rechazar');
+    Route::delete('/vacaciones/{vacacion}', [VacacionController::class, 'destroy'])->name('vacaciones.destroy');
 });
 

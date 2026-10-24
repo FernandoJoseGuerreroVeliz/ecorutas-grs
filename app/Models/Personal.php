@@ -57,6 +57,23 @@ class Personal extends Model
         return $this->hasMany(Asistencia::class, 'personal_id');
     }
 
+    public function vacaciones()
+    {
+        return $this->hasMany(Vacacion::class, 'personal_id');
+    }
+
+    public function diasVacacionesDisponibles(?int $anio = null): int
+    {
+        $anio = $anio ?: (int) now()->format('Y');
+
+        $diasAprobados = (int) $this->vacaciones()
+            ->where('estado', 'Aprobado')
+            ->whereYear('fecha_inicio', $anio)
+            ->sum('dias_solicitados');
+
+        return max(0, 30 - $diasAprobados);
+    }
+
     public function getNombreCompletoAttribute(): string
     {
         return trim("{$this->nombres} {$this->apellidos}");
