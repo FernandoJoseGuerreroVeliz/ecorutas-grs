@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Programacion;
 
 use App\Http\Controllers\Controller;
+use App\Models\Contrato;
 use App\Models\Feriado;
 use App\Models\GrupoPersonal;
 use App\Models\Personal;
@@ -17,6 +18,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Yajra\DataTables\Facades\DataTables;
 
 /**
@@ -175,6 +177,7 @@ class ProgramacionController extends Controller
             'valido' => $resultado['errores'] === [],
             'errores' => $resultado['errores'],
             'avisos' => $resultado['avisos'],
+            'sugerencias' => $resultado['sugerencias'] ?? [],
             'total_fechas' => count($resultado['fechas']),
         ]);
     }
@@ -185,7 +188,7 @@ class ProgramacionController extends Controller
         $resultado = $this->evaluar($propuesta);
 
         if ($resultado['errores'] !== []) {
-            return $this->respuestaConInconsistencias($resultado['errores']);
+            return $this->respuestaConInconsistencias($resultado['errores'], $resultado['sugerencias'] ?? []);
         }
 
         $programacion = DB::transaction(fn () => $this->crear($propuesta, $grupo));
@@ -208,7 +211,7 @@ class ProgramacionController extends Controller
         $resultado = $this->evaluar($propuesta, $programacion);
 
         if ($resultado['errores'] !== []) {
-            return $this->respuestaConInconsistencias($resultado['errores']);
+            return $this->respuestaConInconsistencias($resultado['errores'], $resultado['sugerencias'] ?? []);
         }
 
         DB::transaction(function () use ($programacion, $propuesta) {
@@ -243,6 +246,7 @@ class ProgramacionController extends Controller
                 'grupo' => $r['grupo']->nombre,
                 'errores' => $r['errores'],
                 'avisos' => $r['avisos'],
+                'sugerencias' => $r['sugerencias'] ?? [],
                 'total_fechas' => count($r['fechas']),
             ], $resultados),
         ]);
@@ -277,8 +281,23 @@ class ProgramacionController extends Controller
             return response()->json(['success' => false, 'message' => 'La programación ya se encuentra finalizada.'], 422);
         }
 
-        $programacion->update(['estado' => 'Finalizada']);
-        $this->registrarHistorial($programacion, 'Finalizada', 'La programación fue marcada como finalizada.');
+        $hoy = Carbon::now()->startOfDay();
+        $fechaInicio = $programacion->fecha_inicio->startOfDay();
+        $fechaFin = $programacion->fecha_fin->startOfDay();
+
+        if ($hoy->lt($fechaFin)) {
+            $nuevaFin = $hoy->gte($fechaInicio) ? $hoy : $fechaInicio;
+            $detalle = "La programación fue marcada como finalizada anticipadamente. Se cerró al {$nuevaFin->format('d/m/Y')}.";
+            $programacion->update([
+                'estado' => 'Finalizada',
+                'fecha_fin' => $nuevaFin->format('Y-m-d'),
+            ]);
+        } else {
+            $detalle = 'La programación fue marcada como finalizada.';
+            $programacion->update(['estado' => 'Finalizada']);
+        }
+
+        $this->registrarHistorial($programacion, 'Finalizada', $detalle);
 
         return response()->json([
             'success' => true,
@@ -423,12 +442,13 @@ class ProgramacionController extends Controller
             $pendientes[] = [
                 'etiqueta' => "el grupo \"{$grupo->nombre}\" de esta programación masiva",
                 'turno' => $grupo->turno,
+                'zona_id' => $grupo->zona_id,
                 'fechas' => $resultado['fechas'],
                 'vehiculo_id' => $grupo->vehiculo_id,
                 'personal_ids' => [$propuesta['conductor_id'], ...$propuesta['ayudantes']],
             ];
 
-            $resultados[] = ['grupo' => $grupo, 'propuesta' => $propuesta] + array_intersect_key($resultado, array_flip(['errores', 'avisos', 'fechas']));
+            $resultados[] = ['grupo' => $grupo, 'propuesta' => $propuesta] + array_intersect_key($resultado, array_flip(['errores', 'avisos', 'sugerencias', 'fechas']));
         }
 
         return $resultados;
@@ -439,13 +459,15 @@ class ProgramacionController extends Controller
      * Los feriados activos no son un error: esas fechas simplemente se omiten.
      *
      * @param  array<string, mixed>  $p
-     * @param  array<int, array{etiqueta: string, turno: string, fechas: array<int, string>, vehiculo_id: int, personal_ids: array<int, int>}>  $pendientes
-     * @return array{errores: array<int, string>, avisos: array<int, string>, fechas: array<int, string>}
+     * @param  array<int, array{etiqueta: string, turno: string, zona_id?: int, fechas: array<int, string>, vehiculo_id: int, personal_ids: array<int, int>}>  $pendientes
+     * @return array{errores: array<int, string>, avisos: array<int, string>, sugerencias: array<int, string>, fechas: array<int, string>}
      */
     private function evaluar(array $p, ?Programacion $excluir = null, array $pendientes = []): array
     {
         $errores = [];
         $avisos = [];
+        $sugerencias = [];
+        $personasConConflicto = [];
 
         $inicio = Carbon::parse($p['fecha_inicio']);
         $fin = Carbon::parse($p['fecha_fin']);
@@ -464,7 +486,7 @@ class ProgramacionController extends Controller
         if ($fechas === []) {
             $errores[] = 'En el rango indicado no hay ninguna fecha programable con los días seleccionados.';
 
-            return ['errores' => $errores, 'avisos' => $avisos, 'fechas' => []];
+            return ['errores' => $errores, 'avisos' => $avisos, 'sugerencias' => [], 'fechas' => []];
         }
 
         $zona = DB::table('zonas')->where('id', $p['zona_id'])->first(['nombre', 'estado']);
@@ -481,12 +503,59 @@ class ProgramacionController extends Controller
         $personal = Personal::with('tipoPersonal:id,nombre')->whereIn('id', $personalIds)->get()->keyBy('id');
 
         foreach ([[$p['conductor_id'], 'Conductor', 'conductor']] as [$id, $tipo, $rol]) {
-            $errores = [...$errores, ...$this->revisarPersonal($personal->get($id), $tipo, $rol)];
+            $errs = $this->revisarPersonal($personal->get($id), $tipo, $rol);
+            if ($errs !== []) {
+                $errores = [...$errores, ...$errs];
+                if ($personal->get($id)) {
+                    $personasConConflicto[$id] = ['personal' => $personal->get($id), 'tipo' => $tipo];
+                }
+            }
         }
         foreach ($p['ayudantes'] as $id) {
-            $errores = [...$errores, ...$this->revisarPersonal($personal->get($id), 'Ayudante', 'ayudante')];
+            $errs = $this->revisarPersonal($personal->get($id), 'Ayudante', 'ayudante');
+            if ($errs !== []) {
+                $errores = [...$errores, ...$errs];
+                if ($personal->get($id)) {
+                    $personasConConflicto[$id] = ['personal' => $personal->get($id), 'tipo' => 'Ayudante'];
+                }
+            }
         }
 
+        // Validación de contratos activos
+        if (Schema::hasTable('contratos')) {
+            $contratos = Contrato::whereIn('personal_id', $personalIds)->where('activo', true)->get()->keyBy('personal_id');
+            foreach ($personalIds as $id) {
+                $colab = $personal->get($id);
+                if (! $colab) {
+                    continue;
+                }
+                $contrato = $contratos->get($id);
+
+                $sinContrato = array_values(array_filter($fechas, function (string $f) use ($contrato) {
+                    if (! $contrato) {
+                        return true;
+                    }
+                    if ($contrato->fecha_inicio && $f < $contrato->fecha_inicio->format('Y-m-d')) {
+                        return true;
+                    }
+                    if ($contrato->fecha_fin && $f > $contrato->fecha_fin->format('Y-m-d')) {
+                        return true;
+                    }
+
+                    return false;
+                }));
+
+                if ($sinContrato !== []) {
+                    $errores[] = "{$colab->nombre_completo}: Empleado no disponible por razones de contrato (afecta {$this->resumirFechas($sinContrato)}).";
+                    $personasConConflicto[$id] = [
+                        'personal' => $colab,
+                        'tipo' => ($id === (int) $p['conductor_id'] ? 'Conductor' : 'Ayudante'),
+                    ];
+                }
+            }
+        }
+
+        // Validación de vacaciones aprobadas
         $vacaciones = Vacacion::where('estado', 'Aprobado')
             ->whereIn('personal_id', $personalIds)
             ->whereDate('fecha_inicio', '<=', $fin->format('Y-m-d'))
@@ -496,15 +565,28 @@ class ProgramacionController extends Controller
         foreach ($vacaciones as $vacacion) {
             $desde = $vacacion->fecha_inicio->format('Y-m-d');
             $hasta = $vacacion->fecha_fin->format('Y-m-d');
+            $afectadas = array_values(array_filter($fechas, fn (string $f) => $f >= $desde && $f <= $hasta));
 
-            if (array_filter($fechas, fn (string $f) => $f >= $desde && $f <= $hasta) !== []) {
-                $errores[] = ($personal->get($vacacion->personal_id)?->nombre_completo ?? 'Un colaborador')
-                    .' tiene vacaciones aprobadas del '.$vacacion->fecha_inicio->format('d/m/Y').' al '.$vacacion->fecha_fin->format('d/m/Y').'.';
+            if ($afectadas !== []) {
+                $colab = $personal->get($vacacion->personal_id);
+                $nombre = $colab?->nombre_completo ?? 'Un colaborador';
+                $periodoVac = $vacacion->fecha_inicio->format('Y-m-d') === $vacacion->fecha_fin->format('Y-m-d')
+                    ? "para la fecha {$vacacion->fecha_inicio->format('d/m/Y')}"
+                    : "del {$vacacion->fecha_inicio->format('d/m/Y')} al {$vacacion->fecha_fin->format('d/m/Y')}";
+
+                $errores[] = "{$nombre}: Tiene vacaciones aprobadas {$periodoVac} (afecta {$this->resumirFechas($afectadas)}).";
+                if ($colab) {
+                    $personasConConflicto[$colab->id] = [
+                        'personal' => $colab,
+                        'tipo' => ($colab->id === (int) $p['conductor_id'] ? 'Conductor' : 'Ayudante'),
+                    ];
+                }
             }
         }
 
+        // Cruce con otras programaciones activas (o finalizadas para fechas coincidentes)
         $ocupados = Programacion::with('ayudantes:id')
-            ->where('estado', 'Programada')
+            ->whereIn('estado', ['Programada', 'Finalizada'])
             ->where('turno', $p['turno'])
             ->when($excluir, fn ($q) => $q->where('id', '!=', $excluir->id))
             ->whereDate('fecha_inicio', '<=', $fin->format('Y-m-d'))
@@ -513,6 +595,7 @@ class ProgramacionController extends Controller
             ->map(fn (Programacion $o) => [
                 'etiqueta' => "la programación {$o->codigo}",
                 'turno' => $o->turno,
+                'zona_id' => $o->zona_id,
                 'fechas' => Programacion::fechasProgramadas($o->fecha_inicio, $o->fecha_fin, $o->dias ?? []),
                 'vehiculo_id' => $o->vehiculo_id,
                 'personal_ids' => [$o->conductor_id, ...$o->ayudantes->pluck('id')->all()],
@@ -532,11 +615,128 @@ class ProgramacionController extends Controller
             }
 
             foreach (array_intersect($personalIds, $otro['personal_ids']) as $id) {
-                $errores[] = ($personal->get($id)?->nombre_completo ?? 'Un colaborador').' ya está asignado a '.$otro['etiqueta']." {$cuando}.";
+                $colab = $personal->get($id);
+                $nombre = $colab?->nombre_completo ?? 'Un colaborador';
+                $errores[] = "{$nombre}: Ya está asignado a {$otro['etiqueta']} {$cuando}.";
+                if ($colab) {
+                    $personasConConflicto[$id] = [
+                        'personal' => $colab,
+                        'tipo' => ($id === (int) $p['conductor_id'] ? 'Conductor' : 'Ayudante'),
+                    ];
+                }
+            }
+
+            if (isset($otro['zona_id']) && $otro['zona_id'] === (int) $p['zona_id'] && $otro['vehiculo_id'] !== (int) $p['vehiculo_id']) {
+                $zonaNombre = $zona->nombre ?? '—';
+                $errores[] = "La zona \"{$zonaNombre}\" ya cuenta con servicio programado en {$otro['etiqueta']} {$cuando}.";
             }
         }
 
-        return ['errores' => array_values(array_unique($errores)), 'avisos' => $avisos, 'fechas' => $fechas];
+        // Generar sugerencias de reemplazo para el personal en conflicto
+        $excluidosDeSugerencia = [...$personalIds];
+        foreach ($personasConConflicto as $info) {
+            $afectado = $info['personal'];
+            $tipo = $info['tipo'];
+            $reemplazo = $this->buscarCandidatoReemplazo($tipo, $fechas, $p['turno'], $excluidosDeSugerencia, $excluir);
+            if ($reemplazo) {
+                $excluidosDeSugerencia[] = $reemplazo->id;
+                $sugerencias[] = "Sugerencia: Reemplazar a {$afectado->nombre_completo} con {$reemplazo->nombre_completo}";
+            }
+        }
+
+        return [
+            'errores' => array_values(array_unique($errores)),
+            'avisos' => $avisos,
+            'sugerencias' => array_values(array_unique($sugerencias)),
+            'fechas' => $fechas,
+        ];
+    }
+
+    /**
+     * Busca un candidato disponible del mismo tipo que no tenga conflictos de vacaciones,
+     * contratos ni programaciones para las fechas y turno indicados.
+     *
+     * @param  array<int, string>  $fechas
+     * @param  array<int, int>  $excluirIds
+     */
+    private function buscarCandidatoReemplazo(string $tipo, array $fechas, string $turno, array $excluirIds, ?Programacion $excluir = null): ?Personal
+    {
+        $candidatos = Personal::where('estado', 'Activo')
+            ->whereHas('tipoPersonal', fn ($q) => $q->where('nombre', $tipo))
+            ->whereNotIn('id', $excluirIds)
+            ->orderBy('nombres')
+            ->get();
+
+        if ($candidatos->isEmpty()) {
+            return null;
+        }
+
+        $inicio = Carbon::parse(min($fechas));
+        $fin = Carbon::parse(max($fechas));
+
+        // Filtrar candidatos con vacaciones aprobadas en las fechas
+        $vacacionadosIds = Vacacion::where('estado', 'Aprobado')
+            ->whereIn('personal_id', $candidatos->pluck('id'))
+            ->whereDate('fecha_inicio', '<=', $fin->format('Y-m-d'))
+            ->whereDate('fecha_fin', '>=', $inicio->format('Y-m-d'))
+            ->get()
+            ->filter(function (Vacacion $v) use ($fechas) {
+                $desde = $v->fecha_inicio->format('Y-m-d');
+                $hasta = $v->fecha_fin->format('Y-m-d');
+
+                return array_filter($fechas, fn ($f) => $f >= $desde && $f <= $hasta) !== [];
+            })
+            ->pluck('personal_id')
+            ->all();
+
+        // Filtrar candidatos con otra programación en el mismo turno y fechas
+        $programadosIds = Programacion::with('ayudantes:id')
+            ->whereIn('estado', ['Programada', 'Finalizada'])
+            ->where('turno', $turno)
+            ->when($excluir, fn ($q) => $q->where('id', '!=', $excluir->id))
+            ->whereDate('fecha_inicio', '<=', $fin->format('Y-m-d'))
+            ->whereDate('fecha_fin', '>=', $inicio->format('Y-m-d'))
+            ->get()
+            ->filter(function (Programacion $prog) use ($fechas) {
+                $fechasProg = Programacion::fechasProgramadas($prog->fecha_inicio, $prog->fecha_fin, $prog->dias ?? []);
+
+                return array_intersect($fechas, $fechasProg) !== [];
+            })
+            ->flatMap(fn (Programacion $prog) => [$prog->conductor_id, ...$prog->ayudantes->pluck('id')->all()])
+            ->all();
+
+        // Verificar contratos vigentes si la tabla existe
+        $contratosValidos = [];
+        if (Schema::hasTable('contratos')) {
+            $contratos = Contrato::whereIn('personal_id', $candidatos->pluck('id'))
+                ->where('activo', true)
+                ->get()
+                ->keyBy('personal_id');
+
+            foreach ($candidatos as $cand) {
+                $c = $contratos->get($cand->id);
+                if (! $c) {
+                    continue;
+                }
+                if ($c->fecha_inicio && min($fechas) < $c->fecha_inicio->format('Y-m-d')) {
+                    continue;
+                }
+                if ($c->fecha_fin && max($fechas) > $c->fecha_fin->format('Y-m-d')) {
+                    continue;
+                }
+                $contratosValidos[$cand->id] = true;
+            }
+        } else {
+            foreach ($candidatos as $cand) {
+                $contratosValidos[$cand->id] = true;
+            }
+        }
+
+        return $candidatos->first(function (Personal $cand) use ($vacacionadosIds, $programadosIds, $contratosValidos) {
+            return ! in_array($cand->id, $vacacionadosIds, true)
+                && ! in_array($cand->id, $programadosIds, true)
+                && isset($contratosValidos[$cand->id]);
+        });
     }
 
     /**
@@ -567,7 +767,7 @@ class ProgramacionController extends Controller
         $primeras = collect($fechas)->take(3)->map(fn (string $f) => Carbon::parse($f)->format('d/m/Y'))->implode(', ');
         $restantes = count($fechas) - 3;
 
-        return $restantes > 0 ? "{$primeras} y {$restantes} más" : $primeras;
+        return $restantes > 0 ? "{$primeras} y {$restantes} días más" : $primeras;
     }
 
     /**
@@ -655,13 +855,15 @@ class ProgramacionController extends Controller
 
     /**
      * @param  array<int, string>  $errores
+     * @param  array<int, string>  $sugerencias
      */
-    private function respuestaConInconsistencias(array $errores): JsonResponse
+    private function respuestaConInconsistencias(array $errores, array $sugerencias = []): JsonResponse
     {
         return response()->json([
             'success' => false,
             'message' => 'Existen inconsistencias. Corríjalas y vuelva a validar la disponibilidad para poder guardar.',
             'errores' => $errores,
+            'sugerencias' => $sugerencias,
         ], 422);
     }
 

@@ -81,20 +81,80 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         /* ---------- Resultado de la validación ---------- */
         .prog-resultado {
             border-radius: 10px;
-            padding: 0.85rem 1.1rem;
-            font-size: 0.82rem;
-            line-height: 1.5;
+            padding: 1.1rem 1.35rem;
+            font-size: 0.85rem;
+            line-height: 1.55;
             display: none;
         }
         .prog-resultado.is-visible { display: block; }
-        .prog-resultado.is-error { background: #fef2f2; border: 1px solid #fecaca; border-left: 4px solid #dc2626; color: #7f1d1d; }
-        .prog-resultado.is-ok { background: #f0fdf4; border: 1px solid #bbf7d0; border-left: 4px solid #16a34a; color: #14532d; }
-        .prog-resultado-title { display: flex; align-items: center; gap: 0.45rem; font-weight: 800; font-size: 0.86rem; margin-bottom: 0.35rem; }
+        .prog-resultado.is-error {
+            background: #dc2626;
+            border: 1px solid #b91c1c;
+            color: #ffffff;
+            box-shadow: 0 4px 14px rgba(220, 38, 38, 0.25);
+        }
+        .prog-resultado.is-error ul {
+            margin: 0;
+            padding-left: 1.35rem;
+            color: #ffffff;
+            list-style-type: disc;
+        }
+        .prog-resultado.is-error li {
+            margin-bottom: 0.35rem;
+            color: #ffffff;
+        }
+        .prog-resultado.is-error .prog-resultado-title {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-weight: 800;
+            font-size: 1rem;
+            margin-bottom: 0.65rem;
+            color: #ffffff;
+        }
+        .prog-resultado.is-ok {
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            border-left: 4px solid #16a34a;
+            color: #14532d;
+        }
+        .prog-resultado.is-ok .prog-resultado-title {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-weight: 800;
+            font-size: 0.95rem;
+            color: #14532d;
+            margin-bottom: 0.4rem;
+        }
         .prog-resultado ul { margin: 0; padding-left: 1.25rem; }
         .prog-resultado li { margin-bottom: 0.2rem; }
-        .prog-aviso { margin-top: 0.6rem; padding-top: 0.5rem; border-top: 1px dashed currentColor; color: #78350f; }
+        .prog-aviso {
+            margin-top: 0.7rem;
+            padding-top: 0.55rem;
+            border-top: 1px dashed rgba(255, 255, 255, 0.35);
+            color: #fef08a;
+        }
+        .prog-resultado.is-ok .prog-aviso {
+            border-top-color: currentColor;
+            color: #78350f;
+        }
         .prog-grupo-resultado { margin-top: 0.7rem; }
         .prog-grupo-resultado:first-of-type { margin-top: 0; }
+        .prog-sugerencias-box {
+            margin-top: 0.85rem;
+            padding-top: 0.65rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.3);
+        }
+        .prog-sugerencias-title {
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+            font-weight: 800;
+            font-size: 0.95rem;
+            margin-bottom: 0.45rem;
+            color: #ffffff;
+        }
 
         .btn-modal-validate {
             display: inline-flex;
@@ -510,7 +570,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         $('#diasSelector').removeClass('is-invalid');
     }
 
-    function mostrarResultado(selector, { valido, errores = [], avisos = [], mensajeOk = '' }) {
+    function mostrarResultado(selector, { valido, errores = [], avisos = [], sugerencias = [], mensajeOk = '' }) {
         const $box = $(selector).removeClass('is-error is-ok').addClass('is-visible');
         let html;
         if (valido) {
@@ -518,10 +578,19 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
             html = `<div class="prog-resultado-title"><i class="fa-solid fa-circle-check"></i><span>${escapeHtml(mensajeOk)}</span></div>`;
         } else {
             $box.addClass('is-error');
-            html = `<div class="prog-resultado-title"><i class="fa-solid fa-triangle-exclamation"></i><span>Se encontraron inconsistencias. Corríjalas y vuelva a validar:</span></div>${listaHtml(errores)}`;
+            html = `<div class="prog-resultado-title"><i class="fa-solid fa-triangle-exclamation"></i><span>Hay errores que corregir</span></div>${listaHtml(errores)}`;
+            if (sugerencias && sugerencias.length) {
+                html += `<div class="prog-sugerencias-box">
+                    <div class="prog-sugerencias-title"><i class="fa-solid fa-lightbulb"></i><span>Sugerencias:</span></div>
+                    ${listaHtml(sugerencias)}
+                </div>`;
+            }
         }
         if (avisos.length) html += `<div class="prog-aviso"><strong>Aviso:</strong>${listaHtml(avisos)}</div>`;
         $box.html(html);
+
+        const el = document.querySelector(selector);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
     function setValidado(validado) {
@@ -628,6 +697,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
                     valido: res.valido,
                     errores: res.errores,
                     avisos: res.avisos,
+                    sugerencias: res.sugerencias || [],
                     mensajeOk: `Disponibilidad confirmada: ${res.total_fechas} fecha(s) a programar. Ya puede guardar.`
                 });
                 $('#btnSaveProgramacion').prop('disabled', !res.valido);
@@ -665,7 +735,11 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
             error: function (xhr) {
                 const json = xhr.responseJSON || {};
                 if (xhr.status === 422 && json.errores) {
-                    mostrarResultado('#resultadoProgramacion', { valido: false, errores: json.errores });
+                    mostrarResultado('#resultadoProgramacion', {
+                        valido: false,
+                        errores: json.errores,
+                        sugerencias: json.sugerencias || []
+                    });
                 } else if (xhr.status === 422) {
                     mostrarErroresCampos(json.errors || {});
                     if (json.message && !json.errors) Swal.fire('Atención', json.message, 'warning');
@@ -697,17 +771,26 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         const $box = $('#resultadoMasiva').removeClass('is-error is-ok').addClass('is-visible is-' + (res.valido ? 'ok' : 'error'));
         const titulo = res.valido
             ? `<div class="prog-resultado-title"><i class="fa-solid fa-circle-check"></i><span>Disponibilidad confirmada para ${res.resultados.length} grupo(s). Ya puede guardar.</span></div>`
-            : '<div class="prog-resultado-title"><i class="fa-solid fa-triangle-exclamation"></i><span>Se encontraron inconsistencias. Corríjalas o quite los grupos con problemas y vuelva a validar:</span></div>';
+            : '<div class="prog-resultado-title"><i class="fa-solid fa-triangle-exclamation"></i><span>Hay errores que corregir en la programación masiva:</span></div>';
 
         const detalle = res.resultados.map((r) => {
             let h = `<div class="prog-grupo-resultado"><strong>${escapeHtml(r.grupo)}</strong> — `;
-            h += r.errores.length ? '<span style="color:#b91c1c;">con inconsistencias</span>' : `${r.total_fechas} fecha(s)`;
+            h += r.errores.length ? '<span style="font-weight:700; color:#ffffff;">con inconsistencias</span>' : `${r.total_fechas} fecha(s)`;
             if (r.errores.length) h += listaHtml(r.errores);
+            if (r.sugerencias && r.sugerencias.length) {
+                h += `<div class="prog-sugerencias-box">
+                    <div class="prog-sugerencias-title"><i class="fa-solid fa-lightbulb"></i><span>Sugerencias:</span></div>
+                    ${listaHtml(r.sugerencias)}
+                </div>`;
+            }
             if (r.avisos.length) h += `<div class="prog-aviso"><strong>Aviso:</strong>${listaHtml(r.avisos)}</div>`;
             return h + '</div>';
         }).join('');
 
         $box.html(titulo + detalle);
+
+        const el = document.getElementById('resultadoMasiva');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
     function validarMasiva() {

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Personal;
 use App\Http\Controllers\Controller;
 use App\Models\Contrato;
 use App\Models\Personal;
+use App\Models\Programacion;
 use App\Models\Vacacion;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
@@ -245,6 +246,31 @@ class VacacionController extends Controller
                 'success' => false,
                 'message' => 'Las fechas de esta solicitud coinciden con otra solicitud ya aprobada para este colaborador.',
             ], 422);
+        }
+
+        if (class_exists(Programacion::class) && \Illuminate\Support\Facades\Schema::hasTable('programaciones')) {
+            $programacionConflicto = Programacion::whereIn('estado', ['Programada', 'En Curso'])
+                ->where(function ($q) use ($personal) {
+                    $q->where('conductor_id', $personal->id)
+                        ->orWhereHas('ayudantes', fn ($sq) => $sq->where('personals.id', $personal->id));
+                })
+                ->whereDate('fecha_inicio', '<=', $vacacion->fecha_fin->format('Y-m-d'))
+                ->whereDate('fecha_fin', '>=', $vacacion->fecha_inicio->format('Y-m-d'))
+                ->get()
+                ->first(function (Programacion $p) use ($vacacion) {
+                    $fechasProg = Programacion::fechasProgramadas($p->fecha_inicio, $p->fecha_fin, $p->dias ?? []);
+                    $desde = $vacacion->fecha_inicio->format('Y-m-d');
+                    $hasta = $vacacion->fecha_fin->format('Y-m-d');
+
+                    return array_filter($fechasProg, fn ($f) => $f >= $desde && $f <= $hasta) !== [];
+                });
+
+            if ($programacionConflicto) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "No se puede aprobar la solicitud: el colaborador {$personal->nombre_completo} está asignado a la programación {$programacionConflicto->codigo} en este rango de fechas. Debe reasignar al colaborador antes de aprobar sus vacaciones.",
+                ], 422);
+            }
         }
 
         $nuevosRestantes = max(0, $diasDisponibles - $vacacion->dias_solicitados);

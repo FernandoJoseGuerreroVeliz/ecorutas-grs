@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Contrato;
 use App\Models\Feriado;
 use App\Models\GrupoPersonal;
 use App\Models\Personal;
@@ -45,6 +46,7 @@ class ProgramacionControllerTest extends TestCase
                 'database/migrations/2026_10_03_182541_add_two_factor_columns_to_users_table.php',
                 'database/migrations/2026_10_04_025614_create_tipos_personal_table.php',
                 'database/migrations/2026_10_04_025625_create_personals_table.php',
+                'database/migrations/2026_10_04_025635_create_contratos_table.php',
                 'database/migrations/2026_10_24_101842_create_feriados_table.php',
                 'database/migrations/2026_10_24_102738_create_grupos_personal_table.php',
                 'database/migrations/2026_10_23_191000_create_vacaciones_table.php',
@@ -79,7 +81,7 @@ class ProgramacionControllerTest extends TestCase
 
     private function crearPersonal(TipoPersonal $tipo, string $estado = 'Activo'): Personal
     {
-        return Personal::create([
+        $personal = Personal::create([
             'dni' => (string) fake()->unique()->numerify('########'),
             'tipo_personal_id' => $tipo->id,
             'nombres' => fake()->firstName(),
@@ -90,6 +92,16 @@ class ProgramacionControllerTest extends TestCase
             'password' => 'password',
             'direccion' => 'Chiclayo',
         ]);
+
+        Contrato::create([
+            'personal_id' => $personal->id,
+            'tipo_contrato' => 'Permanente',
+            'fecha_inicio' => '2020-01-01',
+            'salario' => 2000,
+            'activo' => true,
+        ]);
+
+        return $personal;
     }
 
     private function crearGrupo(string $nombre = 'Grupo Base', string $turno = 'Mañana'): GrupoPersonal
@@ -420,5 +432,89 @@ class ProgramacionControllerTest extends TestCase
 
         $this->assertDatabaseCount('programaciones', 2);
         $this->assertDatabaseCount('programacion_historial', 2);
+    }
+
+    public function test_validar_reports_contract_errors_and_suggests_replacement(): void
+    {
+        $grupo = $this->crearGrupo();
+        // Dejar al conductor sin contrato activo
+        Contrato::where('personal_id', $grupo->conductor_id)->update(['activo' => false]);
+
+        // Crear un conductor alternativo disponible
+        $reemplazo = $this->crearPersonal($this->tipoConductor);
+
+        $res = $this->actingAs($this->usuario)
+            ->postJson(route('programacion.validar'), $this->datosDe($grupo))
+            ->assertOk()
+            ->assertJsonPath('valido', false)
+            ->json();
+
+        $this->assertStringContainsString('Empleado no disponible por razones de contrato', implode(' ', $res['errores']));
+        $this->assertNotEmpty($res['sugerencias']);
+        $this->assertStringContainsString('Sugerencia: Reemplazar a', $res['sugerencias'][0]);
+        $this->assertStringContainsString($reemplazo->nombre_completo, $res['sugerencias'][0]);
+    }
+
+    public function test_validar_suggests_replacement_for_vacation_conflicts(): void
+    {
+        $grupo = $this->crearGrupo();
+        Vacacion::create([
+            'personal_id' => $grupo->conductor_id,
+            'fecha_solicitud' => now()->format('Y-m-d'),
+            'fecha_inicio' => $this->lunes->format('Y-m-d'),
+            'fecha_fin' => $this->lunes->copy()->addDays(6)->format('Y-m-d'),
+            'dias_solicitados' => 7,
+            'estado' => 'Aprobado',
+        ]);
+
+        $reemplazo = $this->crearPersonal($this->tipoConductor);
+
+        $res = $this->actingAs($this->usuario)
+            ->postJson(route('programacion.validar'), $this->datosDe($grupo))
+            ->assertOk()
+            ->assertJsonPath('valido', false)
+            ->json();
+
+        $this->assertStringContainsString('Tiene vacaciones aprobadas', implode(' ', $res['errores']));
+        $this->assertNotEmpty($res['sugerencias']);
+        $this->assertStringContainsString('Sugerencia: Reemplazar a', $res['sugerencias'][0]);
+        $this->assertStringContainsString($reemplazo->nombre_completo, $res['sugerencias'][0]);
+    }
+
+    public function test_validar_detects_collision_with_finalizada_programacion(): void
+    {
+        $grupo = $this->crearGrupo();
+        $this->actingAs($this->usuario)->postJson(route('programacion.store'), $this->datosDe($grupo))->assertOk();
+
+        $prog = Programacion::first();
+        $this->actingAs($this->usuario)->patchJson(route('programacion.finalizar', $prog))->assertOk();
+        $this->assertSame('Finalizada', $prog->fresh()->estado);
+
+        // Intentar registrar de nuevo con las mismas fechas y turno debe fallar por cruce
+        $res = $this->actingAs($this->usuario)
+            ->postJson(route('programacion.validar'), $this->datosDe($grupo))
+            ->assertOk()
+            ->assertJsonPath('valido', false)
+            ->json();
+
+        $this->assertStringContainsString('ya está asignado a la programación '.$prog->codigo, implode(' ', $res['errores']));
+    }
+
+    public function test_validar_detects_zone_collision_when_scheduled_by_different_vehicle(): void
+    {
+        $grupoUno = $this->crearGrupo('Grupo Uno');
+        $this->actingAs($this->usuario)->postJson(route('programacion.store'), $this->datosDe($grupoUno))->assertOk();
+
+        // Grupo Dos en la misma zona y mismo turno, pero con otro vehículo y personal
+        $grupoDos = $this->crearGrupo('Grupo Dos');
+        $grupoDos->update(['zona_id' => $grupoUno->zona_id]);
+
+        $res = $this->actingAs($this->usuario)
+            ->postJson(route('programacion.validar'), $this->datosDe($grupoDos))
+            ->assertOk()
+            ->assertJsonPath('valido', false)
+            ->json();
+
+        $this->assertStringContainsString('ya cuenta con servicio programado', implode(' ', $res['errores']));
     }
 }
