@@ -1,0 +1,424 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Feriado;
+use App\Models\GrupoPersonal;
+use App\Models\Personal;
+use App\Models\Programacion;
+use App\Models\TipoPersonal;
+use App\Models\User;
+use App\Models\Vacacion;
+use App\Models\Vehiculo;
+use Carbon\Carbon;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Tests\TestCase;
+
+class ProgramacionControllerTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private TipoPersonal $tipoConductor;
+
+    private TipoPersonal $tipoAyudante;
+
+    private User $usuario;
+
+    private Carbon $lunes;
+
+    /**
+     * Migra solo las tablas necesarias: las migraciones de zonas y rutas requieren PostGIS y no corren sobre SQLite.
+     *
+     * @return array<string, mixed>
+     */
+    protected function migrateFreshUsing(): array
+    {
+        return [
+            '--path' => [
+                'database/migrations/0001_01_01_000000_create_users_table.php',
+                'database/migrations/0001_01_01_000001_create_cache_table.php',
+                'database/migrations/2026_09_05_210327_add_supabase_id_to_users_table.php',
+                'database/migrations/2026_09_23_005620_create_vehiculos_table.php',
+                'database/migrations/2026_10_03_182541_add_two_factor_columns_to_users_table.php',
+                'database/migrations/2026_10_04_025614_create_tipos_personal_table.php',
+                'database/migrations/2026_10_04_025625_create_personals_table.php',
+                'database/migrations/2026_10_24_101842_create_feriados_table.php',
+                'database/migrations/2026_10_24_102738_create_grupos_personal_table.php',
+                'database/migrations/2026_10_23_191000_create_vacaciones_table.php',
+                'database/migrations/2026_10_24_122443_create_programaciones_table.php',
+            ],
+            '--seed' => $this->shouldSeed(),
+        ];
+    }
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Versión mínima de "zonas" (la real usa PostGIS) para poder relacionarla con las programaciones.
+        Schema::create('zonas', function (Blueprint $table) {
+            $table->id();
+            $table->string('codigo')->nullable();
+            $table->string('nombre');
+            $table->string('estado')->default('Activa');
+        });
+
+        $this->tipoConductor = TipoPersonal::create(['nombre' => 'Conductor']);
+        $this->tipoAyudante = TipoPersonal::create(['nombre' => 'Ayudante']);
+        $this->usuario = User::factory()->create();
+        $this->lunes = Carbon::now()->next(Carbon::MONDAY)->startOfDay();
+    }
+
+    private function crearZona(string $estado = 'Activa'): int
+    {
+        return DB::table('zonas')->insertGetId(['nombre' => 'Zona '.fake()->unique()->word(), 'estado' => $estado]);
+    }
+
+    private function crearPersonal(TipoPersonal $tipo, string $estado = 'Activo'): Personal
+    {
+        return Personal::create([
+            'dni' => (string) fake()->unique()->numerify('########'),
+            'tipo_personal_id' => $tipo->id,
+            'nombres' => fake()->firstName(),
+            'apellidos' => fake()->lastName(),
+            'fecha_nacimiento' => '1990-01-01',
+            'email' => fake()->unique()->safeEmail(),
+            'estado' => $estado,
+            'password' => 'password',
+            'direccion' => 'Chiclayo',
+        ]);
+    }
+
+    private function crearGrupo(string $nombre = 'Grupo Base', string $turno = 'Mañana'): GrupoPersonal
+    {
+        $grupo = GrupoPersonal::factory()->create([
+            'nombre' => $nombre,
+            'turno' => $turno,
+            'dias' => [1, 3],
+            'zona_id' => $this->crearZona(),
+            'vehiculo_id' => Vehiculo::factory()->create(['estado' => 'Disponible'])->id,
+            'conductor_id' => $this->crearPersonal($this->tipoConductor)->id,
+        ]);
+        $grupo->ayudantes()->attach($this->crearPersonal($this->tipoAyudante)->id);
+
+        return $grupo;
+    }
+
+    /**
+     * Datos del formulario con los valores de la plantilla del grupo (lunes y miércoles de la próxima semana).
+     *
+     * @return array<string, mixed>
+     */
+    private function datosDe(GrupoPersonal $grupo, array $cambios = []): array
+    {
+        return [
+            'grupo_personal_id' => $grupo->id,
+            'fecha_inicio' => $this->lunes->format('Y-m-d'),
+            'fecha_fin' => $this->lunes->copy()->addDays(6)->format('Y-m-d'),
+            'dias' => $grupo->dias,
+            'conductor_id' => $grupo->conductor_id,
+            'ayudantes' => $grupo->ayudantes->pluck('id')->all(),
+            ...$cambios,
+        ];
+    }
+
+    public function test_guests_are_redirected_to_login_page(): void
+    {
+        $this->get(route('programacion.index'))->assertRedirect(route('login'));
+    }
+
+    public function test_authenticated_user_can_view_the_list_page(): void
+    {
+        $this->crearGrupo('Grupo Visible');
+
+        $this->actingAs($this->usuario)
+            ->get(route('programacion.index'))
+            ->assertOk()
+            ->assertSee('Nueva Programación')
+            ->assertSee('Programación Masiva')
+            ->assertSee('Validar Disponibilidad')
+            ->assertSee('Grupo Visible');
+    }
+
+    public function test_validar_confirms_availability_and_counts_dates(): void
+    {
+        $grupo = $this->crearGrupo();
+
+        $this->actingAs($this->usuario)
+            ->postJson(route('programacion.validar'), $this->datosDe($grupo))
+            ->assertOk()
+            ->assertJsonPath('valido', true)
+            ->assertJsonPath('total_fechas', 2);
+    }
+
+    public function test_validar_skips_active_holidays_with_a_notice(): void
+    {
+        $grupo = $this->crearGrupo();
+        Feriado::factory()->create(['fecha' => $this->lunes->format('Y-m-d'), 'descripcion' => 'Feriado de prueba']);
+
+        $this->actingAs($this->usuario)
+            ->postJson(route('programacion.validar'), $this->datosDe($grupo))
+            ->assertOk()
+            ->assertJsonPath('valido', true)
+            ->assertJsonPath('total_fechas', 1)
+            ->assertJsonPath('avisos.0', 'Se omitirán 1 fecha(s) por feriado: '.$this->lunes->format('d/m/Y').' (Feriado de prueba).');
+    }
+
+    public function test_validar_ignores_inactive_holidays(): void
+    {
+        $grupo = $this->crearGrupo();
+        Feriado::factory()->inactivo()->create(['fecha' => $this->lunes->format('Y-m-d')]);
+
+        $this->actingAs($this->usuario)
+            ->postJson(route('programacion.validar'), $this->datosDe($grupo))
+            ->assertJsonPath('total_fechas', 2)
+            ->assertJsonPath('avisos', []);
+    }
+
+    public function test_validar_reports_vacations_maintenance_and_inactive_staff(): void
+    {
+        $grupo = $this->crearGrupo();
+        $ayudante = $grupo->ayudantes->first();
+        Vacacion::create([
+            'personal_id' => $grupo->conductor_id,
+            'fecha_solicitud' => now()->format('Y-m-d'),
+            'fecha_inicio' => $this->lunes->format('Y-m-d'),
+            'fecha_fin' => $this->lunes->copy()->addDays(3)->format('Y-m-d'),
+            'dias_solicitados' => 4,
+            'estado' => 'Aprobado',
+        ]);
+        $grupo->vehiculo->update(['estado' => 'Mantenimiento']);
+        $ayudante->update(['estado' => 'Inactivo']);
+
+        $errores = $this->actingAs($this->usuario)
+            ->postJson(route('programacion.validar'), $this->datosDe($grupo))
+            ->assertOk()
+            ->assertJsonPath('valido', false)
+            ->json('errores');
+
+        $this->assertCount(3, $errores);
+        $this->assertStringContainsString('vacaciones aprobadas', implode(' ', $errores));
+        $this->assertStringContainsString('mantenimiento', implode(' ', $errores));
+        $this->assertStringContainsString('no se encuentra activo', implode(' ', $errores));
+    }
+
+    public function test_validar_requires_fields_with_spanish_messages(): void
+    {
+        $this->actingAs($this->usuario)
+            ->postJson(route('programacion.validar'), [])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.grupo_personal_id.0', 'Debe seleccionar un grupo de personal.')
+            ->assertJsonPath('errors.fecha_inicio.0', 'La fecha de inicio es obligatoria.')
+            ->assertJsonPath('errors.dias.0', 'Debe seleccionar al menos un día de la semana.')
+            ->assertJsonPath('errors.conductor_id.0', 'Debe seleccionar un conductor.')
+            ->assertJsonPath('errors.ayudantes.0', 'Debe seleccionar al menos un ayudante.');
+    }
+
+    public function test_validar_rejects_past_start_date_and_end_before_start(): void
+    {
+        $grupo = $this->crearGrupo();
+
+        $this->actingAs($this->usuario)
+            ->postJson(route('programacion.validar'), $this->datosDe($grupo, [
+                'fecha_inicio' => now()->subDays(3)->format('Y-m-d'),
+                'fecha_fin' => now()->subDays(5)->format('Y-m-d'),
+            ]))
+            ->assertStatus(422)
+            ->assertJsonPath('errors.fecha_inicio.0', 'La fecha de inicio no puede ser anterior a hoy.')
+            ->assertJsonPath('errors.fecha_fin.0', 'La fecha de fin no puede ser anterior a la fecha de inicio.');
+    }
+
+    public function test_store_creates_programacion_with_code_template_data_and_history(): void
+    {
+        $grupo = $this->crearGrupo('Cuadrilla Centro');
+        $otroConductor = $this->crearPersonal($this->tipoConductor);
+
+        $this->actingAs($this->usuario)
+            ->postJson(route('programacion.store'), $this->datosDe($grupo, ['conductor_id' => $otroConductor->id]))
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        $programacion = Programacion::firstOrFail();
+        $this->assertSame(sprintf('PROG-%s-001', now()->format('Y')), $programacion->codigo);
+        $this->assertSame('Cuadrilla Centro', $programacion->grupo_nombre);
+        $this->assertSame($grupo->turno, $programacion->turno);
+        $this->assertSame($grupo->vehiculo_id, $programacion->vehiculo_id);
+        $this->assertSame($otroConductor->id, $programacion->conductor_id);
+        $this->assertSame('Programada', $programacion->estado);
+        $this->assertCount(1, $programacion->ayudantes);
+        $this->assertDatabaseHas('programacion_historial', ['programacion_id' => $programacion->id, 'accion' => 'Creada', 'user_id' => $this->usuario->id]);
+    }
+
+    public function test_store_is_rejected_when_there_are_inconsistencies(): void
+    {
+        $grupo = $this->crearGrupo();
+        $grupo->vehiculo->update(['estado' => 'Mantenimiento']);
+
+        $this->actingAs($this->usuario)
+            ->postJson(route('programacion.store'), $this->datosDe($grupo))
+            ->assertStatus(422)
+            ->assertJsonPath('success', false)
+            ->assertJsonCount(1, 'errores');
+
+        $this->assertDatabaseCount('programaciones', 0);
+    }
+
+    public function test_store_is_rejected_when_resources_are_already_scheduled_in_the_same_turno_and_dates(): void
+    {
+        $grupo = $this->crearGrupo();
+        $this->actingAs($this->usuario)->postJson(route('programacion.store'), $this->datosDe($grupo))->assertOk();
+
+        $errores = $this->actingAs($this->usuario)
+            ->postJson(route('programacion.store'), $this->datosDe($grupo))
+            ->assertStatus(422)
+            ->json('errores');
+
+        $this->assertCount(3, $errores);
+        $this->assertStringContainsString('ya está asignado a la programación '.Programacion::first()->codigo, $errores[0]);
+        $this->assertDatabaseCount('programaciones', 1);
+    }
+
+    public function test_same_resources_can_be_scheduled_on_other_dates(): void
+    {
+        $grupo = $this->crearGrupo();
+        $this->actingAs($this->usuario)->postJson(route('programacion.store'), $this->datosDe($grupo))->assertOk();
+
+        $this->actingAs($this->usuario)
+            ->postJson(route('programacion.store'), $this->datosDe($grupo, [
+                'fecha_inicio' => $this->lunes->copy()->addWeeks(2)->format('Y-m-d'),
+                'fecha_fin' => $this->lunes->copy()->addWeeks(2)->addDays(6)->format('Y-m-d'),
+            ]))
+            ->assertOk();
+    }
+
+    public function test_update_logs_changes_and_does_not_conflict_with_itself(): void
+    {
+        $grupo = $this->crearGrupo();
+        $this->actingAs($this->usuario)->postJson(route('programacion.store'), $this->datosDe($grupo))->assertOk();
+        $programacion = Programacion::firstOrFail();
+        $nuevoConductor = $this->crearPersonal($this->tipoConductor);
+
+        $this->actingAs($this->usuario)
+            ->postJson(route('programacion.validar'), $this->datosDe($grupo, ['programacion_id' => $programacion->id]))
+            ->assertJsonPath('valido', true);
+
+        $this->actingAs($this->usuario)
+            ->putJson(route('programacion.update', $programacion), $this->datosDe($grupo, ['conductor_id' => $nuevoConductor->id, 'dias' => [1]]))
+            ->assertOk();
+
+        $programacion->refresh();
+        $this->assertSame($nuevoConductor->id, $programacion->conductor_id);
+        $this->assertSame([1], $programacion->dias);
+
+        $detalle = $programacion->historial()->first();
+        $this->assertSame('Modificada', $detalle->accion);
+        $this->assertStringContainsString('Conductor:', $detalle->detalle);
+        $this->assertStringContainsString('Días:', $detalle->detalle);
+    }
+
+    public function test_finalizar_blocks_further_changes(): void
+    {
+        $grupo = $this->crearGrupo();
+        $programacion = Programacion::factory()->create([
+            'grupo_nombre' => $grupo->nombre,
+            'zona_id' => $grupo->zona_id,
+            'vehiculo_id' => $grupo->vehiculo_id,
+            'conductor_id' => $grupo->conductor_id,
+        ]);
+
+        $this->actingAs($this->usuario)->patchJson(route('programacion.finalizar', $programacion))->assertOk();
+
+        $this->assertSame('Finalizada', $programacion->fresh()->estado);
+        $this->assertDatabaseHas('programacion_historial', ['programacion_id' => $programacion->id, 'accion' => 'Finalizada']);
+
+        $this->actingAs($this->usuario)->patchJson(route('programacion.finalizar', $programacion))->assertStatus(422);
+        $this->actingAs($this->usuario)->deleteJson(route('programacion.destroy', $programacion))->assertStatus(422);
+        $this->actingAs($this->usuario)
+            ->putJson(route('programacion.update', $programacion), $this->datosDe($grupo))
+            ->assertStatus(422);
+    }
+
+    public function test_can_delete_a_programada_and_read_history(): void
+    {
+        $grupo = $this->crearGrupo();
+        $this->actingAs($this->usuario)->postJson(route('programacion.store'), $this->datosDe($grupo))->assertOk();
+        $programacion = Programacion::firstOrFail();
+
+        $this->actingAs($this->usuario)
+            ->getJson(route('programacion.historial', $programacion))
+            ->assertOk()
+            ->assertJsonPath('eventos.0.accion', 'Creada')
+            ->assertJsonPath('eventos.0.usuario', $this->usuario->name);
+
+        $this->actingAs($this->usuario)->deleteJson(route('programacion.destroy', $programacion))->assertOk();
+        $this->assertModelMissing($programacion);
+    }
+
+    public function test_datatable_lists_and_filters_by_estado(): void
+    {
+        $grupo = $this->crearGrupo();
+        $base = [
+            'grupo_nombre' => $grupo->nombre,
+            'zona_id' => $grupo->zona_id,
+            'vehiculo_id' => $grupo->vehiculo_id,
+            'conductor_id' => $grupo->conductor_id,
+        ];
+        Programacion::factory()->create($base);
+        Programacion::factory()->create([...$base, 'estado' => 'Finalizada']);
+
+        $this->actingAs($this->usuario)
+            ->getJson(route('programacion.data', ['draw' => 1, 'start' => 0, 'length' => 10]))
+            ->assertJsonPath('recordsTotal', 2);
+
+        $this->actingAs($this->usuario)
+            ->getJson(route('programacion.data', ['draw' => 1, 'start' => 0, 'length' => 10, 'estado' => 'Finalizada']))
+            ->assertJsonPath('recordsFiltered', 1);
+    }
+
+    public function test_masiva_validation_detects_groups_sharing_resources_and_store_requires_valid(): void
+    {
+        $uno = $this->crearGrupo('Grupo Uno');
+        $dos = $this->crearGrupo('Grupo Dos');
+        $dos->update(['vehiculo_id' => $uno->vehiculo_id]);
+
+        $payload = [
+            'fecha_inicio' => $this->lunes->format('Y-m-d'),
+            'fecha_fin' => $this->lunes->copy()->addDays(6)->format('Y-m-d'),
+            'grupos' => [$uno->id, $dos->id],
+        ];
+
+        $this->actingAs($this->usuario)
+            ->postJson(route('programacion.masiva.validar'), $payload)
+            ->assertOk()
+            ->assertJsonPath('valido', false)
+            ->assertJsonPath('resultados.0.errores', [])
+            ->assertJsonCount(1, 'resultados.1.errores');
+
+        $this->actingAs($this->usuario)->postJson(route('programacion.masiva.store'), $payload)->assertStatus(422);
+        $this->assertDatabaseCount('programaciones', 0);
+
+        $payload['grupos'] = [$uno->id];
+        $this->actingAs($this->usuario)->postJson(route('programacion.masiva.store'), $payload)->assertOk();
+        $this->assertDatabaseCount('programaciones', 1);
+    }
+
+    public function test_masiva_store_creates_one_programacion_per_valid_group(): void
+    {
+        $uno = $this->crearGrupo('Grupo Uno');
+        $dos = $this->crearGrupo('Grupo Dos');
+
+        $this->actingAs($this->usuario)
+            ->postJson(route('programacion.masiva.store'), [
+                'fecha_inicio' => $this->lunes->format('Y-m-d'),
+                'fecha_fin' => $this->lunes->copy()->addDays(6)->format('Y-m-d'),
+                'grupos' => [$uno->id, $dos->id],
+            ])
+            ->assertOk();
+
+        $this->assertDatabaseCount('programaciones', 2);
+        $this->assertDatabaseCount('programacion_historial', 2);
+    }
+}

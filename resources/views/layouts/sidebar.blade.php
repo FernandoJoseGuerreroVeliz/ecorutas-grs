@@ -111,6 +111,8 @@
                 <a href="{{ route('programacion.turnos') }}" class="nav-submenu-item {{ request()->routeIs('programacion.turnos') ? 'active' : '' }}">Turnos Operativos</a>
                 <a href="{{ route('programacion.index') }}" class="nav-submenu-item {{ request()->routeIs('programacion.index') ? 'active' : '' }}">Programaciones</a>
                 <a href="{{ route('programacion.iniciar') }}" class="nav-submenu-item {{ request()->routeIs('programacion.iniciar') ? 'active' : '' }}">Iniciar Recorrido</a>
+                <a href="{{ route('programacion.feriados.index') }}" class="nav-submenu-item {{ request()->routeIs('programacion.feriados.*') ? 'active' : '' }}">Feriados</a>
+                <a href="{{ route('programacion.grupos.index') }}" class="nav-submenu-item {{ request()->routeIs('programacion.grupos.*') ? 'active' : '' }}">Grupos de Personal</a>
             </div>
         </div>
 
