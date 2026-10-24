@@ -1,0 +1,11 @@
+node_modules
+vendor
+.env
+.env.*
+!.env.example
+.git
+.github
+storage/*.key
+.phpunit.result.cache
+.DS_Store
+npm-debug.log
