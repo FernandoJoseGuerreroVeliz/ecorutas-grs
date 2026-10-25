@@ -199,7 +199,7 @@
                     <button
                         type="button"
                         class="btn-action-edit btn-edit-tipo"
-                        data-tipo="{{ json_encode($tipoJs) }}"
+                        data-tipo='@json($tipoJs)'
                     >
                         <i class="fa-solid fa-pen-to-square"></i>
                         <span>Editar</span>
@@ -308,7 +308,7 @@
     let vistaActual = 'cards';
 
     const searchInput = document.getElementById('searchTiposInput');
-    const tipoCards = Array.from(document.querySelectorAll('.tipo-card'));
+    let tipoCards = Array.from(document.querySelectorAll('.tipo-card'));
     const counterText = document.getElementById('tiposCounterText');
     const searchEmptyState = document.getElementById('tiposSearchEmptyState');
 
@@ -450,8 +450,13 @@
 
             $.ajax({
                 url: `{{ url('/personal/tipos') }}/${id}`,
-                type: 'DELETE',
-                headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') },
+                type: 'POST',
+                data: { _method: 'DELETE' },
+                dataType: 'json',
+                headers: { 
+                    'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content'),
+                    'Accept': 'application/json'
+                },
                 success: function (res) {
                     if (res.success) {
                         Swal.fire({ icon: 'success', title: 'Eliminado', text: res.message, timer: 1500, showConfirmButton: false });
@@ -471,7 +476,7 @@
                     }
                 },
                 error: function (xhr) {
-                    const msg = xhr.responseJSON ? xhr.responseJSON.message : 'No se pudo eliminar el elemento.';
+                    const msg = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : 'No se pudo eliminar el elemento.';
                     Swal.fire('Error', msg, 'error');
                 }
             });
@@ -517,13 +522,20 @@
 
             const id = $('#tipo_id').val();
             const url = id ? `{{ url('/personal/tipos') }}/${id}` : "{{ route('personal.tipos.store') }}";
-            const method = id ? 'PUT' : 'POST';
+            let data = $(this).serialize();
+            if (id) {
+                data += '&_method=PUT';
+            }
 
             $.ajax({
                 url: url,
-                type: method,
-                data: $(this).serialize(),
-                headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') },
+                type: 'POST',
+                data: data,
+                dataType: 'json',
+                headers: { 
+                    'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content'),
+                    'Accept': 'application/json'
+                },
                 success: function (res) {
                     if (res.success) {
                         closeModalTipo();
@@ -595,15 +607,19 @@
                 },
                 error: function (xhr) {
                     if (xhr.status === 422) {
-                        const errs = xhr.responseJSON.errors || {};
+                        const response = xhr.responseJSON || {};
+                        const errs = response.errors || {};
                         for (let field in errs) {
                             $(`#err_${field}`).text(errs[field][0]);
                         }
-                        if (xhr.responseJSON.message && !Object.keys(errs).length) {
-                            Swal.fire('Atención', xhr.responseJSON.message, 'warning');
+                        if (response.message && !Object.keys(errs).length) {
+                            Swal.fire('Atención', response.message, 'warning');
                         }
+                    } else if (xhr.status === 419) {
+                        Swal.fire('Sesión expirada', 'La sesión ha expirado. Por favor, recargue la página.', 'warning');
                     } else {
-                        Swal.fire('Error', 'Ocurrió un error al procesar la solicitud.', 'error');
+                        const msg = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : 'Ocurrió un error al procesar la solicitud.';
+                        Swal.fire('Error', msg, 'error');
                     }
                 },
                 complete: function () {
