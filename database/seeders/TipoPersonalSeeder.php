@@ -28,5 +28,21 @@ class TipoPersonalSeeder extends Seeder
                 'es_protegido' => true,
             ]
         );
+
+        TipoPersonal::firstOrCreate(
+            ['nombre' => 'Operario de Limpieza'],
+            [
+                'descripcion' => 'Personal encargado del barrido y mantenimiento de vías públicas y espacios comunes.',
+                'es_protegido' => false,
+            ]
+        );
+
+        TipoPersonal::firstOrCreate(
+            ['nombre' => 'Supervisor de Rutas'],
+            [
+                'descripcion' => 'Coordinación, fiscalización y seguimiento de las rutas y turnos operativos.',
+                'es_protegido' => false,
+            ]
+        );
     }
 }

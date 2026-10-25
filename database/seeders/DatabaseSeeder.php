@@ -26,7 +26,9 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        $this->call(VehiculoSeeder::class);
         $this->call(TipoPersonalSeeder::class);
+        $this->call(PersonalSeeder::class);
+        $this->call(ContratoSeeder::class);
+        $this->call(VehiculoSeeder::class);
     }
 }
