@@ -9,7 +9,7 @@ use App\Models\Modelo;
 use App\Models\TipoVehiculo;
 use App\Models\Vehiculo;
 use App\Models\VehiculoImagen;
-use App\Services\SupabaseStorageService;
+use App\Services\FileStorageService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -21,7 +21,7 @@ use Yajra\DataTables\Facades\DataTables;
 class VehiculoController extends Controller
 {
     public function __construct(
-        protected SupabaseStorageService $storage
+        protected FileStorageService $storage
     ) {}
 
     public function datatable(Request $request): JsonResponse

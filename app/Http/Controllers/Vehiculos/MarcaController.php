@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Vehiculos;
 
 use App\Http\Controllers\Controller;
 use App\Models\Marca;
-use App\Services\SupabaseStorageService;
+use App\Services\FileStorageService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,7 +13,7 @@ use Yajra\DataTables\Facades\DataTables;
 class MarcaController extends Controller
 {
     public function __construct(
-        protected SupabaseStorageService $storage
+        protected FileStorageService $storage
     ) {}
 
     public function datatable(Request $request): JsonResponse

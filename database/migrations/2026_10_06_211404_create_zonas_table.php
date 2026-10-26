@@ -22,24 +22,33 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $postgis = DB::selectOne("SELECT 1 AS ok FROM pg_extension WHERE extname = 'postgis'");
-        if (! $postgis) {
-            DB::statement('CREATE EXTENSION IF NOT EXISTS postgis');
+        $isPgsql = DB::getDriverName() === 'pgsql';
+
+        if ($isPgsql) {
+            $postgis = DB::selectOne("SELECT 1 AS ok FROM pg_extension WHERE extname = 'postgis'");
+            if (! $postgis) {
+                DB::statement('CREATE EXTENSION IF NOT EXISTS postgis');
+            }
         }
 
-        Schema::create('zonas', function (Blueprint $table) {
+        Schema::create('zonas', function (Blueprint $table) use ($isPgsql) {
             $table->id();
             $table->string('codigo', 20)->nullable()->unique();
             $table->string('nombre', 120);
             $table->foreignId('distrito_id')->index()->constrained('distritos')->restrictOnDelete();
             $table->string('estado', 20)->default('Activa');
+            if (! $isPgsql) {
+                $table->text('perimetro')->nullable();
+            }
             $table->timestamps();
         });
 
-        DB::statement('ALTER TABLE zonas ADD COLUMN perimetro geometry(Polygon, 4326)');
-        DB::statement("ALTER TABLE zonas ADD CONSTRAINT zonas_estado_check CHECK (estado IN ('Activa', 'Inactiva'))");
-        DB::statement('CREATE UNIQUE INDEX zonas_distrito_nombre_unique ON zonas (distrito_id, lower(nombre))');
-        DB::statement('CREATE INDEX zonas_perimetro_gist ON zonas USING GIST (perimetro)');
+        if ($isPgsql) {
+            DB::statement('ALTER TABLE zonas ADD COLUMN perimetro geometry(Polygon, 4326)');
+            DB::statement("ALTER TABLE zonas ADD CONSTRAINT zonas_estado_check CHECK (estado IN ('Activa', 'Inactiva'))");
+            DB::statement('CREATE UNIQUE INDEX zonas_distrito_nombre_unique ON zonas (distrito_id, lower(nombre))');
+            DB::statement('CREATE INDEX zonas_perimetro_gist ON zonas USING GIST (perimetro)');
+        }
     }
 
     public function down(): void

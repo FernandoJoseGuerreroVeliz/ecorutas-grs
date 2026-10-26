@@ -51,6 +51,7 @@ class ProgramacionControllerTest extends TestCase
                 'database/migrations/2026_10_24_102738_create_grupos_personal_table.php',
                 'database/migrations/2026_10_23_191000_create_vacaciones_table.php',
                 'database/migrations/2026_10_24_122443_create_programaciones_table.php',
+                'database/migrations/2026_10_25_150000_create_programacion_detalles_table.php',
             ],
             '--seed' => $this->shouldSeed(),
         ];
@@ -516,5 +517,115 @@ class ProgramacionControllerTest extends TestCase
             ->json();
 
         $this->assertStringContainsString('ya cuenta con servicio programado', implode(' ', $res['errores']));
+    }
+
+    public function test_store_creates_programacion_detalles_for_each_effective_date(): void
+    {
+        $grupo = $this->crearGrupo();
+        $this->actingAs($this->usuario)->postJson(route('programacion.store'), $this->datosDe($grupo))->assertOk();
+
+        $prog = Programacion::firstOrFail();
+        $this->assertGreaterThan(0, $prog->detalles()->count());
+
+        $detalle = $prog->detalles()->first();
+        $this->assertSame('Programado', $detalle->estado);
+        $this->assertSame($prog->conductor_id, $detalle->conductor_id);
+        $this->assertSame($prog->vehiculo_id, $detalle->vehiculo_id);
+        $this->assertCount(1, $detalle->ayudantes);
+    }
+
+    public function test_datatable_dias_returns_data(): void
+    {
+        $grupo = $this->crearGrupo();
+        $this->actingAs($this->usuario)->postJson(route('programacion.store'), $this->datosDe($grupo))->assertOk();
+
+        $response = $this->actingAs($this->usuario)
+            ->getJson(route('programacion.dias.data'))
+            ->assertOk()
+            ->json();
+
+        $this->assertArrayHasKey('data', $response);
+        $this->assertNotEmpty($response['data']);
+    }
+
+    public function test_get_detalle_returns_assigned_personnel_and_changes_history(): void
+    {
+        $grupo = $this->crearGrupo();
+        $this->actingAs($this->usuario)->postJson(route('programacion.store'), $this->datosDe($grupo))->assertOk();
+
+        $prog = Programacion::firstOrFail();
+        $detalle = $prog->detalles()->firstOrFail();
+
+        $response = $this->actingAs($this->usuario)
+            ->getJson(route('programacion.dias.detalle', $detalle))
+            ->assertOk()
+            ->json();
+
+        $this->assertTrue($response['success']);
+        $this->assertArrayHasKey('personal_asignado', $response);
+        $this->assertArrayHasKey('historial_cambios', $response);
+        $this->assertSame('Conductor', $response['personal_asignado'][0]['rol']);
+    }
+
+    public function test_guardar_cambios_dia_updates_resources_and_marks_reprogramado(): void
+    {
+        $grupo = $this->crearGrupo();
+        $this->actingAs($this->usuario)->postJson(route('programacion.store'), $this->datosDe($grupo))->assertOk();
+
+        $prog = Programacion::firstOrFail();
+        $detalle = $prog->detalles()->firstOrFail();
+        $otroConductor = $this->crearPersonal($this->tipoConductor);
+
+        $payload = [
+            'cambios' => [
+                [
+                    'tipo' => 'Turno',
+                    'valor_anterior' => 'Mañana',
+                    'valor_nuevo' => 'Noche',
+                    'nuevo_id' => 'Noche',
+                    'motivo' => 'Imprevistos',
+                    'descripcion' => 'Habrá obras en la mañana',
+                ],
+                [
+                    'tipo' => 'Personal',
+                    'id_anterior' => $detalle->conductor_id,
+                    'valor_anterior' => $detalle->conductor->nombre_completo,
+                    'valor_nuevo' => $otroConductor->nombre_completo,
+                    'nuevo_id' => $otroConductor->id,
+                    'motivo' => 'Descanso médico',
+                    'descripcion' => 'Reposo por 24 horas',
+                ],
+            ],
+        ];
+
+        $this->actingAs($this->usuario)
+            ->postJson(route('programacion.dias.guardar-cambios', $detalle), $payload)
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        $detalle->refresh();
+        $this->assertSame('Reprogramado', $detalle->estado);
+        $this->assertSame('Noche', $detalle->turno);
+        $this->assertSame($otroConductor->id, $detalle->conductor_id);
+        $this->assertCount(2, $detalle->cambios);
+    }
+
+    public function test_cambiar_estado_dia_updates_status(): void
+    {
+        $grupo = $this->crearGrupo();
+        $this->actingAs($this->usuario)->postJson(route('programacion.store'), $this->datosDe($grupo))->assertOk();
+
+        $prog = Programacion::firstOrFail();
+        $detalle = $prog->detalles()->firstOrFail();
+
+        $this->actingAs($this->usuario)
+            ->patchJson(route('programacion.dias.estado', $detalle), [
+                'estado' => 'Cancelado',
+                'motivo' => 'Feriado de emergencia',
+            ])
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        $this->assertSame('Cancelado', $detalle->fresh()->estado);
     }
 }

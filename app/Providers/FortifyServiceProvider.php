@@ -7,7 +7,6 @@ use App\Actions\Fortify\ResetUserPassword;
 use App\Actions\Fortify\UpdateUserPassword;
 use App\Actions\Fortify\UpdateUserProfileInformation;
 use App\Models\User;
-use App\Services\SupabaseAuthService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -47,7 +46,6 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
         Fortify::redirectUserForTwoFactorAuthenticationUsing(RedirectIfTwoFactorAuthenticatable::class);
 
-        // Autenticación personalizada mediante Supabase Auth con fallback para usuarios locales
         Fortify::authenticateUsing(function (Request $request) {
             $email = (string) $request->input(Fortify::username());
             $password = (string) $request->input('password');
@@ -56,36 +54,9 @@ class FortifyServiceProvider extends ServiceProvider
                 return null;
             }
 
-            /** @var SupabaseAuthService $supabase */
-            $supabase = app(SupabaseAuthService::class);
-            $result = $supabase->login($email, $password);
-
-            if ($result['success']) {
-                $supabaseUser = $result['user'] ?? [];
-                $name = $supabaseUser['user_metadata']['name']
-                    ?? (is_array($supabaseUser['raw_user_meta_data'] ?? null) ? $supabaseUser['raw_user_meta_data']['name'] ?? null : null)
-                    ?? explode('@', $email)[0];
-
-                $user = User::updateOrCreate(
-                    ['supabase_id' => $supabaseUser['id'] ?? null],
-                    [
-                        'name' => $name,
-                        'email' => $supabaseUser['email'] ?? $email,
-                        'password' => Hash::make($password),
-                    ]
-                );
-
-                if (! empty($result['access_token'])) {
-                    session(['supabase_access_token' => $result['access_token']]);
-                }
-
+            $user = User::where('email', $email)->first();
+            if ($user && Hash::check($password, $user->password)) {
                 return $user;
-            }
-
-            // Fallback para usuarios locales (por ejemplo, creados en factories o tests)
-            $localUser = User::where('email', $email)->first();
-            if ($localUser && Hash::check($password, $localUser->password)) {
-                return $localUser;
             }
 
             return null;

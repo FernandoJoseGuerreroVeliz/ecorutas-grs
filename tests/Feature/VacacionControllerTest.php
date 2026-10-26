@@ -45,6 +45,7 @@ class VacacionControllerTest extends TestCase
                 'database/migrations/2026_10_24_102738_create_grupos_personal_table.php',
                 'database/migrations/2026_10_23_191000_create_vacaciones_table.php',
                 'database/migrations/2026_10_24_122443_create_programaciones_table.php',
+                'database/migrations/2026_10_25_150000_create_programacion_detalles_table.php',
             ],
             '--seed' => $this->shouldSeed(),
         ];

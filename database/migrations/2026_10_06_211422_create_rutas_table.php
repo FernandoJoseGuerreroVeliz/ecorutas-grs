@@ -25,6 +25,8 @@ return new class extends Migration
 {
     public function up(): void
     {
+        $isPgsql = DB::getDriverName() === 'pgsql';
+
         Schema::create('rutas', function (Blueprint $table) {
             $table->id();
             $table->string('codigo', 20)->nullable()->unique();
@@ -37,23 +39,30 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        DB::statement("ALTER TABLE rutas ADD CONSTRAINT rutas_estado_check CHECK (estado IN ('Activa', 'Inactiva'))");
-        DB::statement('CREATE UNIQUE INDEX rutas_zona_nombre_unique ON rutas (zona_id, lower(nombre))');
+        if ($isPgsql) {
+            DB::statement("ALTER TABLE rutas ADD CONSTRAINT rutas_estado_check CHECK (estado IN ('Activa', 'Inactiva'))");
+            DB::statement('CREATE UNIQUE INDEX rutas_zona_nombre_unique ON rutas (zona_id, lower(nombre))');
+        }
 
-        Schema::create('ruta_puntos', function (Blueprint $table) {
+        Schema::create('ruta_puntos', function (Blueprint $table) use ($isPgsql) {
             $table->id();
             $table->foreignId('ruta_id')->index()->constrained('rutas')->cascadeOnDelete();
             $table->unsignedSmallInteger('orden');
             $table->string('tipo', 10);
             $table->string('direccion', 255)->nullable();
             $table->string('place_id', 255)->nullable();
+            if (! $isPgsql) {
+                $table->text('ubicacion')->nullable();
+            }
 
             $table->unique(['ruta_id', 'orden']);
         });
 
-        DB::statement('ALTER TABLE ruta_puntos ADD COLUMN ubicacion geometry(Point, 4326) NOT NULL');
-        DB::statement("ALTER TABLE ruta_puntos ADD CONSTRAINT ruta_puntos_tipo_check CHECK (tipo IN ('inicio', 'paso', 'fin'))");
-        DB::statement('CREATE INDEX ruta_puntos_ubicacion_gist ON ruta_puntos USING GIST (ubicacion)');
+        if ($isPgsql) {
+            DB::statement('ALTER TABLE ruta_puntos ADD COLUMN ubicacion geometry(Point, 4326) NOT NULL');
+            DB::statement("ALTER TABLE ruta_puntos ADD CONSTRAINT ruta_puntos_tipo_check CHECK (tipo IN ('inicio', 'paso', 'fin'))");
+            DB::statement('CREATE INDEX ruta_puntos_ubicacion_gist ON ruta_puntos USING GIST (ubicacion)');
+        }
     }
 
     public function down(): void

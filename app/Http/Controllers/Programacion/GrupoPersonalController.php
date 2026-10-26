@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Programacion;
 use App\Http\Controllers\Controller;
 use App\Models\GrupoPersonal;
 use App\Models\Personal;
+use App\Models\Turno;
 use App\Models\Vehiculo;
 use App\Models\Zona;
 use Illuminate\Contracts\View\View;
@@ -35,7 +36,7 @@ class GrupoPersonalController extends Controller
             'vehiculos' => $vehiculos,
             'conductores' => $conductores,
             'ayudantes' => $ayudantes,
-            'turnos' => GrupoPersonal::TURNOS,
+            'turnos' => Turno::mapaTurnos(),
             'dias' => GrupoPersonal::DIAS,
         ]);
     }
@@ -58,7 +59,7 @@ class GrupoPersonalController extends Controller
                 return '<strong>'.e($g->nombre).'</strong>';
             })
             ->editColumn('turno', function (GrupoPersonal $g) {
-                $horario = GrupoPersonal::TURNOS[$g->turno] ?? '';
+                $horario = Turno::mapaTurnos()[$g->turno] ?? (GrupoPersonal::TURNOS[$g->turno] ?? '');
 
                 return '<strong>'.e($g->turno).'</strong><br><small style="color: #7A7A5C;">'.e($horario).'</small>';
             })
@@ -264,7 +265,7 @@ class GrupoPersonalController extends Controller
     {
         return [
             'nombre' => ['required', 'string', 'max:120', Rule::unique('grupos_personal', 'nombre')->ignore($grupo?->id)],
-            'turno' => ['required', Rule::in(array_keys(GrupoPersonal::TURNOS))],
+            'turno' => ['required', Rule::in(array_keys(Turno::mapaTurnos()))],
             'zona_id' => ['required', Rule::exists('zonas', 'id')->where(function (Builder $q) use ($grupo) {
                 $q->where(fn (Builder $w) => $w->where('estado', 'Activa')->when($grupo, fn ($w) => $w->orWhere('id', $grupo->zona_id)));
             })],

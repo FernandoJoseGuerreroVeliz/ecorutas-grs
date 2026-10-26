@@ -118,11 +118,7 @@ class VehiculoControllerTest extends TestCase
         $this->assertCount(2, $vehiculo->imagenes);
         $this->assertTrue($vehiculo->imagenes->first()->es_principal);
         $ruta = $vehiculo->imagenes->first()->ruta;
-        if (str_starts_with($ruta, 'http')) {
-            $this->assertStringContainsString('supabase.co', $ruta);
-        } else {
-            Storage::disk('public')->assertExists($ruta);
-        }
+        Storage::disk('public')->assertExists($ruta);
     }
 
     public function test_user_can_create_vehicle_with_multiple_images_and_specific_principal_identifier(): void
@@ -420,11 +416,7 @@ class VehiculoControllerTest extends TestCase
         $marca = Marca::where('nombre', 'Scania Test')->first();
         $this->assertNotNull($marca);
         $this->assertNotNull($marca->logo);
-        if (str_starts_with($marca->logo, 'http')) {
-            $this->assertStringContainsString('supabase.co', $marca->logo);
-        } else {
-            Storage::disk('public')->assertExists($marca->logo);
-        }
+        Storage::disk('public')->assertExists($marca->logo);
 
         // Actualizar Marca y eliminar Logo
         $resUpdate = $this->actingAs($user)->put(route('vehiculos.marcas.update', $marca), [

@@ -3,6 +3,7 @@
 use App\Http\Controllers\Programacion\FeriadoController;
 use App\Http\Controllers\Programacion\GrupoPersonalController;
 use App\Http\Controllers\Programacion\ProgramacionController;
+use App\Http\Controllers\Programacion\TurnoController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -19,13 +20,27 @@ Route::prefix('programacion')->name('programacion.')->group(function () {
     // Listado y Registro de Programaciones
     Route::get('/', [ProgramacionController::class, 'index'])->name('index');
     Route::get('/data', [ProgramacionController::class, 'datatable'])->name('data');
+    Route::get('/feriados-rango', [ProgramacionController::class, 'feriadosEnRango'])->name('feriados-rango');
     Route::post('/validar', [ProgramacionController::class, 'validar'])->name('validar');
     Route::post('/masiva/validar', [ProgramacionController::class, 'validarMasiva'])->name('masiva.validar');
     Route::post('/masiva', [ProgramacionController::class, 'storeMasiva'])->name('masiva.store');
     Route::post('/', [ProgramacionController::class, 'store'])->name('store');
 
-    // Turnos Operativos (Mañana, Tarde, Noche)
-    Route::get('/turnos', [ProgramacionController::class, 'turnos'])->name('turnos');
+    // Días programados (detalle, reprogramación y auditoría)
+    Route::get('/dias/data', [ProgramacionController::class, 'datatableDias'])->name('dias.data');
+    Route::get('/dias/{detalle}', [ProgramacionController::class, 'getDetalle'])->name('dias.detalle');
+    Route::post('/dias/{detalle}/validar-cambio', [ProgramacionController::class, 'validarCambioDia'])->name('dias.validar-cambio');
+    Route::post('/dias/{detalle}/guardar-cambios', [ProgramacionController::class, 'guardarCambiosDia'])->name('dias.guardar-cambios');
+    Route::patch('/dias/{detalle}/estado', [ProgramacionController::class, 'cambiarEstadoDia'])->name('dias.estado');
+
+    // Turnos Operativos (CRUD completo)
+    Route::get('/turnos', [TurnoController::class, 'index'])->name('turnos');
+    Route::get('/turnos/data', [TurnoController::class, 'datatable'])->name('turnos.data');
+    Route::post('/turnos', [TurnoController::class, 'store'])->name('turnos.store');
+    Route::get('/turnos/{turno}', [TurnoController::class, 'show'])->name('turnos.show');
+    Route::put('/turnos/{turno}', [TurnoController::class, 'update'])->name('turnos.update');
+    Route::patch('/turnos/{turno}/toggle', [TurnoController::class, 'toggleEstado'])->name('turnos.toggle');
+    Route::delete('/turnos/{turno}', [TurnoController::class, 'destroy'])->name('turnos.destroy');
 
     // Despacho / Iniciar Recorrido del Día
     Route::get('/iniciar-recorrido', [ProgramacionController::class, 'iniciarRecorrido'])->name('iniciar');

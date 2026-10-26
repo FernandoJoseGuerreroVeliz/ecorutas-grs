@@ -17,12 +17,16 @@ return new class extends Migration
             $table->decimal('residuos_promedio_kg', 10, 2)->nullable();
         });
 
-        DB::statement('ALTER TABLE zonas ADD CONSTRAINT zonas_residuos_check CHECK (residuos_promedio_kg IS NULL OR residuos_promedio_kg >= 0)');
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement('ALTER TABLE zonas ADD CONSTRAINT zonas_residuos_check CHECK (residuos_promedio_kg IS NULL OR residuos_promedio_kg >= 0)');
+        }
     }
 
     public function down(): void
     {
-        DB::statement('ALTER TABLE zonas DROP CONSTRAINT IF EXISTS zonas_residuos_check');
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement('ALTER TABLE zonas DROP CONSTRAINT IF EXISTS zonas_residuos_check');
+        }
 
         Schema::table('zonas', function (Blueprint $table) {
             $table->dropColumn(['descripcion', 'residuos_promedio_kg']);

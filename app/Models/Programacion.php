@@ -99,4 +99,9 @@ class Programacion extends Model
     {
         return $this->hasMany(ProgramacionHistorial::class, 'programacion_id')->latest('id');
     }
+
+    public function detalles(): HasMany
+    {
+        return $this->hasMany(ProgramacionDetalle::class, 'programacion_id')->orderBy('fecha');
+    }
 }
