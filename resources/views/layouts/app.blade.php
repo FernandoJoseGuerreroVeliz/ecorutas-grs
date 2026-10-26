@@ -161,15 +161,27 @@
             box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1) !important;
             z-index: 10000 !important;
         }
-        .select2-search__field {
+        .select2-container--default .select2-search--dropdown .select2-search__field {
             border: 1px solid #cbd5e1 !important;
             border-radius: 6px !important;
             padding: 0.4rem 0.6rem !important;
             outline: none !important;
             width: 100% !important;
         }
-        .select2-search__field:focus {
+        .select2-container--default .select2-search--dropdown .select2-search__field:focus {
             border-color: #6B8F47 !important;
+        }
+        .select2-container--default .select2-search--inline .select2-search__field {
+            border: none !important;
+            background: transparent !important;
+            box-shadow: none !important;
+            outline: none !important;
+            width: auto !important;
+            min-width: 120px !important;
+            padding: 0 4px !important;
+            margin: 4px 0 !important;
+            height: 28px !important;
+            line-height: 28px !important;
         }
         .select2-container--default .select2-results__option--highlighted[aria-selected] {
             background-color: #2d3b23 !important;

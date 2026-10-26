@@ -22,6 +22,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Yajra\DataTables\Facades\DataTables;
 
 /**
@@ -834,39 +836,81 @@ class ProgramacionController extends Controller
     }
 
     /**
-     * Valida el formulario individual y arma la propuesta: lo editable viene del formulario y
-     * turno, zona y vehículo del grupo (o de la programación cuando se está modificando).
+     * Valida el formulario (sea para un día en específico o para programación masiva en rango)
+     * y arma la propuesta: los campos configurados en el formulario prevalecen sobre la plantilla.
      *
      * @return array{0: array<string, mixed>, 1: ?GrupoPersonal}
      */
     private function propuestaIndividual(Request $request): array
     {
         $enEdicion = $this->programacionEnEdicion($request);
+        $esDiaUnico = $request->filled('fecha') && ! $request->filled('fecha_inicio');
 
-        $datos = $request->validate([
-            'grupo_personal_id' => [$enEdicion ? 'nullable' : 'required', 'exists:grupos_personal,id'],
-            ...$this->reglasFechas($enEdicion === null),
-            'dias' => ['required', 'array', 'min:1'],
-            'dias.*' => ['integer', 'between:1,7', 'distinct'],
+        $rules = [
+            'grupo_personal_id' => [($enEdicion || $esDiaUnico) ? 'nullable' : 'required', 'exists:grupos_personal,id'],
             'conductor_id' => ['required', 'exists:personals,id'],
             'ayudantes' => ['required', 'array', 'min:1'],
             'ayudantes.*' => ['integer', 'distinct', 'exists:personals,id'],
-        ], $this->mensajes());
+            'turno' => ['nullable', 'string', Rule::in(array_keys(Turno::mapaTurnos()))],
+            'zona_id' => ['nullable', 'integer', 'exists:zonas,id'],
+            'vehiculo_id' => ['nullable', 'integer', 'exists:vehiculos,id'],
+            'incluir_feriados' => ['nullable', 'boolean'],
+        ];
 
-        $grupo = $enEdicion ? null : GrupoPersonal::find($datos['grupo_personal_id']);
+        if ($esDiaUnico) {
+            $rules['fecha'] = ['required', 'date_format:Y-m-d', ...($enEdicion === null ? ['after_or_equal:today'] : [])];
+        } else {
+            $rules = array_merge($rules, $this->reglasFechas($enEdicion === null));
+            $rules['dias'] = ['required', 'array', 'min:1'];
+            $rules['dias.*'] = ['integer', 'between:1,7', 'distinct'];
+        }
+
+        $datos = $request->validate($rules, $this->mensajes());
+
+        $grupo = ! empty($datos['grupo_personal_id']) ? GrupoPersonal::find($datos['grupo_personal_id']) : null;
         $base = $enEdicion ?? $grupo;
+
+        if ($esDiaUnico) {
+            $fechaInicio = $datos['fecha'];
+            $fechaFin = $datos['fecha'];
+            $diaSemana = Carbon::parse($datos['fecha'])->dayOfWeekIso;
+            $dias = [$diaSemana];
+        } else {
+            $fechaInicio = $datos['fecha_inicio'];
+            $fechaFin = $datos['fecha_fin'];
+            $dias = $this->normalizarDias($datos['dias']);
+        }
+
+        $turno = $datos['turno'] ?? ($base->turno ?? null);
+        $zonaId = isset($datos['zona_id']) ? (int) $datos['zona_id'] : ($base->zona_id ?? null);
+        $vehiculoId = isset($datos['vehiculo_id']) ? (int) $datos['vehiculo_id'] : ($base->vehiculo_id ?? null);
+
+        if (! $turno) {
+            throw ValidationException::withMessages(['turno' => 'Debe seleccionar un turno.']);
+        }
+        if (! $zonaId) {
+            throw ValidationException::withMessages(['zona_id' => 'Debe seleccionar una zona.']);
+        }
+        if (! $vehiculoId) {
+            throw ValidationException::withMessages(['vehiculo_id' => 'Debe seleccionar un vehículo.']);
+        }
+
+        $grupoNombre = $enEdicion?->grupo_nombre
+            ?? ($grupo?->nombre ?? ($esDiaUnico ? 'Programación Puntual' : 'Programación Masiva'));
 
         return [[
             'grupo_personal_id' => $enEdicion?->grupo_personal_id ?? $grupo?->id,
-            'grupo_nombre' => $enEdicion?->grupo_nombre ?? $grupo?->nombre,
-            'fecha_inicio' => $datos['fecha_inicio'],
-            'fecha_fin' => $datos['fecha_fin'],
-            'turno' => $base->turno,
-            'zona_id' => $base->zona_id,
-            'vehiculo_id' => $base->vehiculo_id,
-            'dias' => $this->normalizarDias($datos['dias']),
+            'grupo_nombre' => $grupoNombre,
+            'fecha_inicio' => $fechaInicio,
+            'fecha_fin' => $fechaFin,
+            'turno' => $turno,
+            'zona_id' => $zonaId,
+            'vehiculo_id' => $vehiculoId,
+            'dias' => $dias,
             'conductor_id' => (int) $datos['conductor_id'],
             'ayudantes' => array_map('intval', $datos['ayudantes']),
+            'incluir_feriados' => (bool) ($datos['incluir_feriados'] ?? false),
+            'es_dia_unico' => $esDiaUnico,
         ], $grupo];
     }
 
@@ -1434,6 +1478,9 @@ class ProgramacionController extends Controller
         return [
             'grupo_personal_id.required' => 'Debe seleccionar un grupo de personal.',
             'grupo_personal_id.exists' => 'El grupo de personal seleccionado no es válido.',
+            'fecha.required' => 'La fecha es obligatoria.',
+            'fecha.date_format' => 'Ingrese una fecha válida.',
+            'fecha.after_or_equal' => 'La fecha no puede ser anterior a hoy.',
             'fecha_inicio.required' => 'La fecha de inicio es obligatoria.',
             'fecha_inicio.date_format' => 'Ingrese una fecha de inicio válida.',
             'fecha_inicio.after_or_equal' => 'La fecha de inicio no puede ser anterior a hoy.',
@@ -1442,6 +1489,11 @@ class ProgramacionController extends Controller
             'fecha_fin.after_or_equal' => 'La fecha de fin no puede ser anterior a la fecha de inicio.',
             'dias.required' => 'Debe seleccionar al menos un día de la semana.',
             'dias.min' => 'Debe seleccionar al menos un día de la semana.',
+            'turno.required' => 'Debe seleccionar un turno.',
+            'zona_id.required' => 'Debe seleccionar una zona.',
+            'zona_id.exists' => 'La zona seleccionada no es válida.',
+            'vehiculo_id.required' => 'Debe seleccionar un vehículo.',
+            'vehiculo_id.exists' => 'El vehículo seleccionado no es válido.',
             'conductor_id.required' => 'Debe seleccionar un conductor.',
             'conductor_id.exists' => 'El conductor seleccionado no es válido.',
             'ayudantes.required' => 'Debe seleccionar al menos un ayudante.',

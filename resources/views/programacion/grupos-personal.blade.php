@@ -63,54 +63,129 @@
         }
         .select2-container--default .select2-selection--single,
         .select2-container--default .select2-selection--multiple {
-            border: 1px solid #d5e0cd;
-            border-radius: 10px;
-            background-color: #fafaf8;
+            border: 1px solid #d5e0cd !important;
+            border-radius: 10px !important;
+            background-color: #fafaf8 !important;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease !important;
         }
         .select2-container--default .select2-selection--single {
-            height: 42px;
-            display: flex;
-            align-items: center;
+            height: 42px !important;
+            display: flex !important;
+            align-items: center !important;
         }
         .select2-container--default .select2-selection--multiple {
-            min-height: 42px;
-            padding: 2px 6px;
+            min-height: 42px !important;
+            padding: 4px 8px !important;
+            display: flex !important;
+            flex-wrap: wrap !important;
+            align-items: center !important;
+            gap: 6px !important;
         }
         .select2-container--default .select2-selection--single .select2-selection__rendered {
-            color: #2E3B23;
-            font-size: 0.86rem;
-            line-height: 40px;
-            padding-left: 0.85rem;
-            padding-right: 2.2rem;
+            color: #2E3B23 !important;
+            font-size: 0.86rem !important;
+            line-height: 40px !important;
+            padding-left: 0.85rem !important;
+            padding-right: 2.2rem !important;
         }
         .select2-container--default .select2-selection--single .select2-selection__placeholder {
-            color: #94a3b8;
+            color: #94a3b8 !important;
         }
         .select2-container--default .select2-selection--single .select2-selection__arrow {
-            height: 40px;
-            right: 0.5rem;
+            height: 40px !important;
+            right: 0.5rem !important;
+        }
+        .select2-container--default .select2-selection--multiple .select2-selection__rendered {
+            display: flex !important;
+            flex-wrap: wrap !important;
+            align-items: center !important;
+            gap: 6px !important;
+            width: 100% !important;
+            padding: 0 !important;
+            margin: 0 !important;
         }
         .select2-container--default .select2-selection--multiple .select2-selection__choice {
-            background-color: #edf5e8;
-            border: 1px solid #c9dcbd;
-            color: #2E3B23;
-            border-radius: 6px;
-            font-size: 0.8rem;
-            padding: 2px 6px;
+            background-color: #eef6ea !important;
+            border: 1px solid #c2deb0 !important;
+            color: #2E3B23 !important;
+            border-radius: 20px !important;
+            font-size: 0.82rem !important;
+            font-weight: 600 !important;
+            padding: 4px 10px 4px 12px !important;
+            margin: 2px 0 !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 8px !important;
+            position: relative !important;
+            transition: all 0.15s ease !important;
+            cursor: pointer !important;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.03) !important;
+        }
+        .select2-container--default .select2-selection--multiple .select2-selection__choice:hover {
+            background-color: #e3f2dc !important;
+            border-color: #6B8F47 !important;
+        }
+        .select2-container--default .select2-selection--multiple .select2-selection__choice__display {
+            padding: 0 !important;
+            cursor: pointer !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 5px !important;
         }
         .select2-container--default .select2-selection--multiple .select2-selection__choice__remove {
-            color: #55733a;
+            position: static !important;
+            background: #ffffff !important;
+            border: 1px solid #cbd5e1 !important;
+            color: #64748b !important;
+            border-radius: 50% !important;
+            width: 20px !important;
+            height: 20px !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            font-size: 0.95rem !important;
+            font-weight: 700 !important;
+            line-height: 1 !important;
+            cursor: pointer !important;
+            padding: 0 !important;
+            margin-left: 4px !important;
+            transition: all 0.15s ease !important;
+        }
+        .select2-container--default .select2-selection--multiple .select2-selection__choice__remove:hover {
+            background: #ef4444 !important;
+            border-color: #dc2626 !important;
+            color: #ffffff !important;
+            transform: scale(1.15) !important;
+        }
+        .select2-container--default .select2-selection--multiple .select2-search--inline {
+            flex: 1 1 120px !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+        .select2-container--default .select2-selection--multiple .select2-search--inline .select2-search__field {
+            width: 100% !important;
+            border: none !important;
+            outline: none !important;
+            box-shadow: none !important;
+            background: transparent !important;
+            font-size: 0.85rem !important;
+            color: #2E3B23 !important;
+            margin: 0 !important;
+            padding: 4px 6px !important;
+            height: 30px !important;
+            line-height: 30px !important;
         }
         .select2-container--default.select2-container--focus .select2-selection--single,
         .select2-container--default.select2-container--focus .select2-selection--multiple,
         .select2-container--default.select2-container--open .select2-selection--single,
         .select2-container--default.select2-container--open .select2-selection--multiple {
-            border-color: #6B8F47;
-            box-shadow: 0 0 0 3px rgba(107, 143, 71, 0.2);
+            border-color: #6B8F47 !important;
+            box-shadow: 0 0 0 3px rgba(107, 143, 71, 0.2) !important;
+            background-color: #ffffff !important;
         }
         select.is-invalid + .select2-container .select2-selection--single,
         select.is-invalid + .select2-container .select2-selection--multiple {
-            border-color: #ef4444;
+            border-color: #ef4444 !important;
         }
         .select2-dropdown {
             border: 1px solid #d5e0cd;
@@ -348,6 +423,96 @@
 <script>
     let gruposTable = null;
     const csrfToken = $('meta[name="csrf-token"]').attr('content');
+    window.catalogoAyudantes = @json($ayudantes);
+
+    function escapeHtml(str) {
+        return $('<div>').text(str || '').html();
+    }
+
+    function formatAyudanteChip(data) {
+        if (!data.id) return data.text;
+        return $(`
+            <span class="ayudante-chip-inner" data-id="${data.id}" title="Haga clic para reemplazar este ayudante">
+                <i class="fa-solid fa-user" style="font-size: 0.72rem; color: #55733a; margin-right: 4px;"></i>
+                <span class="ayudante-chip-text">${escapeHtml(data.text)}</span>
+                <span class="ayudante-chip-swap" style="margin-left: 6px; color: #6B8F47; font-size: 0.75rem;" title="Haga clic para reemplazar este ayudante"><i class="fa-solid fa-arrows-rotate"></i></span>
+            </span>
+        `);
+    }
+
+    function reemplazarAyudante(selectId, currentId, currentLabel) {
+        const $select = $(`#${selectId}`);
+        const actualVals = ($select.val() || []).map(String);
+        const catalogo = window.catalogoAyudantes || [];
+
+        const disponibles = catalogo.filter((a) => String(a.id) === String(currentId) || !actualVals.includes(String(a.id)));
+
+        if (!disponibles.length) {
+            Swal.fire('Información', 'No hay otros ayudantes activos disponibles para realizar el reemplazo.', 'info');
+            return;
+        }
+
+        let optionsHtml = '<option value="">-- Seleccione el ayudante de reemplazo --</option>';
+        disponibles.forEach((a) => {
+            const selected = String(a.id) === String(currentId) ? 'selected' : '';
+            const nombre = a.nombre_completo ? `${a.nombre_completo} - ${a.dni}` : `${a.nombres} ${a.apellidos} - ${a.dni}`;
+            optionsHtml += `<option value="${a.id}" ${selected}>${escapeHtml(nombre)}</option>`;
+        });
+
+        Swal.fire({
+            title: 'Reemplazar ayudante',
+            html: `
+                <div style="text-align: left; font-size: 0.88rem; color: #475569; margin-bottom: 0.75rem;">
+                    Seleccione el nuevo ayudante para reemplazar a: <br>
+                    <strong style="color: #2E3B23; font-size: 0.95rem;">${escapeHtml(currentLabel)}</strong>
+                </div>
+                <select id="swalSelectReemplazo" class="form-control-custom" style="width: 100%;">
+                    ${optionsHtml}
+                </select>
+            `,
+            showCancelButton: true,
+            confirmButtonText: '<i class="fa-solid fa-arrows-rotate" style="margin-right: 5px;"></i>Reemplazar',
+            cancelButtonText: 'Cancelar',
+            confirmButtonColor: '#6B8F47',
+            cancelButtonColor: '#64748b',
+            focusConfirm: false,
+            preConfirm: () => {
+                const val = document.getElementById('swalSelectReemplazo').value;
+                if (!val) {
+                    Swal.showValidationMessage('Debe seleccionar un ayudante de reemplazo.');
+                    return false;
+                }
+                return val;
+            }
+        }).then((res) => {
+            if (!res.isConfirmed) return;
+            const nuevoId = String(res.value);
+            if (nuevoId === String(currentId)) return;
+
+            const nuevoAyd = catalogo.find((a) => String(a.id) === nuevoId);
+            if (nuevoAyd) {
+                const label = nuevoAyd.nombre_completo ? `${nuevoAyd.nombre_completo} - ${nuevoAyd.dni}` : `${nuevoAyd.nombres} ${nuevoAyd.apellidos} - ${nuevoAyd.dni}`;
+                asegurarOpcion(`#${selectId}`, nuevoId, label);
+            }
+
+            let vals = ($select.val() || []).map(String);
+            const idx = vals.indexOf(String(currentId));
+            if (idx !== -1) {
+                vals[idx] = nuevoId;
+            } else {
+                vals.push(nuevoId);
+            }
+            $select.val(vals).trigger('change');
+
+            Swal.fire({
+                icon: 'success',
+                title: 'Ayudante reemplazado',
+                text: 'Se actualizó el ayudante en el grupo.',
+                timer: 1400,
+                showConfirmButton: false
+            });
+        });
+    }
 
     // ---------- Popover de información ----------
     (function () {
@@ -457,7 +622,40 @@
             $('#zona_id').select2({ ...base, placeholder: 'Buscar zona', allowClear: true });
             $('#vehiculo_id').select2({ ...base, placeholder: 'Buscar vehículo', allowClear: true });
             $('#conductor_id').select2({ ...base, placeholder: 'Buscar conductor por nombre o DNI', allowClear: true });
-            $('#ayudantes').select2({ ...base, placeholder: 'Buscar y seleccionar ayudantes' });
+            $('#ayudantes').select2({
+                ...base,
+                placeholder: 'Buscar y seleccionar ayudantes',
+                templateSelection: formatAyudanteChip,
+                escapeMarkup: function (m) { return m; }
+            });
+
+            $(document).on('click', '.select2-selection__choice', function (e) {
+                if ($(e.target).closest('.select2-selection__choice__remove').length) {
+                    return;
+                }
+                e.stopPropagation();
+                e.preventDefault();
+
+                const $choice = $(this);
+                const $container = $choice.closest('.select2-container');
+                const selectId = $container.prev('select').attr('id');
+                const $select = $(`#${selectId}`);
+
+                const $inner = $choice.find('.ayudante-chip-inner');
+                let aId = $inner.attr('data-id');
+                let aLabel = $inner.find('.ayudante-chip-text').text() || $choice.attr('title') || $choice.text();
+
+                if (!aId) {
+                    const clean = $.trim(aLabel.replace('×', ''));
+                    $select.find('option:selected').each(function () {
+                        if ($(this).text().trim() === clean) aId = $(this).val();
+                    });
+                }
+
+                if (aId) {
+                    reemplazarAyudante(selectId, aId, aLabel);
+                }
+            });
         }
 
         gruposTable = $('#gruposTable').DataTable({

@@ -628,4 +628,61 @@ class ProgramacionControllerTest extends TestCase
 
         $this->assertSame('Cancelado', $detalle->fresh()->estado);
     }
+
+    public function test_store_single_day_programming_creates_one_day_detail(): void
+    {
+        $grupo = $this->crearGrupo();
+        $fecha = $this->lunes->toDateString();
+
+        $payload = [
+            'grupo_personal_id' => $grupo->id,
+            'fecha' => $fecha,
+            'conductor_id' => $grupo->conductor_id,
+            'ayudantes' => $grupo->ayudantes->pluck('id')->all(),
+        ];
+
+        $this->actingAs($this->usuario)
+            ->postJson(route('programacion.store'), $payload)
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        $prog = Programacion::latest('id')->firstOrFail();
+        $this->assertSame($fecha, $prog->fecha_inicio->toDateString());
+        $this->assertSame($fecha, $prog->fecha_fin->toDateString());
+        $this->assertCount(1, $prog->detalles);
+        $this->assertSame($fecha, $prog->detalles->first()->fecha->toDateString());
+    }
+
+    public function test_store_allows_configuring_all_fields_overriding_template_group(): void
+    {
+        $grupo = $this->crearGrupo();
+        $otraZona = $this->crearZona();
+        $otroVehiculo = Vehiculo::create(['placa' => 'ZZZ-999', 'modelo' => 'Volvo', 'estado' => 'Disponible', 'capacidad' => 3]);
+        $otroConductor = $this->crearPersonal($this->tipoConductor);
+        $otroAyudante = $this->crearPersonal($this->tipoAyudante);
+
+        $payload = [
+            'grupo_personal_id' => $grupo->id,
+            'fecha_inicio' => $this->lunes->toDateString(),
+            'fecha_fin' => $this->lunes->copy()->addDays(6)->toDateString(),
+            'dias' => [1, 3],
+            'turno' => 'Tarde',
+            'zona_id' => $otraZona,
+            'vehiculo_id' => $otroVehiculo->id,
+            'conductor_id' => $otroConductor->id,
+            'ayudantes' => [$otroAyudante->id],
+        ];
+
+        $this->actingAs($this->usuario)
+            ->postJson(route('programacion.store'), $payload)
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        $prog = Programacion::latest('id')->firstOrFail();
+        $this->assertSame('Tarde', $prog->turno);
+        $this->assertSame($otraZona, $prog->zona_id);
+        $this->assertSame($otroVehiculo->id, $prog->vehiculo_id);
+        $this->assertSame($otroConductor->id, $prog->conductor_id);
+        $this->assertSame([$otroAyudante->id], $prog->ayudantes->pluck('id')->all());
+    }
 }
