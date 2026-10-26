@@ -748,12 +748,29 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
             </div>
         </div>
 
+        <!-- Barra de Acciones Masivas para Días Seleccionados -->
+        <div id="barAccionesMasivasDias" style="display: none; align-items: center; justify-content: space-between; background: #e0f2fe; border: 1px solid #bae6fd; border-radius: 10px; padding: 0.65rem 1rem; margin-bottom: 0.85rem; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                <i class="fa-solid fa-check-double" style="color: #0284c7; font-size: 1.1rem;"></i>
+                <span style="font-size: 0.88rem; color: #0369a1; font-weight: 700;"><span id="lblDiasSeleccionadosCount">0</span> día(s) seleccionado(s)</span>
+            </div>
+            <div style="display: flex; gap: 0.5rem; align-items: center;">
+                <button type="button" class="btn-page-primary" id="btnAbrirModificarMasivoDias" style="padding: 0.4rem 0.95rem; font-size: 0.82rem;">
+                    <i class="fa-solid fa-arrows-rotate"></i><span>Modificar Selección Masiva</span>
+                </button>
+                <button type="button" class="btn-page-secondary" id="btnDeseleccionarDias" style="padding: 0.4rem 0.85rem; font-size: 0.82rem; background: #ffffff;">
+                    <i class="fa-solid fa-xmark"></i><span>Desmarcar todos</span>
+                </button>
+            </div>
+        </div>
+
         <!-- Tabla de Días Programados -->
         <div class="app-card" style="padding: 1.25rem;">
             <div class="catalogos-table-wrap">
                 <table id="diasTable" style="width: 100%;">
                     <thead>
                         <tr>
+                            <th style="width: 38px; text-align: center;"><input type="checkbox" id="checkAllDias" title="Seleccionar todos los días visibles"></th>
                             <th>Fecha</th>
                             <th style="text-align: center;">Estado</th>
                             <th>Zona</th>
@@ -884,15 +901,15 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         </div>
     </div>
 
-    <!-- Modal Programación Masiva (Rango de Fechas / En Lote) -->
+    <!-- Modal Programación Masiva (Páginas 1 y 2 del PDF) -->
     <div class="modal-overlay" id="modalProgramacionMasiva" role="dialog" aria-modal="true" aria-labelledby="modalProgramacionMasivaTitle">
-        <div class="modal-dialog-large" style="max-width: 820px;">
+        <div class="modal-dialog-large" style="max-width: 1040px; width: 95%;">
             <div class="modal-header-styled">
                 <div class="modal-header-info">
                     <div class="modal-header-icon"><i class="fa-solid fa-layer-group"></i></div>
                     <div>
                         <h2 class="modal-title-text" id="modalProgramacionMasivaTitle">Programación Masiva</h2>
-                        <p class="modal-subtitle-text">Genera la programación por rango de fechas usando un grupo de personal como plantilla</p>
+                        <p class="modal-subtitle-text">Permite generar la programación de todos los grupos creados. Seleccione el rango de fechas y configure la tripulación.</p>
                     </div>
                 </div>
                 <button type="button" class="btn-close-modal" onclick="closeModalProgramacionMasiva()" aria-label="Cerrar modal">
@@ -904,132 +921,350 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
                 @csrf
                 <input type="hidden" id="masiva_programacion_id" name="programacion_id">
 
-                <div class="modal-body-scroll" style="display: flex; flex-direction: column; gap: 1rem;">
-                    <div class="prog-form-row">
-                        <div class="form-group-custom">
+                <div class="modal-body-scroll" style="display: flex; flex-direction: column; gap: 1rem; padding: 1.25rem;">
+                    <!-- Barra Superior: Fechas y Botón Validar Disponibilidad -->
+                    <div style="display: flex; gap: 1rem; align-items: flex-end; flex-wrap: wrap;">
+                        <div style="flex: 1; min-width: 170px;">
                             <label for="masiva_fecha_inicio" class="form-label-custom">Fecha de inicio <span class="req">*</span></label>
                             <input type="date" id="masiva_fecha_inicio" name="fecha_inicio" class="form-control-custom" required>
                             <span class="form-error-text" id="err_masiva_fecha_inicio"></span>
                         </div>
-                        <div class="form-group-custom">
+                        <div style="flex: 1; min-width: 170px;">
                             <label for="masiva_fecha_fin" class="form-label-custom">Fecha de fin <span class="req">*</span></label>
                             <input type="date" id="masiva_fecha_fin" name="fecha_fin" class="form-control-custom" required>
                             <span class="form-error-text" id="err_masiva_fecha_fin"></span>
+                        </div>
+                        <div style="margin-bottom: 2px;">
+                            <button type="button" class="btn-modal-validate" id="btnValidarProgramacionMasiva" style="height: 38px; padding: 0 1.25rem;">
+                                <i class="fa-solid fa-clipboard-check"></i><span>Validar Disponibilidad</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Filtro por Turno -->
+                    <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+                        <span style="font-size: 0.82rem; font-weight: 700; color: #334155;">Filtrar por Turno:</span>
+                        <div class="filter-turnos-pills" id="masivaTurnosFilter">
+                            <button type="button" class="turnos-pill active" data-turno="Todos">Todos los Turnos</button>
+                            <button type="button" class="turnos-pill" data-turno="Mañana">Mañana</button>
+                            <button type="button" class="turnos-pill" data-turno="Tarde">Tarde</button>
+                            <button type="button" class="turnos-pill" data-turno="Noche">Noche</button>
                         </div>
                     </div>
 
                     <!-- Feriados en el Rango -->
                     <div class="masiva-feriados-box" id="masivaFeriadosBox">
                         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
-                            <span style="font-size: 0.82rem; font-weight: 700; color: #334155;">Días Feriados en el Rango:</span>
-                            <label style="font-size: 0.8rem; font-weight: 600; color: #64748b; display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer;">
-                                <input type="checkbox" id="masiva_incluir_feriados" name="incluir_feriados" value="1">
-                                <span>Omitir feriados automáticamente</span>
-                            </label>
-                        </div>
-                        <div id="masivaFeriadosList" style="display: flex; flex-wrap: wrap; gap: 0.4rem; min-height: 22px;">
-                            <small style="color: #94a3b8;">Seleccione fechas para evaluar feriados.</small>
-                        </div>
-                    </div>
-
-                    <div class="form-group-custom">
-                        <label for="masiva_grupo_personal_id" class="form-label-custom">Grupo de personal <span class="req">*</span> <small style="font-weight: 400; color: #7A7A5C;">(Plantilla base)</small></label>
-                        <select id="masiva_grupo_personal_id" name="grupo_personal_id" class="form-control-custom" required>
-                            <option value="">Buscar grupo de personal como plantilla</option>
-                            @foreach ($grupos as $grupo)
-                                <option value="{{ $grupo['id'] }}">{{ $grupo['nombre'] }} — {{ $grupo['turno'] }} · {{ $grupo['zona_label'] }}</option>
-                            @endforeach
-                        </select>
-                        <span class="form-error-text" id="err_masiva_grupo_personal_id"></span>
-                    </div>
-
-                    <div class="prog-form-row">
-                        <div class="form-group-custom">
-                            <label for="masiva_turno" class="form-label-custom">Turno <span class="req">*</span></label>
-                            <select id="masiva_turno" name="turno" class="form-control-custom" required>
-                                <option value="">Seleccione un turno</option>
-                                @foreach ($turnos as $turno => $horario)
-                                    <option value="{{ $turno }}">{{ $turno }} ({{ $horario }})</option>
-                                @endforeach
-                            </select>
-                            <span class="form-error-text" id="err_masiva_turno"></span>
-                        </div>
-                        <div class="form-group-custom">
-                            <label for="masiva_zona_id" class="form-label-custom">Zona <span class="req">*</span></label>
-                            <select id="masiva_zona_id" name="zona_id" class="form-control-custom" required>
-                                <option value="">Buscar zona</option>
-                                @foreach ($zonas as $zona)
-                                    <option value="{{ $zona->id }}">{{ $zona->codigo ? $zona->codigo . ' - ' : '' }}{{ $zona->nombre }}</option>
-                                @endforeach
-                            </select>
-                            <span class="form-error-text" id="err_masiva_zona_id"></span>
-                        </div>
-                    </div>
-
-                    <div class="prog-form-row">
-                        <div class="form-group-custom">
-                            <label for="masiva_vehiculo_id" class="form-label-custom">Vehículo <span class="req">*</span></label>
-                            <select id="masiva_vehiculo_id" name="vehiculo_id" class="form-control-custom" required>
-                                <option value="">Buscar vehículo</option>
-                                @foreach ($vehiculos as $vehiculo)
-                                    <option value="{{ $vehiculo['id'] }}">{{ $vehiculo['label'] }} (Capacidad: {{ $vehiculo['capacidad'] }})</option>
-                                @endforeach
-                            </select>
-                            <span class="form-error-text" id="err_masiva_vehiculo_id"></span>
-                        </div>
-                        <div class="form-group-custom">
-                            <label class="form-label-custom">Días de la semana <span class="req">*</span></label>
-                            <div class="dias-selector" id="masivaDiasSelector">
-                                @foreach ($dias as $numero => $nombreDia)
-                                    <div class="dia-chip">
-                                        <input type="checkbox" id="masiva_dia_{{ $numero }}" name="dias[]" value="{{ $numero }}">
-                                        <label for="masiva_dia_{{ $numero }}" title="{{ $nombreDia }}">{{ mb_substr($nombreDia, 0, 3) }}</label>
-                                    </div>
-                                @endforeach
+                            <span style="font-size: 0.82rem; font-weight: 700; color: #334155;">Días Feriados en el Rango Seleccionado:</span>
+                            <div style="display: flex; align-items: center; gap: 1rem;">
+                                <label style="font-size: 0.8rem; font-weight: 600; color: #64748b; display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer;">
+                                    <input type="checkbox" id="masiva_desactivar_todos_feriados" checked>
+                                    <span>Excluir días feriados detectados</span>
+                                </label>
                             </div>
-                            <span class="form-error-text" id="err_masiva_dias"></span>
+                        </div>
+                        <div id="masivaFeriadosList" style="display: flex; flex-wrap: wrap; gap: 0.45rem; min-height: 24px; align-items: center;">
+                            <small style="color: #94a3b8;">Seleccione fechas de inicio y fin para evaluar feriados en el rango.</small>
                         </div>
                     </div>
 
-                    <div class="form-group-custom">
-                        <label for="masiva_conductor_id" class="form-label-custom">Conductor <span class="req">*</span></label>
-                        <select id="masiva_conductor_id" name="conductor_id" class="form-control-custom" required>
-                            <option value="">Buscar conductor por nombre o DNI</option>
-                            @foreach ($conductores as $p)
-                                <option value="{{ $p->id }}">{{ $p->nombre_completo }} - {{ $p->dni }}</option>
-                            @endforeach
-                        </select>
-                        <span class="form-error-text" id="err_masiva_conductor_id"></span>
-                    </div>
-
-                    <div class="form-group-custom">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
-                            <label for="masiva_ayudantes" class="form-label-custom" style="margin-bottom: 0;">Ayudantes <span class="req">*</span></label>
-                            <small style="color: #7A7A5C;">Haga clic sobre un ayudante para reemplazarlo con otro del catálogo</small>
+                    <!-- Grupos de Trabajo (Cards por cada grupo) -->
+                    <div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                            <strong style="color: #1e293b; font-size: 0.92rem;">Grupos de Trabajo</strong>
+                            <small style="color: #64748b;">Aparecerán todos los grupos creados donde podrá cambiar conductor o ayudantes.</small>
                         </div>
-                        <select id="masiva_ayudantes" name="ayudantes[]" class="form-control-custom" multiple required>
-                            @foreach ($ayudantes as $p)
-                                <option value="{{ $p->id }}">{{ $p->nombre_completo }} - {{ $p->dni }}</option>
-                            @endforeach
-                        </select>
-                        <span class="form-error-text" id="err_masiva_ayudantes"></span>
+
+                        <div class="masiva-grupos-grid" id="masivaGruposGrid">
+                            @forelse ($grupos as $grupo)
+                                <?php
+                                    $capacidad = (int) ($grupo['vehiculo_capacidad'] ?? 3);
+                                    $numAyudantes = max(1, min(4, $capacidad - 1));
+                                ?>
+                                <div class="masiva-grupo-card" data-grupo-id="{{ $grupo['id'] }}" data-turno="{{ $grupo['turno'] }}">
+                                    <div class="masiva-grupo-header">
+                                        <span>{{ $grupo['nombre'] }}</span>
+                                        <label style="cursor: pointer; display: inline-flex; align-items: center; gap: 0.25rem;" title="Incluir / Excluir este grupo de la programación">
+                                            <input type="checkbox" class="masiva-check-grupo" name="grupos[]" value="{{ $grupo['id'] }}" checked>
+                                        </label>
+                                    </div>
+                                    <div class="masiva-grupo-meta">
+                                        <div><strong style="color: #64748b;">Zona:</strong> <span style="font-weight: 600; color: #1e293b;">{{ $grupo['zona_label'] ?: '—' }}</span></div>
+                                        <div><strong style="color: #64748b;">Turno:</strong> <span style="background: #e0f2fe; color: #0284c7; padding: 1px 7px; border-radius: 4px; font-weight: 700; font-size: 0.75rem;">{{ $grupo['turno'] }}</span></div>
+                                        <div><strong style="color: #64748b;">Días:</strong> <span style="color: #334155;">{{ implode(', ', array_map(fn($d) => $dias[$d] ?? $d, $grupo['dias'] ?? [])) }}</span></div>
+                                        <div><strong style="color: #64748b;">Vehículo:</strong> <span style="background: #f1f5f9; color: #334155; padding: 1px 7px; border-radius: 4px; font-family: monospace; font-weight: 700; font-size: 0.75rem; border: 1px solid #cbd5e1;">{{ $grupo['vehiculo_label'] }} (Capacidad: {{ $grupo['vehiculo_capacidad'] }})</span></div>
+                                    </div>
+
+                                    <!-- Conductor -->
+                                    <div style="display: flex; flex-direction: column; gap: 0.2rem; margin-top: 0.25rem;">
+                                        <label class="form-label-custom" style="font-size: 0.76rem; margin-bottom: 0;">Conductor:</label>
+                                        <select name="tripulacion[{{ $grupo['id'] }}][conductor_id]" class="form-control-custom masiva-conductor-select" style="font-size: 0.82rem; padding: 0.35rem 0.5rem;">
+                                            <option value="">Seleccione conductor</option>
+                                            @foreach ($conductores as $c)
+                                                <option value="{{ $c->id }}" {{ $c->id == $grupo['conductor_id'] ? 'selected' : '' }}>{{ $c->nombre_completo }}</option>
+                                            @endforeach
+                                        </select>
+                                        <div class="masiva-status-hint" id="status_cond_{{ $grupo['id'] }}">
+                                            <small style="color: #059669; font-size: 0.72rem;"><i class="fa-solid fa-circle-check"></i> Seleccione técnico para validar</small>
+                                        </div>
+                                    </div>
+
+                                    <!-- Ayudantes -->
+                                    @for ($i = 0; $i < $numAyudantes; $i++)
+                                        @php
+                                            $defaultAyudanteId = $grupo['ayudantes'][$i]['id'] ?? '';
+                                        @endphp
+                                        <div style="display: flex; flex-direction: column; gap: 0.2rem;">
+                                            <label class="form-label-custom" style="font-size: 0.76rem; margin-bottom: 0;">Ayudante {{ $i + 1 }}:</label>
+                                            <select name="tripulacion[{{ $grupo['id'] }}][ayudantes][]" class="form-control-custom masiva-ayudante-select" style="font-size: 0.82rem; padding: 0.35rem 0.5rem;">
+                                                <option value="">Seleccione ayudante</option>
+                                                @foreach ($ayudantes as $a)
+                                                    <option value="{{ $a->id }}" {{ $a->id == $defaultAyudanteId ? 'selected' : '' }}>{{ $a->nombre_completo }}</option>
+                                                @endforeach
+                                            </select>
+                                            <div class="masiva-status-hint" id="status_ayu_{{ $grupo['id'] }}_{{ $i }}">
+                                                <small style="color: #059669; font-size: 0.72rem;"><i class="fa-solid fa-circle-check"></i> Seleccione técnico para validar</small>
+                                            </div>
+                                        </div>
+                                    @endfor
+                                </div>
+                            @empty
+                                <div style="grid-column: 1 / -1; padding: 2rem; text-align: center; color: #64748b;">
+                                    No hay grupos de personal creados. Debe crear grupos primero en el módulo de Grupos de Personal.
+                                </div>
+                            @endforelse
+                        </div>
                     </div>
 
-                    <div class="prog-resultado" id="resultadoProgramacionMasiva" role="status" aria-live="polite"></div>
+                    <!-- Panel: Resultado de Validación General (Página 2 del PDF) -->
+                    <div id="resultadoValidacionGeneral" style="display: none; border-radius: 10px; border: 1px solid #cbd5e1; background: #ffffff; padding: 0.9rem; margin-top: 0.5rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.65rem;">
+                            <div style="display: flex; align-items: center; gap: 0.45rem;">
+                                <i class="fa-solid fa-triangle-exclamation" style="color: #dc2626;"></i>
+                                <strong style="color: #1e293b; font-size: 0.88rem;">Resultado de Validación General</strong>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <span id="badgeValErrores" style="background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; padding: 2px 8px; border-radius: 6px; font-weight: 700; font-size: 0.78rem;">
+                                    Con Errores: <span id="numValErrores">0</span>
+                                </span>
+                                <span id="badgeValAdvertencias" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a; padding: 2px 8px; border-radius: 6px; font-weight: 700; font-size: 0.78rem;">
+                                    Con Advertencias: <span id="numValAdvertencias">0</span>
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Pestañas de grupos evaluados -->
+                        <div id="valGruposTabs" style="display: flex; gap: 0.35rem; flex-wrap: wrap; margin-bottom: 0.75rem;"></div>
+
+                        <!-- Contenedor del desglose de validación -->
+                        <div id="valDetalleBox" style="background: #fff5f5; border: 1px solid #fecaca; border-radius: 8px; padding: 0.85rem; font-size: 0.82rem;">
+                            <div id="valBannerDiasNoCubiertos" style="display: none; background: #ef4444; color: #ffffff; padding: 0.45rem 0.75rem; border-radius: 6px; font-weight: 700; margin-bottom: 0.65rem;">
+                                Días no cubiertos: <span id="textDiasNoCubiertos"></span>
+                            </div>
+                            <div id="valSeccionErrores" style="display: none; margin-bottom: 0.5rem;">
+                                <div style="font-weight: 700; color: #b91c1c; margin-bottom: 0.25rem;">Errores:</div>
+                                <ul id="valListaErrores" style="margin: 0; padding-left: 1.25rem; color: #b91c1c; display: flex; flex-direction: column; gap: 0.2rem;"></ul>
+                            </div>
+                            <div id="valSeccionAdvertencias" style="display: none;">
+                                <div style="font-weight: 700; color: #b45309; margin-bottom: 0.25rem;">Advertencias:</div>
+                                <ul id="valListaAdvertencias" style="margin: 0; padding-left: 1.25rem; color: #b45309; display: flex; flex-direction: column; gap: 0.2rem;"></ul>
+                            </div>
+                            <div id="valSeccionOk" style="display: none; color: #15803d; font-weight: 700;">
+                                <i class="fa-solid fa-circle-check"></i> Todos los grupos seleccionados están disponibles y listos para programar.
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="modal-footer-styled">
                     <button type="button" class="btn-modal-cancel" onclick="closeModalProgramacionMasiva()">
                         <i class="fa-solid fa-xmark" style="margin-right: 0.3rem;"></i>Cancelar
                     </button>
-                    <button type="button" class="btn-modal-validate" id="btnValidarProgramacionMasiva">
-                        <i class="fa-solid fa-clipboard-check"></i><span>Validar Disponibilidad</span>
-                    </button>
                     <button type="submit" class="btn-modal-submit" id="btnSaveProgramacionMasiva" disabled>
                         <i class="fa-regular fa-floppy-disk"></i><span>Guardar</span>
                     </button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- Modal Modificar Programación Masiva (Días Seleccionados) -->
+    <div class="modal-overlay" id="modalModificarMasivoDias" role="dialog" aria-modal="true" aria-labelledby="modalModificarMasivoDiasTitle">
+        <div class="modal-dialog-large" style="max-width: 960px; width: 95%;">
+            <div class="modal-header-styled">
+                <div class="modal-header-info">
+                    <div class="modal-header-icon" style="background: #e0f2fe; color: #0284c7;"><i class="fa-solid fa-arrows-rotate"></i></div>
+                    <div>
+                        <h2 class="modal-title-text" id="modalModificarMasivoDiasTitle">Modificar Programación Masiva</h2>
+                        <p class="modal-subtitle-text" id="modalModificarMasivoDiasSubtitle">Permite actualizar masivamente el turno, vehículo o personal de los días seleccionados.</p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close-modal" onclick="closeModalModificarMasivoDias()" aria-label="Cerrar modal">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="modal-body-scroll" style="display: flex; flex-direction: column; gap: 1.1rem; padding: 1.25rem;">
+                <div id="masivoDiasSeleccionadosInfo" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.65rem 0.9rem; font-size: 0.82rem; color: #334155; display: flex; align-items: center; justify-content: space-between;">
+                    <span><i class="fa-solid fa-calendar-check" style="color: #0284c7; margin-right: 0.35rem;"></i>Modificando <strong id="lblCantDiasMasivoModal">0</strong> fecha(s) seleccionada(s).</span>
+                    <small id="lblFechasMasivoModal" style="color: #64748b; font-family: monospace;"></small>
+                </div>
+
+                <!-- 3 Columnas: Turno, Vehículo, Personal -->
+                <div class="modificar-grid-cols">
+                    <!-- Columna 1: Cambio de Turno -->
+                    <div class="col-cambio-card">
+                        <div class="col-cambio-header turno">
+                            <i class="fa-solid fa-clock"></i><span>Cambio de turno</span>
+                        </div>
+                        <div class="col-cambio-body">
+                            <div>
+                                <label for="modmas_nuevo_turno" class="form-label-custom">Nuevo Turno</label>
+                                <select id="modmas_nuevo_turno" class="form-control-custom">
+                                    <option value="">Seleccione un nuevo turno</option>
+                                    @foreach ($turnos as $turno => $horario)
+                                        <option value="{{ $turno }}">{{ $turno }} ({{ $horario }})</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label for="modmas_motivo_pred_turno" class="form-label-custom">Motivo predefinido</label>
+                                <select id="modmas_motivo_pred_turno" class="form-control-custom">
+                                    <option value="">Seleccione un motivo</option>
+                                    @foreach ($motivosPredefinidos['Turno'] as $mot)
+                                        <option value="{{ $mot }}">{{ $mot }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label for="modmas_motivo_desc_turno" class="form-label-custom">Motivo del cambio <small style="color: #64748b;">(Se completará automáticamente)</small></label>
+                                <textarea id="modmas_motivo_desc_turno" class="form-control-custom" rows="2" placeholder="Ingrese el motivo del cambio de turno masivo"></textarea>
+                            </div>
+                            <button type="button" class="btn-add-cambio turno" id="btnAddCambioMasivoTurno">
+                                <i class="fa-solid fa-plus"></i><span>Agregar cambio</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Columna 2: Cambio de Vehículo -->
+                    <div class="col-cambio-card">
+                        <div class="col-cambio-header vehiculo">
+                            <i class="fa-solid fa-truck"></i><span>Cambio de Vehículo</span>
+                        </div>
+                        <div class="col-cambio-body">
+                            <div>
+                                <label for="modmas_nuevo_vehiculo" class="form-label-custom">Nuevo vehículo</label>
+                                <select id="modmas_nuevo_vehiculo" class="form-control-custom">
+                                    <option value="">Seleccione un nuevo vehículo</option>
+                                    @foreach ($vehiculos as $v)
+                                        <option value="{{ $v['id'] }}">{{ $v['label'] }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label for="modmas_motivo_pred_vehiculo" class="form-label-custom">Motivo predefinido</label>
+                                <select id="modmas_motivo_pred_vehiculo" class="form-control-custom">
+                                    <option value="">Seleccione un motivo</option>
+                                    @foreach ($motivosPredefinidos['Vehiculo'] as $mot)
+                                        <option value="{{ $mot }}">{{ $mot }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label for="modmas_motivo_desc_vehiculo" class="form-label-custom">Motivo del cambio <small style="color: #64748b;">(Se completará automáticamente)</small></label>
+                                <textarea id="modmas_motivo_desc_vehiculo" class="form-control-custom" rows="2" placeholder="Ingrese el motivo del cambio de vehículo masivo"></textarea>
+                            </div>
+                            <button type="button" class="btn-add-cambio vehiculo" id="btnAddCambioMasivoVehiculo">
+                                <i class="fa-solid fa-plus"></i><span>Agregar cambio</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Columna 3: Cambio de Personal -->
+                    <div class="col-cambio-card">
+                        <div class="col-cambio-header personal">
+                            <i class="fa-solid fa-users"></i><span>Cambio de Personal</span>
+                        </div>
+                        <div class="col-cambio-body">
+                            <div>
+                                <label for="modmas_rol_personal" class="form-label-custom">Rol a reemplazar</label>
+                                <select id="modmas_rol_personal" class="form-control-custom">
+                                    <option value="Conductor">Conductor</option>
+                                    <option value="Ayudante">Ayudante</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="modmas_nuevo_personal" class="form-label-custom">Nuevo personal</label>
+                                <select id="modmas_nuevo_personal" class="form-control-custom">
+                                    <option value="">Buscar empleado disponible...</option>
+                                    @foreach ($conductores as $p)
+                                        <option value="{{ $p->id }}" data-rol="Conductor">{{ $p->nombre_completo }} (Conductor)</option>
+                                    @endforeach
+                                    @foreach ($ayudantes as $p)
+                                        <option value="{{ $p->id }}" data-rol="Ayudante" style="display: none;">{{ $p->nombre_completo }} (Ayudante)</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label for="modmas_motivo_pred_personal" class="form-label-custom">Motivo predefinido</label>
+                                <select id="modmas_motivo_pred_personal" class="form-control-custom">
+                                    <option value="">Seleccione un motivo</option>
+                                    @foreach ($motivosPredefinidos['Personal'] as $mot)
+                                        <option value="{{ $mot }}">{{ $mot }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label for="modmas_motivo_desc_personal" class="form-label-custom">Motivo del cambio <small style="color: #64748b;">(Se completará automáticamente)</small></label>
+                                <textarea id="modmas_motivo_desc_personal" class="form-control-custom" rows="2" placeholder="Ingrese el motivo del cambio de personal masivo"></textarea>
+                            </div>
+                            <button type="button" class="btn-add-cambio personal" id="btnAddCambioMasivoPersonal">
+                                <i class="fa-solid fa-plus"></i><span>Agregar cambio</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sección: Cambios Registrados -->
+                <div class="cambios-reg-section">
+                    <div class="cambios-reg-header">
+                        <i class="fa-solid fa-clipboard-list"></i><span>Cambios Masivos a Aplicar</span>
+                    </div>
+                    <table class="cambios-reg-table" id="tablaCambiosMasivosRegistrados">
+                        <thead>
+                            <tr>
+                                <th>Tipo de cambio</th>
+                                <th>Rol / Destino</th>
+                                <th>Valor nuevo</th>
+                                <th>Motivo</th>
+                                <th>Descripción</th>
+                                <th style="text-align: center; width: 70px;">Acción</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbodyCambiosMasivosRegistrados">
+                            <tr>
+                                <td colspan="6" style="text-align: center; color: #64748b; padding: 1.25rem;">
+                                    <i class="fa-solid fa-circle-info"></i> No hay cambios agregados. Use los botones superiores para registrar cambios en lote.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="prog-resultado" id="resultadoModificarMasivoDias" role="status" aria-live="polite"></div>
+            </div>
+
+            <div class="modal-footer-styled">
+                <button type="button" class="btn-modal-cancel" onclick="closeModalModificarMasivoDias()">
+                    <i class="fa-solid fa-xmark" style="margin-right: 0.3rem;"></i>Cancelar
+                </button>
+                <button type="button" class="btn-modal-validate" id="btnValidarModificarMasivoDias">
+                    <i class="fa-solid fa-clipboard-check"></i><span>Validar Disponibilidad</span>
+                </button>
+                <button type="submit" class="btn-modal-submit" id="btnSaveModificarMasivoDias" disabled>
+                    <i class="fa-regular fa-floppy-disk"></i><span>Guardar Cambios Masivos</span>
+                </button>
+            </div>
         </div>
     </div>
 
@@ -1490,12 +1725,25 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         }
     };
 
+    let selectedDiasIds = new Set();
+
+    function updateBarAccionesMasivas() {
+        const count = selectedDiasIds.size;
+        $('#lblDiasSeleccionadosCount').text(count);
+        if (count > 0) {
+            $('#barAccionesMasivasDias').fadeIn(150);
+        } else {
+            $('#barAccionesMasivasDias').fadeOut(150);
+            $('#checkAllDias').prop('checked', false);
+        }
+    }
+
     function initDiasTable() {
         diasTable = $('#diasTable').DataTable({
             processing: true,
             serverSide: true,
             dom: 'lrtip',
-            order: [[0, 'asc']],
+            order: [[1, 'asc']],
             ajax: {
                 url: "{{ route('programacion.dias.data') }}",
                 data: function (d) {
@@ -1508,6 +1756,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
                 }
             },
             columns: [
+                { data: 'checkbox', name: 'checkbox', orderable: false, searchable: false, className: 'text-center' },
                 { data: 'fecha', name: 'fecha' },
                 { data: 'estado_badge', name: 'estado', className: 'text-center' },
                 { data: 'zona_nombre', name: 'zona_nombre', orderable: false },
@@ -1517,6 +1766,16 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
                 { data: 'ayudantes_nombres', name: 'ayudantes_nombres', orderable: false },
                 { data: 'acciones', name: 'acciones', orderable: false, searchable: false, className: 'text-center' }
             ],
+            drawCallback: function () {
+                $('.check-dia-item').each(function () {
+                    if (selectedDiasIds.has($(this).val())) {
+                        $(this).prop('checked', true);
+                    }
+                });
+                const totalVisible = $('.check-dia-item:not(:disabled)').length;
+                const checkedVisible = $('.check-dia-item:not(:disabled):checked').length;
+                $('#checkAllDias').prop('checked', totalVisible > 0 && totalVisible === checkedVisible);
+            },
             language: {
                 processing: "Procesando...",
                 lengthMenu: "Mostrar _MENU_ registros",
@@ -1528,6 +1787,40 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
                 emptyTable: "No hay fechas programadas con los filtros seleccionados",
                 paginate: { first: "Primero", previous: "Anterior", next: "Siguiente", last: "Último" }
             }
+        });
+
+        $(document).on('change', '.check-dia-item', function () {
+            const id = $(this).val();
+            if (this.checked) {
+                selectedDiasIds.add(id);
+            } else {
+                selectedDiasIds.delete(id);
+            }
+            updateBarAccionesMasivas();
+            const totalVisible = $('.check-dia-item:not(:disabled)').length;
+            const checkedVisible = $('.check-dia-item:not(:disabled):checked').length;
+            $('#checkAllDias').prop('checked', totalVisible > 0 && totalVisible === checkedVisible);
+        });
+
+        $('#checkAllDias').on('change', function () {
+            const isChecked = this.checked;
+            $('.check-dia-item:not(:disabled)').each(function () {
+                $(this).prop('checked', isChecked);
+                const id = $(this).val();
+                if (isChecked) {
+                    selectedDiasIds.add(id);
+                } else {
+                    selectedDiasIds.delete(id);
+                }
+            });
+            updateBarAccionesMasivas();
+        });
+
+        $('#btnDeseleccionarDias').on('click', function () {
+            selectedDiasIds.clear();
+            $('.check-dia-item').prop('checked', false);
+            $('#checkAllDias').prop('checked', false);
+            updateBarAccionesMasivas();
         });
     }
 
@@ -1644,8 +1937,10 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
     }
 
     // =====================================================================
-    // 2. Programación Masiva (Rango de Fechas / En Lote)
+    // 2. Programación Masiva (Páginas 1 y 2 del PDF)
     // =====================================================================
+    let masivaUltimaValidacion = null;
+
     function openModalProgramacionMasiva() { document.getElementById('modalProgramacionMasiva').classList.add('active'); }
     function closeModalProgramacionMasiva() { document.getElementById('modalProgramacionMasiva').classList.remove('active'); }
 
@@ -1653,17 +1948,18 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         $('#formProgramacionMasiva')[0].reset();
         $('#formProgramacionMasiva .form-error-text').text('');
         $('#formProgramacionMasiva .form-control-custom').removeClass('is-invalid');
-        $('#masivaDiasSelector').removeClass('is-invalid');
-        $('#resultadoProgramacionMasiva').removeClass('is-visible is-error is-ok').empty();
         $('#btnSaveProgramacionMasiva').prop('disabled', true);
         $('#masiva_programacion_id').val('');
         $('#masiva_fecha_inicio, #masiva_fecha_fin').attr('min', hoy());
-        $('#masiva_grupo_personal_id').prop('disabled', false).val('').trigger('change.select2');
-        $('#masiva_turno, #masiva_zona_id, #masiva_vehiculo_id, #masiva_conductor_id').val('').trigger('change.select2');
-        $('#masiva_ayudantes').val([]).trigger('change.select2');
-        $('#masivaDiasSelector input').prop('checked', false);
         $('#modalProgramacionMasivaTitle').text('Programación Masiva');
-        $('#masivaFeriadosList').html('<small style="color: #94a3b8;">Seleccione fechas para evaluar feriados.</small>');
+        $('#masivaFeriadosList').html('<small style="color: #94a3b8;">Seleccione fechas de inicio y fin para evaluar feriados en el rango.</small>');
+        $('#resultadoValidacionGeneral').hide();
+        $('.masiva-grupo-card').removeClass('is-excluded').show();
+        $('.masiva-check-grupo').prop('checked', true);
+        $('.masiva-grupo-card select').prop('disabled', false);
+        $('.masiva-status-hint').html('<small style="color: #059669; font-size: 0.72rem;"><i class="fa-solid fa-circle-check"></i> Seleccione técnico para validar</small>');
+        $('#masivaTurnosFilter .turnos-pill').removeClass('active');
+        $('#masivaTurnosFilter .turnos-pill[data-turno="Todos"]').addClass('active');
     }
 
     function programacionMasiva() {
@@ -1671,25 +1967,40 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         openModalProgramacionMasiva();
     }
 
-    function cargarPlantillaMasiva(grupoId) {
-        if (!grupoId) return;
-        const grupo = (window.gruposData || []).find((g) => String(g.id) === String(grupoId));
-        if (!grupo) return;
+    // Filtrar cards por turno
+    $(document).on('click', '#masivaTurnosFilter .turnos-pill', function () {
+        $('#masivaTurnosFilter .turnos-pill').removeClass('active');
+        $(this).addClass('active');
+        const turno = $(this).data('turno');
+        $('#masivaGruposGrid .masiva-grupo-card').each(function () {
+            const cardTurno = $(this).data('turno');
+            if (turno === 'Todos' || cardTurno === turno) {
+                $(this).show();
+            } else {
+                $(this).hide();
+            }
+        });
+    });
 
-        if (grupo.turno) $('#masiva_turno').val(grupo.turno).trigger('change.select2');
-        if (grupo.zona_id) $('#masiva_zona_id').val(grupo.zona_id).trigger('change.select2');
-        if (grupo.vehiculo_id) $('#masiva_vehiculo_id').val(grupo.vehiculo_id).trigger('change.select2');
-        $('#masivaDiasSelector input').prop('checked', false);
-        (grupo.dias || []).forEach((d) => $(`#masiva_dia_${d}`).prop('checked', true));
-        if (grupo.conductor_id) {
-            asegurarOpcion('#masiva_conductor_id', grupo.conductor_id, grupo.conductor_label);
-            $('#masiva_conductor_id').val(grupo.conductor_id).trigger('change.select2');
+    // Checkbox para incluir o excluir grupo
+    $(document).on('change', '.masiva-check-grupo', function () {
+        const $card = $(this).closest('.masiva-grupo-card');
+        if (this.checked) {
+            $card.removeClass('is-excluded');
+            $card.find('select').prop('disabled', false);
+        } else {
+            $card.addClass('is-excluded');
+            $card.find('select').prop('disabled', true);
         }
-        if (grupo.ayudantes && grupo.ayudantes.length) {
-            grupo.ayudantes.forEach((a) => asegurarOpcion('#masiva_ayudantes', a.id, a.label));
-            $('#masiva_ayudantes').val(grupo.ayudantes.map((a) => String(a.id))).trigger('change.select2');
-        }
-    }
+        $('#btnSaveProgramacionMasiva').prop('disabled', true);
+    });
+
+    // Desactivar todos los feriados
+    $(document).on('change', '#masiva_desactivar_todos_feriados', function () {
+        const isChecked = this.checked;
+        $('.masiva-feriado-check').prop('checked', isChecked);
+        $('#btnSaveProgramacionMasiva').prop('disabled', true);
+    });
 
     function verificarFeriadosMasiva() {
         const inicio = $('#masiva_fecha_inicio').val();
@@ -1702,111 +2013,453 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
                 $box.html('<small style="color: #64748b;"><i class="fa-solid fa-circle-check" style="color: #16a34a;"></i> No hay feriados en este rango de fechas.</small>');
                 return;
             }
-            $box.html(res.feriados.map((f) => `<span class="feriado-chip"><i class="fa-solid fa-calendar-xmark"></i> ${escapeHtml(f.fecha)}: ${escapeHtml(f.descripcion)}</span>`).join(''));
+            $box.html(res.feriados.map((f) => `
+                <label class="feriado-chip" style="cursor: pointer; user-select: none;">
+                    <input type="checkbox" class="masiva-feriado-check" value="${escapeHtml(f.fecha_iso)}" checked>
+                    <i class="fa-solid fa-calendar-xmark" style="color: #ef4444;"></i>
+                    <span>${escapeHtml(f.fecha)}: ${escapeHtml(f.descripcion)}</span>
+                </label>
+            `).join(''));
         });
     }
 
+    $(document).on('change', '#masiva_fecha_inicio, #masiva_fecha_fin', function () {
+        $('#btnSaveProgramacionMasiva').prop('disabled', true);
+        verificarFeriadosMasiva();
+    });
+
     function validarDisponibilidadMasiva() {
         $('#formProgramacionMasiva .form-error-text').text('');
-        $('#formProgramacionMasiva .form-control-custom').removeClass('is-invalid');
-        $('#masivaDiasSelector').removeClass('is-invalid');
         $('#btnSaveProgramacionMasiva').prop('disabled', true);
 
+        const inicio = $('#masiva_fecha_inicio').val();
+        const fin = $('#masiva_fecha_fin').val();
+        if (!inicio) { $('#err_masiva_fecha_inicio').text('Seleccione la fecha de inicio.'); return; }
+        if (!fin) { $('#err_masiva_fecha_fin').text('Seleccione la fecha de fin.'); return; }
+
+        const gruposSeleccionados = $('.masiva-check-grupo:checked').length;
+        if (!gruposSeleccionados) {
+            Swal.fire('Atención', 'Debe marcar al menos un grupo de trabajo para la programación masiva.', 'warning');
+            return;
+        }
+
         const $btn = $('#btnValidarProgramacionMasiva');
-        const html = $btn.html();
+        const originalHtml = $btn.html();
         $btn.prop('disabled', true).html('<i class="fa-solid fa-spinner fa-spin"></i><span>Validando...</span>');
 
+        const postData = $('#formProgramacionMasiva').serialize();
+
         $.ajax({
-            url: `${urlBase}/validar`,
+            url: "{{ route('programacion.masiva.validar') }}",
             type: 'POST',
-            data: $('#formProgramacionMasiva').serialize(),
+            data: postData,
             headers: { 'X-CSRF-TOKEN': csrfToken },
             success: function (res) {
-                mostrarResultado('#resultadoProgramacionMasiva', {
-                    valido: res.valido,
-                    errores: res.errores,
-                    avisos: res.avisos,
-                    sugerencias: res.sugerencias || [],
-                    mensajeOk: `Disponibilidad confirmada: ${res.total_fechas} fecha(s) a programar en el rango. Ya puede guardar.`
-                });
+                masivaUltimaValidacion = res;
+                mostrarResultadoValidacionMasiva(res);
                 $('#btnSaveProgramacionMasiva').prop('disabled', !res.valido);
             },
             error: function (xhr) {
                 if (xhr.status === 422) {
                     mostrarErroresCampos((xhr.responseJSON && xhr.responseJSON.errors) || {}, 'err_masiva_');
                 } else {
-                    Swal.fire('Error', 'No se pudo validar la disponibilidad.', 'error');
+                    Swal.fire('Error', 'No se pudo validar la disponibilidad masiva.', 'error');
                 }
             },
-            complete: function () { $btn.prop('disabled', false).html(html); }
+            complete: function () {
+                $btn.prop('disabled', false).html(originalHtml);
+            }
         });
+    }
+
+    function mostrarResultadoValidacionMasiva(res) {
+        $('#resultadoValidacionGeneral').slideDown(200);
+        $('#numValErrores').text(res.total_errores || 0);
+        $('#numValAdvertencias').text(res.total_avisos || 0);
+
+        if (res.total_errores > 0) {
+            $('#badgeValErrores').show();
+        } else {
+            $('#badgeValErrores').hide();
+        }
+        if (res.total_avisos > 0) {
+            $('#badgeValAdvertencias').show();
+        } else {
+            $('#badgeValAdvertencias').hide();
+        }
+
+        // Pestañas por grupo
+        const $tabs = $('#valGruposTabs').empty();
+        $tabs.append('<button type="button" class="turnos-pill active btn-val-grupo-tab" data-grupo-id="all">Resumen General</button>');
+        (res.resultados || []).forEach((r) => {
+            const hasErr = r.errores && r.errores.length > 0;
+            const dot = hasErr ? '<span style="color:#ef4444; margin-left:3px; font-weight:900;">●</span>' : '';
+            $tabs.append(`<button type="button" class="turnos-pill btn-val-grupo-tab" data-grupo-id="${r.grupo_id}">${escapeHtml(r.grupo)}${dot}</button>`);
+        });
+
+        // Actualizar hints individuales en las tarjetas
+        $('.masiva-status-hint').html('<small style="color: #059669; font-size: 0.72rem;"><i class="fa-solid fa-circle-check"></i> Disponible</small>');
+        (res.resultados || []).forEach((r) => {
+            if (r.errores && r.errores.length > 0) {
+                r.errores.forEach((err) => {
+                    const errLower = err.toLowerCase();
+                    if (errLower.includes('conductor')) {
+                        $(`#status_cond_${r.grupo_id}`).html(`<small style="color: #ef4444; font-size: 0.72rem;"><i class="fa-solid fa-circle-xmark"></i> ${escapeHtml(err)}</small>`);
+                    } else if (errLower.includes('ayudante')) {
+                        $(`[id^="status_ayu_${r.grupo_id}_"]`).first().html(`<small style="color: #ef4444; font-size: 0.72rem;"><i class="fa-solid fa-circle-xmark"></i> ${escapeHtml(err)}</small>`);
+                    }
+                });
+            }
+        });
+
+        renderDetalleGrupoValidacion('all');
+    }
+
+    $(document).on('click', '.btn-val-grupo-tab', function () {
+        $('.btn-val-grupo-tab').removeClass('active');
+        $(this).addClass('active');
+        renderDetalleGrupoValidacion($(this).data('grupo-id'));
+    });
+
+    function renderDetalleGrupoValidacion(grupoId) {
+        if (!masivaUltimaValidacion) return;
+
+        let errores = [];
+        let avisos = [];
+
+        if (grupoId === 'all') {
+            (masivaUltimaValidacion.resultados || []).forEach((r) => {
+                errores.push(...(r.errores || []));
+                avisos.push(...(r.avisos || []));
+            });
+        } else {
+            const grupoInfo = (masivaUltimaValidacion.resultados || []).find((r) => String(r.grupo_id) === String(grupoId));
+            if (grupoInfo) {
+                errores = grupoInfo.errores || [];
+                avisos = grupoInfo.avisos || [];
+            }
+        }
+
+        errores = Array.from(new Set(errores));
+        avisos = Array.from(new Set(avisos));
+
+        const $secErr = $('#valSeccionErrores').hide();
+        const $secAvi = $('#valSeccionAdvertencias').hide();
+        const $secOk = $('#valSeccionOk').hide();
+
+        if (errores.length > 0) {
+            $secErr.show();
+            $('#valListaErrores').html(errores.map((e) => `<li>${escapeHtml(e)}</li>`).join(''));
+        }
+        if (avisos.length > 0) {
+            $secAvi.show();
+            $('#valListaAdvertencias').html(avisos.map((a) => `<li>${escapeHtml(a)}</li>`).join(''));
+        }
+        if (errores.length === 0 && avisos.length === 0) {
+            $secOk.show();
+        }
     }
 
     function guardarProgramacionMasiva() {
         $('#formProgramacionMasiva .form-error-text').text('');
         const $btn = $('#btnSaveProgramacionMasiva');
-        const html = $btn.html();
+        const originalHtml = $btn.html();
         $btn.prop('disabled', true).html('<i class="fa-solid fa-spinner fa-spin"></i><span>Guardando...</span>');
 
-        const id = $('#masiva_programacion_id').val();
-        const url = id ? `${urlBase}/${id}` : urlBase;
-        const method = id ? 'PUT' : 'POST';
-
         $.ajax({
-            url: url,
-            type: method,
+            url: "{{ route('programacion.masiva.store') }}",
+            type: 'POST',
             data: $('#formProgramacionMasiva').serialize(),
             headers: { 'X-CSRF-TOKEN': csrfToken },
             success: function (res) {
                 closeModalProgramacionMasiva();
                 programacionesTable.ajax.reload(null, false);
                 if (diasTable) diasTable.ajax.reload(null, false);
-                Swal.fire({ icon: 'success', title: 'Guardado', text: res.message, timer: 2000, showConfirmButton: false });
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Programación Masiva Registrada',
+                    text: res.message || 'Se registraron las programaciones exitosamente.',
+                    timer: 2500,
+                    showConfirmButton: false
+                });
             },
             error: function (xhr) {
                 const json = xhr.responseJSON || {};
-                if (xhr.status === 422 && json.errores) {
-                    mostrarResultado('#resultadoProgramacionMasiva', {
-                        valido: false,
-                        errores: json.errores,
-                        sugerencias: json.sugerencias || []
-                    });
-                } else if (xhr.status === 422) {
-                    mostrarErroresCampos(json.errors || {}, 'err_masiva_');
-                    if (json.message && !json.errors) Swal.fire('Atención', json.message, 'warning');
-                } else {
-                    Swal.fire('Error', 'Ocurrió un error al guardar la programación masiva.', 'error');
-                }
+                Swal.fire('Atención', json.message || 'Ocurrió un error al guardar la programación masiva.', 'warning');
             },
-            complete: function () { $btn.html(html); }
+            complete: function () {
+                $btn.prop('disabled', false).html(originalHtml);
+            }
         });
     }
 
     function editarProgramacion(p) {
-        resetFormularioMasiva();
-        $('#masiva_fecha_inicio, #masiva_fecha_fin').removeAttr('min');
-        $('#masiva_programacion_id').val(p.id);
-        $('#masiva_fecha_inicio').val(p.fecha_inicio);
-        $('#masiva_fecha_fin').val(p.fecha_fin);
-
-        asegurarOpcion('#masiva_grupo_personal_id', p.grupo_personal_id || -1, p.grupo_nombre);
-        $('#masiva_grupo_personal_id').val(p.grupo_personal_id || -1).trigger('change.select2');
-
-        if (p.turno) $('#masiva_turno').val(p.turno).trigger('change.select2');
-        if (p.zona_id) $('#masiva_zona_id').val(p.zona_id).trigger('change.select2');
-        if (p.vehiculo_id) $('#masiva_vehiculo_id').val(p.vehiculo_id).trigger('change.select2');
-
-        (p.dias || []).forEach((d) => $(`#masiva_dia_${d}`).prop('checked', true));
-        asegurarOpcion('#masiva_conductor_id', p.conductor_id, p.conductor_label);
-        $('#masiva_conductor_id').val(p.conductor_id).trigger('change.select2');
-
-        (p.ayudantes || []).forEach((a) => asegurarOpcion('#masiva_ayudantes', a.id, a.label));
-        $('#masiva_ayudantes').val((p.ayudantes || []).map((a) => String(a.id))).trigger('change.select2');
-
-        $('#modalProgramacionMasivaTitle').text(`Modificar Programación ${p.codigo}`);
-        openModalProgramacionMasiva();
-        verificarFeriadosMasiva();
+        if (p.fecha_inicio === p.fecha_fin && (!p.dias || p.dias.length <= 1)) {
+            resetFormularioDia();
+            $('#dia_fecha').val(p.fecha_inicio);
+            if (p.grupo_personal_id) $('#dia_grupo_personal_id').val(p.grupo_personal_id).trigger('change.select2');
+            if (p.turno) $('#dia_turno').val(p.turno).trigger('change.select2');
+            if (p.zona_id) $('#dia_zona_id').val(p.zona_id).trigger('change.select2');
+            if (p.vehiculo_id) $('#dia_vehiculo_id').val(p.vehiculo_id).trigger('change.select2');
+            if (p.conductor_id) {
+                asegurarOpcion('#dia_conductor_id', p.conductor_id, p.conductor_label);
+                $('#dia_conductor_id').val(p.conductor_id).trigger('change.select2');
+            }
+            if (p.ayudantes && p.ayudantes.length) {
+                p.ayudantes.forEach((a) => asegurarOpcion('#dia_ayudantes', a.id, a.label));
+                $('#dia_ayudantes').val(p.ayudantes.map((a) => String(a.id))).trigger('change.select2');
+            }
+            $('#modalProgramacionDiaTitle').text(`Modificar Programación ${p.codigo}`);
+            openModalProgramacionDia();
+        } else {
+            resetFormularioMasiva();
+            $('#masiva_fecha_inicio').val(p.fecha_inicio);
+            $('#masiva_fecha_fin').val(p.fecha_fin);
+            if (p.grupo_personal_id) {
+                $(`.masiva-check-grupo[value="${p.grupo_personal_id}"]`).prop('checked', true).trigger('change');
+                if (p.conductor_id) {
+                    $(`select[name="tripulacion[${p.grupo_personal_id}][conductor_id]"]`).val(p.conductor_id);
+                }
+            }
+            $('#modalProgramacionMasivaTitle').text(`Modificar Programación Masiva ${p.codigo}`);
+            openModalProgramacionMasiva();
+            verificarFeriadosMasiva();
+        }
     }
+
+    // =====================================================================
+    // Modificación Masiva de Días Seleccionados
+    // =====================================================================
+    let cambiosMasivosPendientes = [];
+
+    function openModalModificarMasivoDias() { document.getElementById('modalModificarMasivoDias').classList.add('active'); }
+    function closeModalModificarMasivoDias() { document.getElementById('modalModificarMasivoDias').classList.remove('active'); }
+
+    $(document).on('click', '#btnAbrirModificarMasivoDias', function () {
+        if (!selectedDiasIds.size) {
+            Swal.fire('Atención', 'Seleccione al menos un día programado para modificar.', 'warning');
+            return;
+        }
+
+        cambiosMasivosPendientes = [];
+        renderTablaCambiosMasivos();
+        $('#lblCantDiasMasivoModal').text(selectedDiasIds.size);
+        $('#resultadoModificarMasivoDias').removeClass('is-visible is-error is-ok').empty();
+        $('#btnSaveModificarMasivoDias').prop('disabled', true);
+
+        $('#modmas_nuevo_turno, #modmas_motivo_pred_turno, #modmas_nuevo_vehiculo, #modmas_motivo_pred_vehiculo, #modmas_nuevo_personal, #modmas_motivo_pred_personal').val('');
+        $('#modmas_motivo_desc_turno, #modmas_motivo_desc_vehiculo, #modmas_motivo_desc_personal').val('');
+        $('#modmas_rol_personal').val('Conductor').trigger('change');
+
+        openModalModificarMasivoDias();
+    });
+
+    $(document).on('change', '#modmas_rol_personal', function () {
+        const rol = $(this).val();
+        $('#modmas_nuevo_personal option').each(function () {
+            const optRol = $(this).data('rol');
+            if (!optRol) {
+                $(this).show();
+            } else if (optRol === rol) {
+                $(this).show();
+            } else {
+                $(this).hide();
+            }
+        });
+        $('#modmas_nuevo_personal').val('');
+    });
+
+    $(document).on('change', '#modmas_motivo_pred_turno', function () {
+        const mot = $(this).val();
+        $('#modmas_motivo_desc_turno').val(MOTIVOS_TEXTOS_SUGERIDOS['Turno'][mot] || mot);
+    });
+    $(document).on('change', '#modmas_motivo_pred_vehiculo', function () {
+        const mot = $(this).val();
+        $('#modmas_motivo_desc_vehiculo').val(MOTIVOS_TEXTOS_SUGERIDOS['Vehiculo'][mot] || mot);
+    });
+    $(document).on('change', '#modmas_motivo_pred_personal', function () {
+        const mot = $(this).val();
+        $('#modmas_motivo_desc_personal').val(MOTIVOS_TEXTOS_SUGERIDOS['Personal'][mot] || mot);
+    });
+
+    function renderTablaCambiosMasivos() {
+        const $tbody = $('#tbodyCambiosMasivosRegistrados').empty();
+        if (!cambiosMasivosPendientes.length) {
+            $tbody.html('<tr><td colspan="6" style="text-align: center; color: #64748b; padding: 1.25rem;"><i class="fa-solid fa-circle-info"></i> No hay cambios agregados. Use los botones superiores para registrar cambios en lote.</td></tr>');
+            $('#btnSaveModificarMasivoDias').prop('disabled', true);
+            return;
+        }
+
+        cambiosMasivosPendientes.forEach((c, idx) => {
+            $tbody.append(`
+                <tr>
+                    <td><strong>${escapeHtml(c.tipo)}</strong></td>
+                    <td>${escapeHtml(c.rol || 'General')}</td>
+                    <td><strong style="color: #0284c7;">${escapeHtml(c.valor_nuevo)}</strong></td>
+                    <td>${escapeHtml(c.motivo)}</td>
+                    <td style="color: #64748b; font-size: 0.8rem;">${escapeHtml(c.descripcion || '—')}</td>
+                    <td style="text-align: center;">
+                        <button type="button" class="btn-action-delete btn-quitar-cambio-masivo" data-index="${idx}" title="Quitar cambio">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </td>
+                </tr>
+            `);
+        });
+        $('#btnSaveModificarMasivoDias').prop('disabled', true);
+    }
+
+    $(document).on('click', '.btn-quitar-cambio-masivo', function () {
+        const idx = $(this).data('index');
+        cambiosMasivosPendientes.splice(idx, 1);
+        renderTablaCambiosMasivos();
+    });
+
+    $(document).on('click', '#btnAddCambioMasivoTurno', function () {
+        const nuevo = $('#modmas_nuevo_turno').val();
+        const motivo = $('#modmas_motivo_pred_turno').val();
+        const desc = $('#modmas_motivo_desc_turno').val();
+
+        if (!nuevo) { Swal.fire('Atención', 'Seleccione un nuevo turno.', 'warning'); return; }
+        if (!motivo) { Swal.fire('Atención', 'Seleccione un motivo para el cambio de turno.', 'warning'); return; }
+
+        cambiosMasivosPendientes = cambiosMasivosPendientes.filter((c) => c.tipo !== 'Turno');
+        cambiosMasivosPendientes.push({
+            tipo: 'Turno',
+            nuevo_id: nuevo,
+            valor_nuevo: nuevo,
+            motivo: motivo,
+            descripcion: desc
+        });
+        renderTablaCambiosMasivos();
+    });
+
+    $(document).on('click', '#btnAddCambioMasivoVehiculo', function () {
+        const nuevoId = $('#modmas_nuevo_vehiculo').val();
+        const nuevoLabel = $('#modmas_nuevo_vehiculo option:selected').text();
+        const motivo = $('#modmas_motivo_pred_vehiculo').val();
+        const desc = $('#modmas_motivo_desc_vehiculo').val();
+
+        if (!nuevoId) { Swal.fire('Atención', 'Seleccione un nuevo vehículo.', 'warning'); return; }
+        if (!motivo) { Swal.fire('Atención', 'Seleccione un motivo para el cambio de vehículo.', 'warning'); return; }
+
+        cambiosMasivosPendientes = cambiosMasivosPendientes.filter((c) => c.tipo !== 'Vehículo');
+        cambiosMasivosPendientes.push({
+            tipo: 'Vehículo',
+            nuevo_id: nuevoId,
+            valor_nuevo: nuevoLabel,
+            motivo: motivo,
+            descripcion: desc
+        });
+        renderTablaCambiosMasivos();
+    });
+
+    $(document).on('click', '#btnAddCambioMasivoPersonal', function () {
+        const rol = $('#modmas_rol_personal').val();
+        const nuevoId = $('#modmas_nuevo_personal').val();
+        const nuevoLabel = $('#modmas_nuevo_personal option:selected').text();
+        const motivo = $('#modmas_motivo_pred_personal').val();
+        const desc = $('#modmas_motivo_desc_personal').val();
+
+        if (!nuevoId) { Swal.fire('Atención', 'Seleccione el nuevo personal disponible.', 'warning'); return; }
+        if (!motivo) { Swal.fire('Atención', 'Seleccione un motivo para el cambio de personal.', 'warning'); return; }
+
+        cambiosMasivosPendientes = cambiosMasivosPendientes.filter((c) => !(c.tipo === 'Personal' && c.rol === rol));
+        cambiosMasivosPendientes.push({
+            tipo: 'Personal',
+            rol: rol,
+            nuevo_id: nuevoId,
+            valor_nuevo: `${rol}: ${nuevoLabel}`,
+            motivo: motivo,
+            descripcion: desc
+        });
+        renderTablaCambiosMasivos();
+    });
+
+    $(document).on('click', '#btnValidarModificarMasivoDias', function () {
+        if (!cambiosMasivosPendientes.length) {
+            Swal.fire('Atención', 'Debe agregar al menos un cambio antes de validar.', 'warning');
+            return;
+        }
+
+        const $btn = $(this);
+        const originalHtml = $btn.html();
+        $btn.prop('disabled', true).html('<i class="fa-solid fa-spinner fa-spin"></i><span>Validando disponibilidad...</span>');
+
+        $.ajax({
+            url: "{{ route('programacion.dias.masiva.validar-cambio') }}",
+            type: 'POST',
+            data: {
+                ids: Array.from(selectedDiasIds),
+                cambios: cambiosMasivosPendientes
+            },
+            headers: { 'X-CSRF-TOKEN': csrfToken },
+            success: function (res) {
+                if (res.valido) {
+                    mostrarResultado('#resultadoModificarMasivoDias', {
+                        valido: true,
+                        mensajeOk: `Disponibilidad confirmada para las ${res.total_dias} fecha(s) seleccionadas. Puede proceder a guardar los cambios.`
+                    });
+                    $('#btnSaveModificarMasivoDias').prop('disabled', false);
+                } else {
+                    mostrarResultado('#resultadoModificarMasivoDias', {
+                        valido: false,
+                        errores: res.errores
+                    });
+                    $('#btnSaveModificarMasivoDias').prop('disabled', true);
+                }
+            },
+            error: function (xhr) {
+                const json = xhr.responseJSON || {};
+                const errores = json.errores || [json.message || 'Error al validar la disponibilidad masiva.'];
+                mostrarResultado('#resultadoModificarMasivoDias', { valido: false, errores: errores });
+                $('#btnSaveModificarMasivoDias').prop('disabled', true);
+            },
+            complete: function () {
+                $btn.prop('disabled', false).html(originalHtml);
+            }
+        });
+    });
+
+    $(document).on('click', '#btnSaveModificarMasivoDias', function () {
+        if (!cambiosMasivosPendientes.length || !selectedDiasIds.size) return;
+
+        const $btn = $(this);
+        const originalHtml = $btn.html();
+        $btn.prop('disabled', true).html('<i class="fa-solid fa-spinner fa-spin"></i><span>Guardando cambios masivos...</span>');
+
+        $.ajax({
+            url: "{{ route('programacion.dias.masiva.guardar-cambios') }}",
+            type: 'POST',
+            data: {
+                ids: Array.from(selectedDiasIds),
+                cambios: cambiosMasivosPendientes
+            },
+            headers: { 'X-CSRF-TOKEN': csrfToken },
+            success: function (res) {
+                closeModalModificarMasivoDias();
+                selectedDiasIds.clear();
+                updateBarAccionesMasivas();
+                if (diasTable) diasTable.ajax.reload(null, false);
+                programacionesTable.ajax.reload(null, false);
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Reprogramación Masiva Exitosa',
+                    text: res.message || 'Se han actualizado los días seleccionados a Reprogramado.',
+                    timer: 2500,
+                    showConfirmButton: false
+                });
+            },
+            error: function (xhr) {
+                const json = xhr.responseJSON || {};
+                const errores = json.errores || [json.message || 'Error al guardar los cambios masivos.'];
+                mostrarResultado('#resultadoModificarMasivoDias', { valido: false, errores: errores });
+            },
+            complete: function () {
+                $btn.prop('disabled', false).html(originalHtml);
+            }
+        });
+    });
 
     // =====================================================================
     // Modificar Programación (Día Específico) - Páginas 2 y 3 del PDF
@@ -1879,10 +2532,14 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
                         ? 'background: #fef3c7; color: #b45309; border: 1px solid #fde68a;'
                         : (c.tipo === 'Vehículo' ? 'background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd;' : 'background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0;');
 
+                    const origenBadge = c.origen === 'masivo'
+                        ? '<span style="display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 0.68rem; font-weight: 700; background: #e0e7ff; color: #3730a3; border: 1px solid #c7d2fe; margin-left: 0.35rem;">Masivo</span>'
+                        : '<span style="display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 0.68rem; font-weight: 700; background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; margin-left: 0.35rem;">Individual</span>';
+
                     $tbody.append(`
                         <tr style="border-bottom: 1px solid #f1f5f9;">
                             <td style="padding: 0.55rem 0.75rem; white-space: nowrap; color: #475569;">${escapeHtml(c.fecha)}</td>
-                            <td style="padding: 0.55rem 0.75rem;"><span style="display: inline-block; padding: 2px 7px; border-radius: 5px; font-size: 0.74rem; font-weight: 700; ${tipoStyle}">${escapeHtml(c.tipo)}</span></td>
+                            <td style="padding: 0.55rem 0.75rem;"><span style="display: inline-block; padding: 2px 7px; border-radius: 5px; font-size: 0.74rem; font-weight: 700; ${tipoStyle}">${escapeHtml(c.tipo)}</span>${origenBadge}</td>
                             <td style="padding: 0.55rem 0.75rem; color: #64748b;">${escapeHtml(c.anterior)}</td>
                             <td style="padding: 0.55rem 0.75rem; font-weight: 700; color: #1e293b;">${escapeHtml(c.nuevo)}</td>
                             <td style="padding: 0.55rem 0.75rem; color: #334155;">${escapeHtml(c.motivo)}</td>
@@ -2254,19 +2911,14 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
                 escapeMarkup: function (m) { return m; }
             });
 
-            // Modal Programación Masiva (Rango de Fechas / En Lote)
-            const enModalMasiva = { ...base, dropdownParent: $('#modalProgramacionMasiva') };
-            $('#masiva_grupo_personal_id').select2({ ...enModalMasiva, placeholder: 'Buscar grupo de personal', allowClear: true });
-            $('#masiva_turno').select2({ ...enModalMasiva, placeholder: 'Seleccionar turno' });
-            $('#masiva_zona_id').select2({ ...enModalMasiva, placeholder: 'Seleccionar zona' });
-            $('#masiva_vehiculo_id').select2({ ...enModalMasiva, placeholder: 'Seleccionar vehículo' });
-            $('#masiva_conductor_id').select2({ ...enModalMasiva, placeholder: 'Buscar conductor por nombre o DNI', allowClear: true });
-            $('#masiva_ayudantes').select2({
-                ...enModalMasiva,
-                placeholder: 'Buscar y seleccionar ayudantes',
-                templateSelection: formatAyudanteChip,
-                escapeMarkup: function (m) { return m; }
-            });
+            // Select2 en Modal Programación Masiva
+            $('.masiva-conductor-select').select2({ width: '100%', dropdownParent: $('#modalProgramacionMasiva') });
+            $('.masiva-ayudante-select').select2({ width: '100%', dropdownParent: $('#modalProgramacionMasiva') });
+
+            // Select2 en Modal Modificar Masivo de Días
+            $('#modmas_nuevo_turno').select2({ width: '100%', dropdownParent: $('#modalModificarMasivoDias') });
+            $('#modmas_nuevo_vehiculo').select2({ width: '100%', dropdownParent: $('#modalModificarMasivoDias') });
+            $('#modmas_nuevo_personal').select2({ width: '100%', dropdownParent: $('#modalModificarMasivoDias') });
 
             // Reemplazo interactivo de ayudantes al hacer clic en el chip
             $(document).on('click', '.select2-selection__choice', function (e) {
@@ -2412,20 +3064,10 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         });
 
         // Eventos Modal Programación Masiva
-        $('#masiva_grupo_personal_id').on('change', function () {
-            if ($('#masiva_programacion_id').val()) return;
-            cargarPlantillaMasiva($(this).val());
-            $('#btnSaveProgramacionMasiva').prop('disabled', true);
-            $('#resultadoProgramacionMasiva').removeClass('is-visible is-error is-ok').empty();
-        });
-
         $('#formProgramacionMasiva').on('input change', 'input, select', function (e) {
-            if (e.target.id === 'masiva_grupo_personal_id') return;
             $('#btnSaveProgramacionMasiva').prop('disabled', true);
-            $('#resultadoProgramacionMasiva').removeClass('is-visible is-error is-ok').empty();
+            $('#resultadoValidacionGeneral').slideUp(150);
         });
-
-        $('#masiva_fecha_inicio, #masiva_fecha_fin').on('change', verificarFeriadosMasiva);
 
         $('#btnValidarProgramacionMasiva').on('click', validarDisponibilidadMasiva);
         $('#formProgramacionMasiva').on('submit', function (e) {
@@ -2465,7 +3107,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         });
 
         // Cerrar con clic en el fondo o con Escape
-        ['modalProgramacionDia', 'modalProgramacionMasiva', 'modalModificarDia', 'modalDetalleDia', 'modalHistorial'].forEach((id) => {
+        ['modalProgramacionDia', 'modalProgramacionMasiva', 'modalModificarDia', 'modalModificarMasivoDias', 'modalDetalleDia', 'modalHistorial'].forEach((id) => {
             $(`#${id}`).on('click', function (e) { if (e.target === this) this.classList.remove('active'); });
         });
         $(document).on('keydown', function (e) {

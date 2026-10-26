@@ -28,6 +28,8 @@ Route::prefix('programacion')->name('programacion.')->group(function () {
 
     // Días programados (detalle, reprogramación y auditoría)
     Route::get('/dias/data', [ProgramacionController::class, 'datatableDias'])->name('dias.data');
+    Route::post('/dias/masiva/validar-cambio', [ProgramacionController::class, 'validarCambioMasivoDias'])->name('dias.masiva.validar-cambio');
+    Route::post('/dias/masiva/guardar-cambios', [ProgramacionController::class, 'guardarCambiosMasivoDias'])->name('dias.masiva.guardar-cambios');
     Route::get('/dias/{detalle}', [ProgramacionController::class, 'getDetalle'])->name('dias.detalle');
     Route::post('/dias/{detalle}/validar-cambio', [ProgramacionController::class, 'validarCambioDia'])->name('dias.validar-cambio');
     Route::post('/dias/{detalle}/guardar-cambios', [ProgramacionController::class, 'guardarCambiosDia'])->name('dias.guardar-cambios');

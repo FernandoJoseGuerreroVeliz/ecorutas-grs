@@ -18,6 +18,7 @@ class ProgramacionDetalleCambio extends Model
         'programacion_detalle_id',
         'user_id',
         'tipo',
+        'origen',
         'valor_anterior',
         'valor_nuevo',
         'motivo',

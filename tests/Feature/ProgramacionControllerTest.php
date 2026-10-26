@@ -685,4 +685,69 @@ class ProgramacionControllerTest extends TestCase
         $this->assertSame($otroConductor->id, $prog->conductor_id);
         $this->assertSame([$otroAyudante->id], $prog->ayudantes->pluck('id')->all());
     }
+
+    public function test_guardar_cambios_masivo_dias_updates_and_marks_reprogramado_with_origen_masivo(): void
+    {
+        $grupo = $this->crearGrupo();
+        $this->actingAs($this->usuario)->postJson(route('programacion.store'), $this->datosDe($grupo))->assertOk();
+
+        $prog = Programacion::latest('id')->firstOrFail();
+        $ids = $prog->detalles->pluck('id')->all();
+        $this->assertNotEmpty($ids);
+
+        $otroVehiculo = Vehiculo::create(['placa' => 'REP-100', 'modelo' => 'Scania', 'estado' => 'Disponible', 'capacidad' => 3]);
+
+        $payload = [
+            'ids' => $ids,
+            'cambios' => [
+                [
+                    'tipo' => 'Vehículo',
+                    'nuevo_id' => $otroVehiculo->id,
+                    'valor_nuevo' => 'REP-100 - Scania',
+                    'motivo' => 'Falla mecánica',
+                    'descripcion' => 'Reemplazo masivo de flota',
+                ],
+            ],
+        ];
+
+        $this->actingAs($this->usuario)
+            ->postJson(route('programacion.dias.masiva.guardar-cambios'), $payload)
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        foreach ($prog->detalles()->get() as $det) {
+            $this->assertSame('Reprogramado', $det->estado);
+            $this->assertSame($otroVehiculo->id, $det->vehiculo_id);
+            $this->assertCount(1, $det->cambios);
+            $this->assertSame('masivo', $det->cambios->first()->origen);
+            $this->assertSame('Vehículo', $det->cambios->first()->tipo);
+        }
+    }
+
+    public function test_validar_cambio_masivo_dias_validates_selected_days(): void
+    {
+        $grupo = $this->crearGrupo();
+        $this->actingAs($this->usuario)->postJson(route('programacion.store'), $this->datosDe($grupo))->assertOk();
+
+        $prog = Programacion::latest('id')->firstOrFail();
+        $ids = $prog->detalles->pluck('id')->all();
+
+        $otroVehiculo = Vehiculo::create(['placa' => 'REP-200', 'modelo' => 'Volvo', 'estado' => 'Disponible', 'capacidad' => 3]);
+
+        $payload = [
+            'ids' => $ids,
+            'cambios' => [
+                [
+                    'tipo' => 'Vehículo',
+                    'nuevo_id' => $otroVehiculo->id,
+                ],
+            ],
+        ];
+
+        $this->actingAs($this->usuario)
+            ->postJson(route('programacion.dias.masiva.validar-cambio'), $payload)
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('valido', true);
+    }
 }

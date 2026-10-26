@@ -263,6 +263,13 @@ class ProgramacionController extends Controller
         }
 
         return DataTables::of($query)
+            ->addColumn('checkbox', function (ProgramacionDetalle $d) {
+                if (in_array($d->estado, ['Finalizado', 'Cancelado'], true)) {
+                    return '<input type="checkbox" class="check-dia-item" value="'.$d->id.'" disabled style="cursor: not-allowed; opacity: 0.5;">';
+                }
+
+                return '<input type="checkbox" class="check-dia-item" value="'.$d->id.'" style="cursor: pointer;">';
+            })
             ->editColumn('fecha', function (ProgramacionDetalle $d) {
                 $diasSemana = [1 => 'Lunes', 2 => 'Martes', 3 => 'Miércoles', 4 => 'Jueves', 5 => 'Viernes', 6 => 'Sábado', 7 => 'Domingo'];
                 $diaNombre = $diasSemana[$d->fecha->dayOfWeekIso] ?? '';
@@ -316,7 +323,7 @@ class ProgramacionController extends Controller
 
                 return '<div style="display: flex; gap: 0.35rem; justify-content: center; align-items: center;">'.$verBtn.$editBtn.$finalizarBtn.$cancelarBtn.'</div>';
             })
-            ->rawColumns(['fecha', 'estado_badge', 'turno_badge', 'vehiculo_label', 'ayudantes_nombres', 'acciones'])
+            ->rawColumns(['checkbox', 'fecha', 'estado_badge', 'turno_badge', 'vehiculo_label', 'ayudantes_nombres', 'acciones'])
             ->make(true);
     }
 
@@ -346,6 +353,7 @@ class ProgramacionController extends Controller
             'id' => $c->id,
             'fecha' => $c->created_at ? $c->created_at->format('d/m/Y H:i') : '—',
             'tipo' => $c->tipo,
+            'origen' => $c->origen ?? 'individual',
             'anterior' => $c->valor_anterior,
             'nuevo' => $c->valor_nuevo,
             'motivo' => $c->motivo,
@@ -450,6 +458,7 @@ class ProgramacionController extends Controller
                     'programacion_detalle_id' => $detalle->id,
                     'user_id' => auth()->id(),
                     'tipo' => $tipo,
+                    'origen' => 'individual',
                     'valor_anterior' => $cambio['valor_anterior'],
                     'valor_nuevo' => $cambio['valor_nuevo'],
                     'motivo' => $motivoCompleto,
@@ -473,6 +482,165 @@ class ProgramacionController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'La programación del día fue actualizada y cambió su estado a Reprogramado.',
+        ]);
+    }
+
+    public function validarCambioMasivoDias(Request $request): JsonResponse
+    {
+        $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'exists:programacion_detalles,id'],
+            'cambios' => ['required', 'array', 'min:1'],
+            'cambios.*.tipo' => ['required', 'in:Turno,Vehículo,Personal'],
+            'cambios.*.nuevo_id' => ['required'],
+        ]);
+
+        $detalles = ProgramacionDetalle::with(['programacion', 'ayudantes', 'conductor', 'vehiculo'])
+            ->whereIn('id', $request->ids)
+            ->get();
+
+        $todosErrores = [];
+        $todosAvisos = [];
+
+        foreach ($detalles as $detalle) {
+            if (in_array($detalle->estado, ['Finalizado', 'Cancelado'], true)) {
+                $todosErrores[] = "Fecha {$detalle->fecha->format('d/m/Y')}: No se puede modificar un día en estado {$detalle->estado}.";
+                continue;
+            }
+
+            $resultado = $this->evaluarCambioDia($detalle, $request->cambios);
+            if (! $resultado['valido']) {
+                foreach ($resultado['errores'] as $err) {
+                    $todosErrores[] = "Fecha {$detalle->fecha->format('d/m/Y')}: {$err}";
+                }
+            }
+            foreach ($resultado['avisos'] as $avi) {
+                $todosAvisos[] = "Fecha {$detalle->fecha->format('d/m/Y')}: {$avi}";
+            }
+        }
+
+        $todosErrores = array_values(array_unique($todosErrores));
+        $todosAvisos = array_values(array_unique($todosAvisos));
+
+        return response()->json([
+            'success' => true,
+            'valido' => $todosErrores === [],
+            'total_dias' => $detalles->count(),
+            'errores' => $todosErrores,
+            'avisos' => $todosAvisos,
+        ]);
+    }
+
+    public function guardarCambiosMasivoDias(Request $request): JsonResponse
+    {
+        $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'exists:programacion_detalles,id'],
+            'cambios' => ['required', 'array', 'min:1'],
+            'cambios.*.tipo' => ['required', 'in:Turno,Vehículo,Personal'],
+            'cambios.*.valor_anterior' => ['nullable', 'string'],
+            'cambios.*.valor_nuevo' => ['required', 'string'],
+            'cambios.*.motivo' => ['required', 'string'],
+            'cambios.*.descripcion' => ['nullable', 'string'],
+            'cambios.*.nuevo_id' => ['required'],
+        ]);
+
+        $detalles = ProgramacionDetalle::with(['programacion', 'ayudantes', 'conductor', 'vehiculo'])
+            ->whereIn('id', $request->ids)
+            ->get();
+
+        $todosErrores = [];
+        foreach ($detalles as $detalle) {
+            if (in_array($detalle->estado, ['Finalizado', 'Cancelado'], true)) {
+                $todosErrores[] = "Fecha {$detalle->fecha->format('d/m/Y')}: No se puede modificar un día en estado {$detalle->estado}.";
+                continue;
+            }
+
+            $resultado = $this->evaluarCambioDia($detalle, $request->cambios);
+            if (! $resultado['valido']) {
+                foreach ($resultado['errores'] as $err) {
+                    $todosErrores[] = "Fecha {$detalle->fecha->format('d/m/Y')}: {$err}";
+                }
+            }
+        }
+
+        if ($todosErrores !== []) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Existen inconsistencias con los recursos seleccionados para algunas fechas.',
+                'errores' => array_values(array_unique($todosErrores)),
+            ], 422);
+        }
+
+        DB::transaction(function () use ($detalles, $request) {
+            foreach ($detalles as $detalle) {
+                $descripciones = [];
+
+                foreach ($request->cambios as $cambio) {
+                    $tipo = $cambio['tipo'];
+                    $motivoCompleto = trim(($cambio['motivo'] ?? '').' - '.($cambio['descripcion'] ?? ''), ' -');
+                    $valorAnteriorReal = '';
+
+                    if ($tipo === 'Turno') {
+                        $valorAnteriorReal = $detalle->turno;
+                        $detalle->turno = (string) $cambio['nuevo_id'];
+                    } elseif ($tipo === 'Vehículo') {
+                        $valorAnteriorReal = trim(($detalle->vehiculo->placa ?? '').' - '.($detalle->vehiculo->modelo ?? ''), ' -');
+                        $detalle->vehiculo_id = (int) $cambio['nuevo_id'];
+                    } elseif ($tipo === 'Personal') {
+                        $idNuevo = (int) $cambio['nuevo_id'];
+                        $rol = $cambio['rol'] ?? 'Conductor';
+
+                        if ($rol === 'Conductor' || ! empty($cambio['es_conductor'])) {
+                            $valorAnteriorReal = $detalle->conductor->nombre_completo ?? 'Conductor no asignado';
+                            $detalle->conductor_id = $idNuevo;
+                        } else {
+                            $idAnterior = (int) ($cambio['id_anterior'] ?? 0);
+                            $ayudantes = $detalle->ayudantes->pluck('id')->all();
+                            if ($idAnterior && in_array($idAnterior, $ayudantes, true)) {
+                                $anteriorPers = Personal::find($idAnterior);
+                                $valorAnteriorReal = $anteriorPers->nombre_completo ?? 'Ayudante';
+                                $ayudantes = array_diff($ayudantes, [$idAnterior]);
+                            } else {
+                                $valorAnteriorReal = 'Ayudante (Reemplazo masivo)';
+                                if (count($ayudantes) > 0) {
+                                    array_pop($ayudantes);
+                                }
+                            }
+                            $ayudantes[] = $idNuevo;
+                            $detalle->ayudantes()->sync(array_values(array_unique($ayudantes)));
+                        }
+                    }
+
+                    ProgramacionDetalleCambio::create([
+                        'programacion_detalle_id' => $detalle->id,
+                        'user_id' => auth()->id(),
+                        'tipo' => $tipo,
+                        'origen' => 'masivo',
+                        'valor_anterior' => $valorAnteriorReal ?: ($cambio['valor_anterior'] ?? 'Anterior'),
+                        'valor_nuevo' => $cambio['valor_nuevo'],
+                        'motivo' => $motivoCompleto,
+                    ]);
+
+                    $descripciones[] = "{$tipo}: {$valorAnteriorReal} → {$cambio['valor_nuevo']} ({$motivoCompleto})";
+                }
+
+                $detalle->estado = 'Reprogramado';
+                $detalle->save();
+
+                if ($detalle->programacion) {
+                    $this->registrarHistorial(
+                        $detalle->programacion,
+                        'Reprogramada',
+                        "Día {$detalle->fecha->format('d/m/Y')} reprogramado masivamente:\n".implode("\n", $descripciones)
+                    );
+                }
+            }
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => "Se actualizaron y reprogramaron exitosamente {$detalles->count()} día(s) seleccionado(s).",
         ]);
     }
 
@@ -702,16 +870,35 @@ class ProgramacionController extends Controller
     {
         $resultados = $this->evaluarMasiva($request);
 
-        return response()->json([
-            'success' => true,
-            'valido' => collect($resultados)->every(fn (array $r) => $r['errores'] === []),
-            'resultados' => array_map(fn (array $r) => [
+        $totalErrores = 0;
+        $totalAvisos = 0;
+        $detallesGrupos = [];
+
+        foreach ($resultados as $r) {
+            $errCount = count($r['errores']);
+            $avCount = count($r['avisos']);
+            $totalErrores += $errCount;
+            $totalAvisos += $avCount;
+
+            $detallesGrupos[] = [
+                'grupo_id' => $r['grupo']->id,
                 'grupo' => $r['grupo']->nombre,
+                'turno' => $r['grupo']->turno,
                 'errores' => $r['errores'],
                 'avisos' => $r['avisos'],
                 'sugerencias' => $r['sugerencias'] ?? [],
                 'total_fechas' => count($r['fechas']),
-            ], $resultados),
+                'conductor_id' => $r['propuesta']['conductor_id'],
+                'ayudantes_ids' => $r['propuesta']['ayudantes'],
+            ];
+        }
+
+        return response()->json([
+            'success' => true,
+            'valido' => collect($resultados)->every(fn (array $r) => $r['errores'] === []),
+            'total_errores' => $totalErrores,
+            'total_avisos' => $totalAvisos,
+            'resultados' => $detallesGrupos,
         ]);
     }
 
@@ -931,11 +1118,14 @@ class ProgramacionController extends Controller
             'tripulacion.*.ayudantes' => ['nullable', 'array'],
             'tripulacion.*.ayudantes.*' => ['integer', 'exists:personals,id'],
             'incluir_feriados' => ['nullable', 'boolean'],
+            'feriados_omitir' => ['nullable', 'array'],
+            'feriados_omitir.*' => ['string'],
         ], $this->mensajes());
 
         $resultados = [];
         $pendientes = [];
         $incluirFeriados = (bool) ($request->input('incluir_feriados') ?? false);
+        $feriadosOmitir = $request->input('feriados_omitir');
 
         foreach (GrupoPersonal::with(['ayudantes:id', 'vehiculo:id,capacidad'])->whereIn('id', $datos['grupos'])->orderBy('nombre')->get() as $grupo) {
             $conductorId = (int) ($request->input("tripulacion.{$grupo->id}.conductor_id") ?: $grupo->conductor_id);
@@ -956,6 +1146,7 @@ class ProgramacionController extends Controller
                 'conductor_id' => $conductorId,
                 'ayudantes' => $ayudantesIds,
                 'incluir_feriados' => $incluirFeriados,
+                'feriados_omitir' => $feriadosOmitir,
             ];
 
             $resultado = $this->evaluar($propuesta, null, $pendientes);
@@ -995,10 +1186,16 @@ class ProgramacionController extends Controller
 
         $feriados = Feriado::where('estado', 'Activo')->whereBetween('fecha', [$inicio->format('Y-m-d'), $fin->format('Y-m-d')])->get()
             ->mapWithKeys(fn (Feriado $f) => [$f->fecha->format('Y-m-d') => $f->descripcion]);
-        $omitidas = array_values(array_intersect($fechas, $feriados->keys()->all()));
+
+        $omitidas = [];
+        if (isset($p['feriados_omitir']) && is_array($p['feriados_omitir'])) {
+            $omitidas = array_values(array_intersect($fechas, $p['feriados_omitir']));
+        } elseif (empty($p['incluir_feriados'])) {
+            $omitidas = array_values(array_intersect($fechas, $feriados->keys()->all()));
+        }
 
         if ($omitidas !== []) {
-            $detalle = collect($omitidas)->map(fn (string $f) => Carbon::parse($f)->format('d/m/Y').' ('.$feriados[$f].')')->implode(', ');
+            $detalle = collect($omitidas)->map(fn (string $f) => Carbon::parse($f)->format('d/m/Y').(isset($feriados[$f]) ? ' ('.$feriados[$f].')' : ''))->implode(', ');
             $avisos[] = 'Se omitirán '.count($omitidas)." fecha(s) por feriado: {$detalle}.";
             $fechas = array_values(array_diff($fechas, $omitidas));
         }
@@ -1365,7 +1562,9 @@ class ProgramacionController extends Controller
             $propuesta['dias']
         );
 
-        if (empty($propuesta['incluir_feriados'])) {
+        if (isset($propuesta['feriados_omitir']) && is_array($propuesta['feriados_omitir'])) {
+            $fechas = array_values(array_diff($fechas, $propuesta['feriados_omitir']));
+        } elseif (empty($propuesta['incluir_feriados'])) {
             $feriadosActivos = Feriado::where('estado', 'Activo')
                 ->whereBetween('fecha', [$propuesta['fecha_inicio'], $propuesta['fecha_fin']])
                 ->pluck('fecha')

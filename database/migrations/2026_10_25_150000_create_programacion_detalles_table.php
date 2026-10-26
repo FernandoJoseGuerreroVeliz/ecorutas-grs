@@ -40,6 +40,7 @@ return new class extends Migration
             $table->foreignId('programacion_detalle_id')->constrained('programacion_detalles')->cascadeOnDelete();
             $table->foreignId('user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->string('tipo', 30);
+            $table->string('origen', 20)->default('individual');
             $table->string('valor_anterior');
             $table->string('valor_nuevo');
             $table->text('motivo');
