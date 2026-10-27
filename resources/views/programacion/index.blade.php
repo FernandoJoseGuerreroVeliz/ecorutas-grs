@@ -1197,12 +1197,6 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
                                 <label for="modmas_nuevo_personal" class="form-label-custom">Nuevo personal</label>
                                 <select id="modmas_nuevo_personal" class="form-control-custom">
                                     <option value="">Buscar empleado disponible...</option>
-                                    @foreach ($conductores as $p)
-                                        <option value="{{ $p->id }}" data-rol="Conductor">{{ $p->nombre_completo }} (Conductor)</option>
-                                    @endforeach
-                                    @foreach ($ayudantes as $p)
-                                        <option value="{{ $p->id }}" data-rol="Ayudante" style="display: none;">{{ $p->nombre_completo }} (Ayudante)</option>
-                                    @endforeach
                                 </select>
                             </div>
                             <div>
@@ -1662,6 +1656,23 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
                 showConfirmButton: false
             });
         });
+    }
+
+    function poblarSelectPorRol($select, rol, excluirId = null) {
+        $select.empty().append('<option value="">Buscar empleado disponible...</option>');
+        if (!rol) {
+            $select.val('').trigger('change');
+            return;
+        }
+
+        const catalogo = rol === 'Ayudante' ? (window.catalogoAyudantes || []) : (window.catalogoConductores || []);
+        catalogo.forEach((p) => {
+            if (!excluirId || String(p.id) !== String(excluirId)) {
+                const label = (p.nombre_completo || `${p.nombres} ${p.apellidos}`) + (p.dni ? ` - ${p.dni}` : '');
+                $select.append(`<option value="${p.id}">${escapeHtml(label)}</option>`);
+            }
+        });
+        $select.val('').trigger('change');
     }
 
     function mostrarResultado(selector, { valido, errores = [], avisos = [], sugerencias = [], mensajeOk = '' }) {
@@ -2247,7 +2258,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         $('#resultadoModificarMasivoDias').removeClass('is-visible is-error is-ok').empty();
         $('#btnSaveModificarMasivoDias').prop('disabled', true);
 
-        $('#modmas_nuevo_turno, #modmas_motivo_pred_turno, #modmas_nuevo_vehiculo, #modmas_motivo_pred_vehiculo, #modmas_nuevo_personal, #modmas_motivo_pred_personal').val('');
+        $('#modmas_nuevo_turno, #modmas_motivo_pred_turno, #modmas_nuevo_vehiculo, #modmas_motivo_pred_vehiculo, #modmas_nuevo_personal, #modmas_motivo_pred_personal').val('').trigger('change');
         $('#modmas_motivo_desc_turno, #modmas_motivo_desc_vehiculo, #modmas_motivo_desc_personal').val('');
         $('#modmas_rol_personal').val('Conductor').trigger('change');
 
@@ -2256,17 +2267,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
 
     $(document).on('change', '#modmas_rol_personal', function () {
         const rol = $(this).val();
-        $('#modmas_nuevo_personal option').each(function () {
-            const optRol = $(this).data('rol');
-            if (!optRol) {
-                $(this).show();
-            } else if (optRol === rol) {
-                $(this).show();
-            } else {
-                $(this).hide();
-            }
-        });
-        $('#modmas_nuevo_personal').val('');
+        poblarSelectPorRol($('#modmas_nuevo_personal'), rol);
     });
 
     $(document).on('change', '#modmas_motivo_pred_turno', function () {
@@ -2576,19 +2577,20 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
             (currentDetalleDia.ayudantes || []).forEach((a) => {
                 $selPersActual.append(`<option value="${a.id}" data-rol="Ayudante">Ayudante: ${escapeHtml(a.nombre)}</option>`);
             });
+            $selPersActual.val('').trigger('change');
 
             // Limpiar inputs de nuevos valores
-            $('#mod_nuevo_turno').val('');
+            $('#mod_nuevo_turno').val('').trigger('change');
             $('#mod_motivo_pred_turno').val('');
             $('#mod_motivo_desc_turno').val('');
             $('#alertTurnoOk').hide();
 
-            $('#mod_nuevo_vehiculo').val('');
+            $('#mod_nuevo_vehiculo').val('').trigger('change');
             $('#mod_motivo_pred_vehiculo').val('');
             $('#mod_motivo_desc_vehiculo').val('');
             $('#alertVehiculoOk').hide();
 
-            $('#mod_nuevo_personal').val('');
+            poblarSelectPorRol($('#mod_nuevo_personal'), null);
             $('#mod_motivo_pred_personal').val('');
             $('#mod_motivo_desc_personal').val('');
             $('#alertPersonalOk').hide();
@@ -2646,14 +2648,10 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
 
     // Filtro de nuevo personal según el rol elegido (Conductor vs Ayudante)
     $('#mod_personal_actual').on('change', function () {
-        const rol = $(this).find(':selected').data('rol');
-        const $nuevo = $('#mod_nuevo_personal').empty().append('<option value="">Buscar empleado disponible...</option>');
-        if (!rol) return;
-
-        const catalogo = rol === 'Conductor' ? @json($conductores) : @json($ayudantes);
-        catalogo.forEach((p) => {
-            $nuevo.append(`<option value="${p.id}">${escapeHtml(p.nombres)} ${escapeHtml(p.apellidos)} - ${escapeHtml(p.dni)}</option>`);
-        });
+        const $opt = $(this).find(':selected');
+        const rol = $opt.data('rol');
+        const actualId = $(this).val();
+        poblarSelectPorRol($('#mod_nuevo_personal'), rol, actualId);
     });
 
     // Agregar cambio de Turno
@@ -2707,6 +2705,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
     $('#btnAddCambioPersonal').on('click', function () {
         const actualId = $('#mod_personal_actual').val();
         const actualLabel = $('#mod_personal_actual option:selected').text();
+        const rol = $('#mod_personal_actual option:selected').data('rol') || 'Personal';
         const nuevoId = $('#mod_nuevo_personal').val();
         const nuevoLabel = $('#mod_nuevo_personal option:selected').text();
         const motivo = $('#mod_motivo_pred_personal').val();
@@ -2720,6 +2719,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         cambiosPendientes = cambiosPendientes.filter((c) => !(c.tipo === 'Personal' && String(c.id_anterior) === String(actualId)));
         cambiosPendientes.push({
             tipo: 'Personal',
+            rol: rol,
             id_anterior: actualId,
             nuevo_id: nuevoId,
             valor_anterior: actualLabel,
@@ -2919,6 +2919,12 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
             $('#modmas_nuevo_turno').select2({ width: '100%', dropdownParent: $('#modalModificarMasivoDias') });
             $('#modmas_nuevo_vehiculo').select2({ width: '100%', dropdownParent: $('#modalModificarMasivoDias') });
             $('#modmas_nuevo_personal').select2({ width: '100%', dropdownParent: $('#modalModificarMasivoDias') });
+
+            // Select2 en Modal Modificar Programación Día Individual
+            $('#mod_nuevo_turno').select2({ width: '100%', dropdownParent: $('#modalModificarDia') });
+            $('#mod_nuevo_vehiculo').select2({ width: '100%', dropdownParent: $('#modalModificarDia') });
+            $('#mod_personal_actual').select2({ width: '100%', dropdownParent: $('#modalModificarDia') });
+            $('#mod_nuevo_personal').select2({ width: '100%', dropdownParent: $('#modalModificarDia') });
 
             // Reemplazo interactivo de ayudantes al hacer clic en el chip
             $(document).on('click', '.select2-selection__choice', function (e) {

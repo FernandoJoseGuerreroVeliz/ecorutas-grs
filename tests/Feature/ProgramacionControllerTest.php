@@ -750,4 +750,75 @@ class ProgramacionControllerTest extends TestCase
             ->assertJsonPath('success', true)
             ->assertJsonPath('valido', true);
     }
+
+    public function test_validar_y_guardar_cambio_masivo_de_personal_por_rol(): void
+    {
+        $grupo = $this->crearGrupo();
+        $this->actingAs($this->usuario)->postJson(route('programacion.store'), $this->datosDe($grupo))->assertOk();
+
+        $prog = Programacion::latest('id')->firstOrFail();
+        $ids = $prog->detalles->pluck('id')->all();
+
+        $otroConductor = $this->crearPersonal($this->tipoConductor);
+        $otroAyudante = $this->crearPersonal($this->tipoAyudante);
+
+        // 1. Cambio masivo de Conductor
+        $payloadConductor = [
+            'ids' => $ids,
+            'cambios' => [
+                [
+                    'tipo' => 'Personal',
+                    'rol' => 'Conductor',
+                    'nuevo_id' => $otroConductor->id,
+                    'valor_nuevo' => "Conductor: {$otroConductor->nombre_completo}",
+                    'motivo' => 'Permiso personal',
+                    'descripcion' => 'Reemplazo masivo de conductor',
+                ],
+            ],
+        ];
+
+        $this->actingAs($this->usuario)
+            ->postJson(route('programacion.dias.masiva.validar-cambio'), $payloadConductor)
+            ->assertOk()
+            ->assertJsonPath('valido', true);
+
+        $this->actingAs($this->usuario)
+            ->postJson(route('programacion.dias.masiva.guardar-cambios'), $payloadConductor)
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        foreach ($prog->detalles()->get() as $det) {
+            $this->assertSame($otroConductor->id, $det->conductor_id);
+            $this->assertSame('Reprogramado', $det->estado);
+        }
+
+        // 2. Cambio masivo de Ayudante
+        $payloadAyudante = [
+            'ids' => $ids,
+            'cambios' => [
+                [
+                    'tipo' => 'Personal',
+                    'rol' => 'Ayudante',
+                    'nuevo_id' => $otroAyudante->id,
+                    'valor_nuevo' => "Ayudante: {$otroAyudante->nombre_completo}",
+                    'motivo' => 'Capacitación',
+                    'descripcion' => 'Reemplazo masivo de ayudante',
+                ],
+            ],
+        ];
+
+        $this->actingAs($this->usuario)
+            ->postJson(route('programacion.dias.masiva.validar-cambio'), $payloadAyudante)
+            ->assertOk()
+            ->assertJsonPath('valido', true);
+
+        $this->actingAs($this->usuario)
+            ->postJson(route('programacion.dias.masiva.guardar-cambios'), $payloadAyudante)
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        foreach ($prog->detalles()->get() as $det) {
+            $this->assertContains($otroAyudante->id, $det->ayudantes->pluck('id')->all());
+        }
+    }
 }

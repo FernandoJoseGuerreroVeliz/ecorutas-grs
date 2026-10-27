@@ -443,12 +443,17 @@ class ProgramacionController extends Controller
                 } elseif ($tipo === 'Personal') {
                     $idAnterior = (int) ($cambio['id_anterior'] ?? 0);
                     $idNuevo = (int) $cambio['nuevo_id'];
+                    $rol = $cambio['rol'] ?? null;
 
-                    if ($idAnterior === $detalle->conductor_id) {
+                    if ($rol === 'Conductor' || ($idAnterior > 0 && $idAnterior === $detalle->conductor_id)) {
                         $detalle->conductor_id = $idNuevo;
                     } else {
                         $ayudantes = $detalle->ayudantes->pluck('id')->all();
-                        $ayudantes = array_diff($ayudantes, [$idAnterior]);
+                        if ($idAnterior > 0) {
+                            $ayudantes = array_diff($ayudantes, [$idAnterior]);
+                        } elseif (! empty($ayudantes)) {
+                            array_shift($ayudantes);
+                        }
                         $ayudantes[] = $idNuevo;
                         $detalle->ayudantes()->sync(array_values(array_unique($ayudantes)));
                     }
@@ -695,11 +700,16 @@ class ProgramacionController extends Controller
             } elseif ($tipo === 'Personal') {
                 $idAnterior = (int) ($cambio['id_anterior'] ?? 0);
                 $idNuevo = (int) $nuevoId;
+                $rol = $cambio['rol'] ?? null;
 
-                if ($idAnterior === $conductorId) {
+                if ($rol === 'Conductor' || ($idAnterior > 0 && $idAnterior === $conductorId)) {
                     $conductorId = $idNuevo;
                 } else {
-                    $ayudantesIds = array_diff($ayudantesIds, [$idAnterior]);
+                    if ($idAnterior > 0) {
+                        $ayudantesIds = array_diff($ayudantesIds, [$idAnterior]);
+                    } elseif (! empty($ayudantesIds)) {
+                        array_shift($ayudantesIds);
+                    }
                     $ayudantesIds[] = $idNuevo;
                     $ayudantesIds = array_values(array_unique($ayudantesIds));
                 }
