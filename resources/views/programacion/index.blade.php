@@ -379,53 +379,74 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         .modificar-grid-cols {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
-            gap: 1rem;
+            gap: 0.75rem;
         }
         @media (max-width: 900px) {
             .modificar-grid-cols { grid-template-columns: 1fr; }
         }
         .col-cambio-card {
-            border-radius: 12px;
+            border-radius: 10px;
             border: 1px solid #e2e8f0;
             overflow: hidden;
             background: #ffffff;
             display: flex;
             flex-direction: column;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.02);
         }
         .col-cambio-header {
-            padding: 0.65rem 0.9rem;
-            font-weight: 800;
-            font-size: 0.88rem;
+            padding: 0.45rem 0.75rem;
+            font-weight: 700;
+            font-size: 0.82rem;
             color: #ffffff;
             display: flex;
             align-items: center;
-            gap: 0.5rem;
+            gap: 0.45rem;
         }
         .col-cambio-header.turno { background: #0284c7; }
         .col-cambio-header.vehiculo { background: #d97706; }
         .col-cambio-header.personal { background: #16a34a; }
 
         .col-cambio-body {
-            padding: 0.85rem;
+            padding: 0.65rem 0.75rem;
             display: flex;
             flex-direction: column;
-            gap: 0.75rem;
+            gap: 0.45rem;
             flex: 1;
         }
         .col-cambio-body .form-label-custom {
-            font-size: 0.78rem;
+            font-size: 0.74rem;
             font-weight: 700;
-            margin-bottom: 0.25rem;
+            margin-bottom: 2px;
             color: #475569;
+        }
+        .col-cambio-body .form-control-custom {
+            height: 33px;
+            padding: 0.35rem 0.6rem;
+            font-size: 0.8rem;
+        }
+        .col-cambio-body .select2-container--default .select2-selection--single {
+            height: 33px !important;
+            border-color: #cbd5e1 !important;
+            border-radius: 8px !important;
+        }
+        .col-cambio-body .select2-container--default .select2-selection--single .select2-selection__rendered {
+            line-height: 31px !important;
+            font-size: 0.8rem !important;
+            padding-left: 0.6rem !important;
+            padding-right: 1.8rem !important;
+        }
+        .col-cambio-body .select2-container--default .select2-selection--single .select2-selection__arrow {
+            height: 31px !important;
+            right: 0.35rem !important;
         }
         .btn-add-cambio {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 0.4rem;
-            padding: 0.55rem 0.85rem;
-            border-radius: 8px;
-            font-size: 0.82rem;
+            gap: 0.35rem;
+            padding: 0.45rem 0.75rem;
+            border-radius: 7px;
+            font-size: 0.8rem;
             font-weight: 700;
             cursor: pointer;
             border: 1px solid transparent;
@@ -443,51 +464,68 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
             background: #f0fdf4;
             border: 1px solid #bbf7d0;
             color: #15803d;
-            padding: 0.45rem 0.7rem;
-            border-radius: 8px;
-            font-size: 0.78rem;
+            padding: 0.3rem 0.55rem;
+            border-radius: 6px;
+            font-size: 0.74rem;
             font-weight: 700;
             display: flex;
             align-items: center;
-            gap: 0.4rem;
+            gap: 0.35rem;
         }
 
         /* ---------- Tabla Cambios Registrados ---------- */
         .cambios-reg-section {
-            margin-top: 1rem;
-            border-radius: 12px;
+            margin-top: 0.4rem;
+            border-radius: 10px;
             border: 1px solid #cbd5e1;
             overflow: hidden;
             background: #ffffff;
+            flex-shrink: 0;
         }
         .cambios-reg-header {
             background: #0284c7;
             color: #ffffff;
-            padding: 0.6rem 0.9rem;
+            padding: 0.45rem 0.85rem;
             font-weight: 800;
-            font-size: 0.88rem;
+            font-size: 0.84rem;
             display: flex;
             align-items: center;
+            justify-content: space-between;
             gap: 0.5rem;
+        }
+        .cambios-reg-table-scroll {
+            max-height: 190px;
+            overflow-y: auto;
+            width: 100%;
         }
         .cambios-reg-table {
             width: 100%;
             border-collapse: collapse;
-            font-size: 0.82rem;
+            font-size: 0.8rem;
         }
         .cambios-reg-table th {
             background: #f8fafc;
             color: #475569;
-            padding: 0.55rem 0.75rem;
+            padding: 0.45rem 0.7rem;
             border-bottom: 1px solid #e2e8f0;
             font-weight: 700;
             text-align: left;
+            position: sticky;
+            top: 0;
+            z-index: 1;
         }
         .cambios-reg-table td {
-            padding: 0.55rem 0.75rem;
+            padding: 0.45rem 0.7rem;
             border-bottom: 1px solid #f1f5f9;
             color: #334155;
             vertical-align: middle;
+        }
+        @keyframes rowPulseAdd {
+            0% { background-color: #dcfce7; }
+            100% { background-color: transparent; }
+        }
+        .row-highlight-new {
+            animation: rowPulseAdd 2s ease-out;
         }
 
         /* ---------- Cards Programación Masiva ---------- */
@@ -579,6 +617,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         .modal-body-scroll {
             scrollbar-width: thin;
             scrollbar-color: #cbd5e1 #f8fafc;
+            min-height: 0;
         }
         .modal-body-scroll::-webkit-scrollbar {
             width: 8px;
@@ -594,6 +633,24 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         }
         .modal-body-scroll::-webkit-scrollbar-thumb:hover {
             background: #94a3b8;
+        }
+        @media (max-width: 768px) {
+            .page-header {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 0.75rem;
+            }
+            .page-header-actions {
+                width: 100%;
+                display: flex;
+                flex-wrap: wrap;
+                gap: 0.5rem;
+            }
+            .page-header-actions .btn-page-primary,
+            .page-header-actions .btn-page-secondary {
+                flex: 1;
+                justify-content: center;
+            }
         }
     </style>
 @endpush
@@ -637,18 +694,18 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
     <div id="tabContentLotes">
         <!-- Barra de búsqueda y filtros -->
         <div class="vehiculos-toolbar-card">
-            <div class="vehiculos-toolbar-flex">
-                <div class="vehiculos-search-wrap">
+            <div class="vehiculos-toolbar-flex" style="flex-wrap: wrap; gap: 0.75rem;">
+                <div class="vehiculos-search-wrap" style="flex: 1; min-width: 220px;">
                     <span class="vehiculos-search-icon">
                         <i class="fa-solid fa-magnifying-glass"></i>
                     </span>
                     <input type="text" id="searchProgramacionesInput" class="vehiculos-search-input" placeholder="Buscar por código o grupo..." autocomplete="off">
                 </div>
 
-                <div class="toolbar-filters">
+                <div class="toolbar-filters" style="flex-wrap: wrap; gap: 0.5rem;">
                     <div class="toolbar-filter">
                         <label for="filterEstadoProg">Estado:</label>
-                        <select id="filterEstadoProg" class="toolbar-select" style="min-width: 130px;">
+                        <select id="filterEstadoProg" class="toolbar-select" style="min-width: 120px;">
                             <option value="Todos">Todos</option>
                             <option value="Programada">Programada</option>
                             <option value="Finalizada">Finalizada</option>
@@ -656,7 +713,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
                     </div>
                     <div class="toolbar-filter">
                         <label for="filterTurnoProg">Turno:</label>
-                        <select id="filterTurnoProg" class="toolbar-select" style="min-width: 120px;">
+                        <select id="filterTurnoProg" class="toolbar-select" style="min-width: 110px;">
                             <option value="Todos">Todos</option>
                             @foreach ($turnos as $turno => $horario)
                                 <option value="{{ $turno }}">{{ $turno }}</option>
@@ -665,7 +722,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
                     </div>
                     <div class="toolbar-filter">
                         <label for="filterZonaProg">Zona:</label>
-                        <select id="filterZonaProg" class="toolbar-select" style="min-width: 160px;">
+                        <select id="filterZonaProg" class="toolbar-select" style="min-width: 140px;">
                             <option value="Todas">Todas</option>
                             @foreach ($zonas as $zona)
                                 <option value="{{ $zona->id }}">{{ $zona->nombre }}</option>
@@ -677,7 +734,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         </div>
 
         <!-- Tabla de programaciones (Yajra DataTables) -->
-        <div class="app-card" style="padding: 1.25rem;">
+        <div class="app-card" style="padding: 1.25rem; min-width: 0; max-width: 100%; overflow: hidden;">
             <div class="catalogos-table-wrap">
                 <table id="programacionesTable" style="width: 100%;">
                     <thead>
@@ -784,7 +841,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         </div>
 
         <!-- Tabla de Días Programados -->
-        <div class="app-card" style="padding: 1.25rem;">
+        <div class="app-card" style="padding: 1.25rem; min-width: 0; max-width: 100%; overflow: hidden;">
             <div class="catalogos-table-wrap">
                 <table id="diasTable" style="width: 100%;">
                     <thead>
@@ -1110,7 +1167,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
 
     <!-- Modal Modificar Programación Masiva (Días Seleccionados) -->
     <div class="modal-overlay" id="modalModificarMasivoDias" role="dialog" aria-modal="true" aria-labelledby="modalModificarMasivoDiasTitle">
-        <div class="modal-dialog-large" style="max-width: 960px; width: 95%;">
+        <div class="modal-dialog-large" style="max-width: 1040px; width: 95%;">
             <div class="modal-header-styled">
                 <div class="modal-header-info">
                     <div class="modal-header-icon" style="background: #e0f2fe; color: #0284c7;"><i class="fa-solid fa-arrows-rotate"></i></div>
@@ -1124,8 +1181,8 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
                 </button>
             </div>
 
-            <div class="modal-body-scroll" style="display: flex; flex-direction: column; gap: 1.1rem; padding: 1.25rem;">
-                <div id="masivoDiasSeleccionadosInfo" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.65rem 0.9rem; font-size: 0.82rem; color: #334155; display: flex; align-items: center; justify-content: space-between;">
+            <div class="modal-body-scroll" style="display: flex; flex-direction: column; gap: 0.85rem; padding: 1.1rem 1.4rem;">
+                <div id="masivoDiasSeleccionadosInfo" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.55rem 0.85rem; font-size: 0.82rem; color: #334155; display: flex; align-items: center; justify-content: space-between;">
                     <span><i class="fa-solid fa-calendar-check" style="color: #0284c7; margin-right: 0.35rem;"></i>Modificando <strong id="lblCantDiasMasivoModal">0</strong> fecha(s) seleccionada(s).</span>
                     <small id="lblFechasMasivoModal" style="color: #64748b; font-family: monospace;"></small>
                 </div>
@@ -1135,7 +1192,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
                     <!-- Columna 1: Cambio de Turno -->
                     <div class="col-cambio-card">
                         <div class="col-cambio-header turno">
-                            <i class="fa-solid fa-clock"></i><span>Cambio de turno</span>
+                            <i class="fa-solid fa-clock"></i><span>Cambio de Turno</span>
                         </div>
                         <div class="col-cambio-body">
                             <div>
@@ -1157,8 +1214,8 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
                                 </select>
                             </div>
                             <div>
-                                <label for="modmas_motivo_desc_turno" class="form-label-custom">Motivo del cambio <small style="color: #64748b;">(Se completará automáticamente)</small></label>
-                                <textarea id="modmas_motivo_desc_turno" class="form-control-custom" rows="2" placeholder="Ingrese el motivo del cambio de turno masivo"></textarea>
+                                <label for="modmas_motivo_desc_turno" class="form-label-custom">Motivo del cambio</label>
+                                <input type="text" id="modmas_motivo_desc_turno" class="form-control-custom" placeholder="Ingrese el motivo del cambio de turno masivo">
                             </div>
                             <button type="button" class="btn-add-cambio turno" id="btnAddCambioMasivoTurno">
                                 <i class="fa-solid fa-plus"></i><span>Agregar cambio</span>
@@ -1191,8 +1248,8 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
                                 </select>
                             </div>
                             <div>
-                                <label for="modmas_motivo_desc_vehiculo" class="form-label-custom">Motivo del cambio <small style="color: #64748b;">(Se completará automáticamente)</small></label>
-                                <textarea id="modmas_motivo_desc_vehiculo" class="form-control-custom" rows="2" placeholder="Ingrese el motivo del cambio de vehículo masivo"></textarea>
+                                <label for="modmas_motivo_desc_vehiculo" class="form-label-custom">Motivo del cambio</label>
+                                <input type="text" id="modmas_motivo_desc_vehiculo" class="form-control-custom" placeholder="Ingrese el motivo del cambio de vehículo masivo">
                             </div>
                             <button type="button" class="btn-add-cambio vehiculo" id="btnAddCambioMasivoVehiculo">
                                 <i class="fa-solid fa-plus"></i><span>Agregar cambio</span>
@@ -1229,8 +1286,8 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
                                 </select>
                             </div>
                             <div>
-                                <label for="modmas_motivo_desc_personal" class="form-label-custom">Motivo del cambio <small style="color: #64748b;">(Se completará automáticamente)</small></label>
-                                <textarea id="modmas_motivo_desc_personal" class="form-control-custom" rows="2" placeholder="Ingrese el motivo del cambio de personal masivo"></textarea>
+                                <label for="modmas_motivo_desc_personal" class="form-label-custom">Motivo del cambio</label>
+                                <input type="text" id="modmas_motivo_desc_personal" class="form-control-custom" placeholder="Ingrese el motivo del cambio de personal masivo">
                             </div>
                             <button type="button" class="btn-add-cambio personal" id="btnAddCambioMasivoPersonal">
                                 <i class="fa-solid fa-plus"></i><span>Agregar cambio</span>
@@ -1242,27 +1299,33 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
                 <!-- Sección: Cambios Registrados -->
                 <div class="cambios-reg-section">
                     <div class="cambios-reg-header" id="headerCambiosMasivos">
-                        <i class="fa-solid fa-clipboard-list"></i><span>Cambios Masivos a Aplicar</span>
+                        <div style="display: flex; align-items: center; gap: 0.5rem;">
+                            <i class="fa-solid fa-clipboard-list"></i>
+                            <span>Cambios Masivos a Aplicar</span>
+                        </div>
+                        <span class="badge-cambios-count" style="display: none; background: #ffffff; color: #0284c7; padding: 2px 8px; border-radius: 10px; font-weight: 800; font-size: 0.76rem; margin-left: auto;">0 cambios</span>
                     </div>
-                    <table class="cambios-reg-table" id="tablaCambiosMasivosRegistrados">
-                        <thead>
-                            <tr>
-                                <th>Tipo de cambio</th>
-                                <th>Rol / Destino</th>
-                                <th>Valor nuevo</th>
-                                <th>Motivo</th>
-                                <th>Descripción</th>
-                                <th style="text-align: center; width: 70px;">Acción</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tbodyCambiosMasivosRegistrados">
-                            <tr>
-                                <td colspan="6" style="text-align: center; color: #64748b; padding: 1.25rem;">
-                                    <i class="fa-solid fa-circle-info"></i> No hay cambios agregados. Use los botones superiores para registrar cambios en lote.
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
+                    <div class="cambios-reg-table-scroll" style="max-height: 190px; overflow-y: auto;">
+                        <table class="cambios-reg-table" id="tablaCambiosMasivosRegistrados">
+                            <thead>
+                                <tr>
+                                    <th>Tipo de cambio</th>
+                                    <th>Rol / Destino</th>
+                                    <th>Valor nuevo</th>
+                                    <th>Motivo</th>
+                                    <th>Descripción</th>
+                                    <th style="text-align: center; width: 70px;">Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbodyCambiosMasivosRegistrados">
+                                <tr>
+                                    <td colspan="6" style="text-align: center; color: #64748b; padding: 1.1rem;">
+                                        <i class="fa-solid fa-circle-info"></i> No hay cambios agregados. Use los botones superiores para registrar cambios en lote.
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
 
                 <div class="prog-resultado" id="resultadoModificarMasivoDias" role="status" aria-live="polite"></div>
@@ -1284,7 +1347,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
 
     <!-- Modal Modificar Programación (Día Específico) -->
     <div class="modal-overlay" id="modalModificarDia" role="dialog" aria-modal="true" aria-labelledby="modalModificarDiaTitle">
-        <div class="modal-dialog-large" style="max-width: 960px;">
+        <div class="modal-dialog-large" style="max-width: 1040px; width: 95%;">
             <div class="modal-header-styled">
                 <div class="modal-header-info">
                     <div class="modal-header-icon" style="background: #e0f2fe; color: #0284c7;"><i class="fa-solid fa-arrows-rotate"></i></div>
@@ -1298,7 +1361,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
                 </button>
             </div>
 
-            <div class="modal-body-scroll" style="display: flex; flex-direction: column; gap: 1.1rem;">
+            <div class="modal-body-scroll" style="display: flex; flex-direction: column; gap: 0.85rem; padding: 1.1rem 1.4rem;">
                 <input type="hidden" id="mod_detalle_id">
 
                 <!-- 3 Columnas: Turno, Vehículo, Personal -->
@@ -1306,7 +1369,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
                     <!-- Columna 1: Cambio de Turno -->
                     <div class="col-cambio-card">
                         <div class="col-cambio-header turno">
-                            <i class="fa-solid fa-clock"></i><span>Cambio de turno</span>
+                            <i class="fa-solid fa-clock"></i><span>Cambio de Turno</span>
                         </div>
                         <div class="col-cambio-body">
                             <div>
@@ -1332,11 +1395,11 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
                                 </select>
                             </div>
                             <div>
-                                <label for="mod_motivo_desc_turno" class="form-label-custom">Motivo del cambio <small style="color: #64748b;">(Se completará automáticamente)</small></label>
-                                <textarea id="mod_motivo_desc_turno" class="form-control-custom" rows="2" placeholder="Ingrese el motivo del cambio de turno"></textarea>
+                                <label for="mod_motivo_desc_turno" class="form-label-custom">Motivo del cambio</label>
+                                <input type="text" id="mod_motivo_desc_turno" class="form-control-custom" placeholder="Ingrese el motivo del cambio de turno">
                             </div>
                             <div class="cambio-alert-ok" id="alertTurnoOk" style="display: none;">
-                                <i class="fa-solid fa-circle-check"></i><span>Turno disponible para el cambio</span>
+                                <i class="fa-solid fa-circle-check"></i><span>Turno seleccionado para el cambio</span>
                             </div>
                             <button type="button" class="btn-add-cambio turno" id="btnAddCambioTurno">
                                 <i class="fa-solid fa-plus"></i><span>Agregar cambio</span>
@@ -1373,11 +1436,11 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
                                 </select>
                             </div>
                             <div>
-                                <label for="mod_motivo_desc_vehiculo" class="form-label-custom">Motivo del cambio <small style="color: #64748b;">(Se completará automáticamente)</small></label>
-                                <textarea id="mod_motivo_desc_vehiculo" class="form-control-custom" rows="2" placeholder="Ingrese el motivo del cambio de vehículo"></textarea>
+                                <label for="mod_motivo_desc_vehiculo" class="form-label-custom">Motivo del cambio</label>
+                                <input type="text" id="mod_motivo_desc_vehiculo" class="form-control-custom" placeholder="Ingrese el motivo del cambio de vehículo">
                             </div>
                             <div class="cambio-alert-ok" id="alertVehiculoOk" style="display: none;">
-                                <i class="fa-solid fa-circle-check"></i><span>Vehículo disponible para el cambio</span>
+                                <i class="fa-solid fa-circle-check"></i><span>Vehículo seleccionado para el cambio</span>
                             </div>
                             <button type="button" class="btn-add-cambio vehiculo" id="btnAddCambioVehiculo">
                                 <i class="fa-solid fa-plus"></i><span>Agregar cambio</span>
@@ -1413,11 +1476,11 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
                                 </select>
                             </div>
                             <div>
-                                <label for="mod_motivo_desc_personal" class="form-label-custom">Motivo del cambio <small style="color: #64748b;">(Se completará automáticamente)</small></label>
-                                <textarea id="mod_motivo_desc_personal" class="form-control-custom" rows="2" placeholder="Ingrese el motivo del cambio de personal"></textarea>
+                                <label for="mod_motivo_desc_personal" class="form-label-custom">Motivo del cambio</label>
+                                <input type="text" id="mod_motivo_desc_personal" class="form-control-custom" placeholder="Ingrese el motivo del cambio de personal">
                             </div>
                             <div class="cambio-alert-ok" id="alertPersonalOk" style="display: none;">
-                                <i class="fa-solid fa-circle-check"></i><span>Personal disponible para el cambio</span>
+                                <i class="fa-solid fa-circle-check"></i><span>Personal seleccionado para el cambio</span>
                             </div>
                             <button type="button" class="btn-add-cambio personal" id="btnAddCambioPersonal">
                                 <i class="fa-solid fa-plus"></i><span>Agregar cambio</span>
@@ -1429,27 +1492,33 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
                 <!-- Sección: Cambios Registrados -->
                 <div class="cambios-reg-section">
                     <div class="cambios-reg-header" id="headerCambiosRegistrados">
-                        <i class="fa-solid fa-clipboard-list"></i><span>Cambios Registrados</span>
+                        <div style="display: flex; align-items: center; gap: 0.5rem;">
+                            <i class="fa-solid fa-clipboard-list"></i>
+                            <span>Cambios Registrados</span>
+                        </div>
+                        <span class="badge-cambios-count" style="display: none; background: #ffffff; color: #0284c7; padding: 2px 8px; border-radius: 10px; font-weight: 800; font-size: 0.76rem; margin-left: auto;">0 cambios</span>
                     </div>
-                    <table class="cambios-reg-table" id="tablaCambiosRegistrados">
-                        <thead>
-                            <tr>
-                                <th>Tipo de cambio</th>
-                                <th>Valor anterior</th>
-                                <th>Valor nuevo</th>
-                                <th>Motivo</th>
-                                <th>Descripción</th>
-                                <th style="text-align: center; width: 70px;">Acción</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tbodyCambiosRegistrados">
-                            <tr>
-                                <td colspan="6" style="text-align: center; color: #64748b; padding: 1.25rem;">
-                                    <i class="fa-solid fa-circle-info"></i> No hay cambios registrados. Agregue cambios usando los botones superiores.
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
+                    <div class="cambios-reg-table-scroll" style="max-height: 190px; overflow-y: auto;">
+                        <table class="cambios-reg-table" id="tablaCambiosRegistrados">
+                            <thead>
+                                <tr>
+                                    <th style="width: 120px;">Tipo de cambio</th>
+                                    <th>Valor anterior</th>
+                                    <th>Valor nuevo</th>
+                                    <th>Motivo</th>
+                                    <th>Descripción</th>
+                                    <th style="text-align: center; width: 70px;">Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbodyCambiosRegistrados">
+                                <tr>
+                                    <td colspan="6" style="text-align: center; color: #64748b; padding: 1.1rem;">
+                                        <i class="fa-solid fa-circle-info"></i> No hay cambios registrados. Agregue cambios usando los botones superiores.
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
 
                 <div class="prog-resultado" id="resultadoModificarDia" role="status" aria-live="polite"></div>
@@ -2411,25 +2480,29 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         $('#modmas_motivo_desc_personal').val(MOTIVOS_TEXTOS_SUGERIDOS['Personal'][mot] || mot);
     });
 
-    function renderTablaCambiosMasivos() {
+    function renderTablaCambiosMasivos(lastAddedIndex = null) {
         const $tbody = $('#tbodyCambiosMasivosRegistrados').empty();
+        const $headerBadge = $('#headerCambiosMasivos .badge-cambios-count');
+
         if (!cambiosMasivosPendientes.length) {
-            $tbody.html('<tr><td colspan="6" style="text-align: center; color: #64748b; padding: 1.25rem;"><i class="fa-solid fa-circle-info"></i> No hay cambios agregados. Use los botones superiores para registrar cambios en lote.</td></tr>');
+            $tbody.html('<tr><td colspan="6" style="text-align: center; color: #64748b; padding: 1.1rem;"><i class="fa-solid fa-circle-info"></i> No hay cambios agregados. Use los botones superiores para registrar cambios en lote.</td></tr>');
             $('#btnSaveModificarMasivoDias').prop('disabled', true);
-            $('#headerCambiosMasivos .badge-cambios-count').remove();
+            $headerBadge.hide().text('0 cambios');
             return;
         }
 
         cambiosMasivosPendientes.forEach((c, idx) => {
+            const isJustAdded = lastAddedIndex !== null && idx === lastAddedIndex;
+            const rowClass = isJustAdded ? 'class="row-highlight-new"' : '';
             $tbody.append(`
-                <tr>
+                <tr ${rowClass}>
                     <td><strong>${escapeHtml(c.tipo)}</strong></td>
                     <td>${escapeHtml(c.rol || 'General')}</td>
                     <td><strong style="color: #0284c7;">${escapeHtml(c.valor_nuevo)}</strong></td>
                     <td>${escapeHtml(c.motivo)}</td>
                     <td style="color: #64748b; font-size: 0.8rem;">${escapeHtml(c.descripcion || '—')}</td>
                     <td style="text-align: center;">
-                        <button type="button" class="btn-action-delete btn-quitar-cambio-masivo" data-index="${idx}" title="Quitar cambio">
+                        <button type="button" class="btn-action-delete btn-quitar-cambio-masivo" data-index="${idx}" title="Quitar cambio" style="padding: 2px 8px; font-size: 0.75rem;">
                             <i class="fa-solid fa-trash-can"></i>
                         </button>
                     </td>
@@ -2437,15 +2510,11 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
             `);
         });
 
-        $('#headerCambiosMasivos .badge-cambios-count').remove();
-        $('#headerCambiosMasivos').append(`<span class="badge-cambios-count" style="background: #ffffff; color: #0284c7; padding: 2px 8px; border-radius: 10px; font-weight: 800; font-size: 0.76rem; margin-left: auto;">${cambiosMasivosPendientes.length} cambio(s)</span>`);
+        $headerBadge.show().text(`${cambiosMasivosPendientes.length} cambio(s)`);
 
-        const $container = $('#modalModificarMasivoDias .modal-body-scroll');
         const $target = $('#modalModificarMasivoDias .cambios-reg-section');
-        if ($container.length && $target.length) {
-            $container.stop().animate({
-                scrollTop: $target.offset().top - $container.offset().top + $container.scrollTop() - 10
-            }, 300);
+        if ($target.length && $target[0].scrollIntoView) {
+            $target[0].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
 
         $('#btnSaveModificarMasivoDias').prop('disabled', true);
@@ -2473,7 +2542,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
             motivo: motivo,
             descripcion: desc
         });
-        renderTablaCambiosMasivos();
+        renderTablaCambiosMasivos(cambiosMasivosPendientes.length - 1);
         Swal.mixin({ toast: true, position: 'top-end', showConfirmButton: false, timer: 2500, timerProgressBar: true }).fire({
             icon: 'success',
             title: 'Cambio de turno agregado a la lista masiva'
@@ -2497,7 +2566,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
             motivo: motivo,
             descripcion: desc
         });
-        renderTablaCambiosMasivos();
+        renderTablaCambiosMasivos(cambiosMasivosPendientes.length - 1);
         Swal.mixin({ toast: true, position: 'top-end', showConfirmButton: false, timer: 2500, timerProgressBar: true }).fire({
             icon: 'success',
             title: 'Cambio de vehículo agregado a la lista masiva'
@@ -2523,7 +2592,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
             motivo: motivo,
             descripcion: desc
         });
-        renderTablaCambiosMasivos();
+        renderTablaCambiosMasivos(cambiosMasivosPendientes.length - 1);
         Swal.mixin({ toast: true, position: 'top-end', showConfirmButton: false, timer: 2500, timerProgressBar: true }).fire({
             icon: 'success',
             title: 'Cambio de personal agregado a la lista masiva'
@@ -2757,19 +2826,27 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         });
     }
 
-    function renderTablaCambiosRegistrados() {
+    function renderTablaCambiosRegistrados(lastAddedIndex = null) {
         const $tbody = $('#tbodyCambiosRegistrados').empty();
+        const $headerBadge = $('#headerCambiosRegistrados .badge-cambios-count');
+
         if (!cambiosPendientes.length) {
-            $tbody.append('<tr><td colspan="6" style="text-align: center; color: #64748b; padding: 1.25rem;"><i class="fa-solid fa-circle-info"></i> No hay cambios registrados. Agregue cambios usando los botones superiores.</td></tr>');
+            $tbody.append('<tr><td colspan="6" style="text-align: center; color: #64748b; padding: 1.1rem;"><i class="fa-solid fa-circle-info"></i> No hay cambios registrados. Agregue cambios usando los botones superiores.</td></tr>');
             $('#btnSaveModificarDia').prop('disabled', true);
-            $('#headerCambiosRegistrados .badge-cambios-count').remove();
+            $headerBadge.hide().text('0 cambios');
             return;
         }
 
         cambiosPendientes.forEach((c, index) => {
-            const badgeClass = c.tipo === 'Turno' ? 'background: #fef3c7; color: #b45309;' : (c.tipo === 'Vehículo' ? 'background: #e0f2fe; color: #0369a1;' : 'background: #dcfce7; color: #15803d;');
+            const badgeClass = c.tipo === 'Turno'
+                ? 'background: #fef3c7; color: #b45309;'
+                : (c.tipo === 'Vehículo' ? 'background: #e0f2fe; color: #0369a1;' : 'background: #dcfce7; color: #15803d;');
+
+            const isJustAdded = lastAddedIndex !== null && index === lastAddedIndex;
+            const rowClass = isJustAdded ? 'class="row-highlight-new"' : '';
+
             $tbody.append(`
-                <tr>
+                <tr ${rowClass}>
                     <td><span style="display: inline-block; padding: 2px 7px; border-radius: 5px; font-weight: 700; font-size: 0.74rem; ${badgeClass}">${escapeHtml(c.tipo)}</span></td>
                     <td style="color: #64748b;">${escapeHtml(c.valor_anterior)}</td>
                     <td style="font-weight: 700; color: #1e293b;">${escapeHtml(c.valor_nuevo)}</td>
@@ -2785,16 +2862,11 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         });
 
         $('#btnSaveModificarDia').prop('disabled', false);
+        $headerBadge.show().text(`${cambiosPendientes.length} cambio(s)`);
 
-        $('#headerCambiosRegistrados .badge-cambios-count').remove();
-        $('#headerCambiosRegistrados').append(`<span class="badge-cambios-count" style="background: #ffffff; color: #0284c7; padding: 2px 8px; border-radius: 10px; font-weight: 800; font-size: 0.76rem; margin-left: auto;">${cambiosPendientes.length} cambio(s)</span>`);
-
-        const $container = $('#modalModificarDia .modal-body-scroll');
         const $target = $('#modalModificarDia .cambios-reg-section');
-        if ($container.length && $target.length) {
-            $container.stop().animate({
-                scrollTop: $target.offset().top - $container.offset().top + $container.scrollTop() - 10
-            }, 300);
+        if ($target.length && $target[0].scrollIntoView) {
+            $target[0].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
     }
 
@@ -2840,7 +2912,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         });
 
         $('#alertTurnoOk').fadeIn();
-        renderTablaCambiosRegistrados();
+        renderTablaCambiosRegistrados(cambiosPendientes.length - 1);
         Swal.mixin({ toast: true, position: 'top-end', showConfirmButton: false, timer: 2500, timerProgressBar: true }).fire({
             icon: 'success',
             title: 'Cambio de turno agregado a la lista'
@@ -2868,7 +2940,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         });
 
         $('#alertVehiculoOk').fadeIn();
-        renderTablaCambiosRegistrados();
+        renderTablaCambiosRegistrados(cambiosPendientes.length - 1);
         Swal.mixin({ toast: true, position: 'top-end', showConfirmButton: false, timer: 2500, timerProgressBar: true }).fire({
             icon: 'success',
             title: 'Cambio de vehículo agregado a la lista'
@@ -2903,7 +2975,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         });
 
         $('#alertPersonalOk').fadeIn();
-        renderTablaCambiosRegistrados();
+        renderTablaCambiosRegistrados(cambiosPendientes.length - 1);
         Swal.mixin({ toast: true, position: 'top-end', showConfirmButton: false, timer: 2500, timerProgressBar: true }).fire({
             icon: 'success',
             title: 'Cambio de personal agregado a la lista'
@@ -2913,7 +2985,13 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
     // Quitar cambio individual de la lista pendiente
     $(document).on('click', '.btn-quitar-cambio', function () {
         const idx = $(this).data('index');
+        const removed = cambiosPendientes[idx];
         cambiosPendientes.splice(idx, 1);
+        if (removed) {
+            if (removed.tipo === 'Turno') $('#alertTurnoOk').hide();
+            if (removed.tipo === 'Vehículo') $('#alertVehiculoOk').hide();
+            if (removed.tipo === 'Personal') $('#alertPersonalOk').hide();
+        }
         renderTablaCambiosRegistrados();
     });
 
