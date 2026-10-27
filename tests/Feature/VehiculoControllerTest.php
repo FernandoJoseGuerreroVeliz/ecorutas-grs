@@ -610,4 +610,66 @@ class VehiculoControllerTest extends TestCase
         $tipo->delete();
         $this->assertFalse(Cache::has('vehiculos.dropdown.tipos'), 'El cache no se invalidó al eliminar un TipoVehiculo.');
     }
+
+    public function test_user_can_create_and_update_vehicle_with_all_capacity_fields(): void
+    {
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)->post(route('vehiculos.store'), [
+            'codigo' => 'V-888',
+            'placa' => 'ABC-999',
+            'tipo' => 'Compactador de Residuos 15m³',
+            'anio' => 2023,
+            'capacidad' => '15 m³',
+            'capacidad_carga_tn' => 9.5,
+            'capacidad_combustible' => 60,
+            'capacidad_compactacion' => 180,
+            'capacidad_personas' => 3,
+            'descripcion' => 'Unidad compactadora oficial con todas las capacidades.',
+            'estado' => 'Disponible',
+        ]);
+
+        $response->assertRedirect(route('vehiculos.index'));
+
+        $this->assertDatabaseHas('vehiculos', [
+            'placa' => 'ABC-999',
+            'capacidad_carga_tn' => 9.5,
+            'capacidad_combustible' => 60,
+            'capacidad_compactacion' => 180,
+            'capacidad_personas' => 3,
+            'descripcion' => 'Unidad compactadora oficial con todas las capacidades.',
+        ]);
+
+        $vehiculo = Vehiculo::where('placa', 'ABC-999')->first();
+
+        $showResponse = $this->actingAs($user)->getJson(route('vehiculos.show', $vehiculo));
+        $showResponse->assertOk();
+        $showResponse->assertJsonPath('vehiculo.capacidad_carga_tn', 9.5);
+        $showResponse->assertJsonPath('vehiculo.capacidad_combustible', 60);
+        $showResponse->assertJsonPath('vehiculo.capacidad_compactacion', 180);
+        $showResponse->assertJsonPath('vehiculo.capacidad_personas', 3);
+        $showResponse->assertJsonPath('vehiculo.descripcion', 'Unidad compactadora oficial con todas las capacidades.');
+
+        $updateResponse = $this->actingAs($user)->put(route('vehiculos.update', $vehiculo), [
+            'placa' => 'ABC-999',
+            'capacidad' => '18 m³',
+            'capacidad_carga_tn' => 12.0,
+            'capacidad_combustible' => 75,
+            'capacidad_compactacion' => 190,
+            'capacidad_personas' => 4,
+            'descripcion' => 'Capacidades actualizadas.',
+            'estado' => 'Disponible',
+        ]);
+
+        $updateResponse->assertRedirect(route('vehiculos.index'));
+
+        $this->assertDatabaseHas('vehiculos', [
+            'id' => $vehiculo->id,
+            'capacidad_carga_tn' => 12.0,
+            'capacidad_combustible' => 75,
+            'capacidad_compactacion' => 190,
+            'capacidad_personas' => 4,
+            'descripcion' => 'Capacidades actualizadas.',
+        ]);
+    }
 }

@@ -11,16 +11,6 @@
 @endpush
 
 @section('content')
-    @php
-        // Datos estáticos de ejemplo: todavía no existen como columnas en la base de datos.
-        // Cuando se agreguen, reemplazar por $vehiculo->ocupantes, $vehiculo->combustible y $vehiculo->compactacion.
-        $datosEstaticos = [
-            'ocupantes' => 3,
-            'combustible' => '60 gal',
-            'compactacion' => '8 t',
-        ];
-    @endphp
-
     <!-- Encabezado de página -->
     <div class="page-header">
         <div class="page-title-row">
@@ -187,21 +177,21 @@
                         </div>
 
                         <div class="vehiculo-icons-row">
-                            <span class="vehiculo-icon-item" title="Capacidad de personas">
+                            <span class="vehiculo-icon-item" title="Capacidad de personas (ocupantes)">
                                 <i class="fa-solid fa-users"></i>
-                                <span>Ocupantes: {{ $datosEstaticos['ocupantes'] }}</span>
+                                <span>Ocupantes: {{ $vehiculo->capacidad_personas ?? 3 }}</span>
                             </span>
                             <span class="vehiculo-icon-item" title="Capacidad de carga">
                                 <i class="fa-solid fa-box"></i>
-                                <span>Carga: {{ $vehiculo->capacidad }}</span>
+                                <span>Carga: {{ $vehiculo->capacidad }}@if($vehiculo->capacidad_carga_tn) ({{ (float)$vehiculo->capacidad_carga_tn }} Tn)@endif</span>
                             </span>
                             <span class="vehiculo-icon-item" title="Capacidad de combustible">
                                 <i class="fa-solid fa-gas-pump"></i>
-                                <span>Combustible: {{ $datosEstaticos['combustible'] }}</span>
+                                <span>Combustible: {{ $vehiculo->capacidad_combustible_formateada ?? ($vehiculo->capacidad_combustible ? ((float)$vehiculo->capacidad_combustible).' L' : '60 L') }}</span>
                             </span>
                             <span class="vehiculo-icon-item" title="Capacidad de compactación">
                                 <i class="fa-solid fa-compress"></i>
-                                <span>Compactación: {{ $datosEstaticos['compactacion'] }}</span>
+                                <span>Compactación: {{ $vehiculo->capacidad_compactacion_formateada ?? ($vehiculo->capacidad_compactacion ? ((float)$vehiculo->capacidad_compactacion).' Tn' : '180 Tn') }}</span>
                             </span>
                         </div>
                     </div>
@@ -491,7 +481,7 @@
                                 </div>
                             </div>
 
-                            <!-- Fila 4: Capacidad de Carga (m³) * | Estado Operativo * -->
+                            <!-- Fila 4: Capacidad de Carga (m³) * | Capacidad de Carga (Tn) -->
                             <div class="form-row-two">
                                 <div class="form-group-custom">
                                     <label for="field_capacidad" class="form-label-custom">Capacidad de Carga (m³) <span class="req">*</span></label>
@@ -509,6 +499,73 @@
                                     >
                                 </div>
                                 <div class="form-group-custom">
+                                    <label for="field_capacidad_carga_tn" class="form-label-custom">Capacidad de Carga (Tn)</label>
+                                    <input
+                                        type="number"
+                                        step="0.01"
+                                        min="0"
+                                        max="99999"
+                                        id="field_capacidad_carga_tn"
+                                        name="capacidad_carga_tn"
+                                        class="form-control-custom"
+                                        placeholder="Ej: 9528 o 9.5"
+                                        autocomplete="off"
+                                    >
+                                </div>
+                            </div>
+
+                            <!-- Fila 5: Capacidad de Combustible (L) * | Capacidad de Compactación (Tn) * -->
+                            <div class="form-row-two">
+                                <div class="form-group-custom">
+                                    <label for="field_capacidad_combustible" class="form-label-custom">Capacidad de Combustible (L) <span class="req">*</span></label>
+                                    <input
+                                        type="number"
+                                        step="0.1"
+                                        min="0"
+                                        max="9999"
+                                        id="field_capacidad_combustible"
+                                        name="capacidad_combustible"
+                                        class="form-control-custom"
+                                        placeholder="Ej: 60"
+                                        required
+                                        autocomplete="off"
+                                    >
+                                </div>
+                                <div class="form-group-custom">
+                                    <label for="field_capacidad_compactacion" class="form-label-custom">Capacidad de Compactación (Tn) <span class="req">*</span></label>
+                                    <input
+                                        type="number"
+                                        step="0.1"
+                                        min="0"
+                                        max="9999"
+                                        id="field_capacidad_compactacion"
+                                        name="capacidad_compactacion"
+                                        class="form-control-custom"
+                                        placeholder="Ej: 180"
+                                        required
+                                        autocomplete="off"
+                                    >
+                                </div>
+                            </div>
+
+                            <!-- Fila 6: Capacidad de Personas * | Estado Operativo * -->
+                            <div class="form-row-two">
+                                <div class="form-group-custom">
+                                    <label for="field_capacidad_personas" class="form-label-custom">Capacidad de Personas <span class="req">*</span></label>
+                                    <input
+                                        type="number"
+                                        step="1"
+                                        min="1"
+                                        max="20"
+                                        id="field_capacidad_personas"
+                                        name="capacidad_personas"
+                                        class="form-control-custom"
+                                        placeholder="Ej: 3"
+                                        required
+                                        autocomplete="off"
+                                    >
+                                </div>
+                                <div class="form-group-custom">
                                     <label for="field_estado" class="form-label-custom">Estado Operativo <span class="req">*</span></label>
                                     <select id="field_estado" name="estado" class="form-control-custom" required>
                                         <option value="Disponible">● Disponible</option>
@@ -516,6 +573,19 @@
                                         <option value="Mantenimiento">● Mantenimiento</option>
                                     </select>
                                 </div>
+                            </div>
+
+                            <!-- Fila 7: Descripción -->
+                            <div class="form-group-custom">
+                                <label for="field_descripcion" class="form-label-custom">Descripción</label>
+                                <textarea
+                                    id="field_descripcion"
+                                    name="descripcion"
+                                    class="form-control-custom"
+                                    rows="2"
+                                    placeholder="Ingrese la descripción u observaciones técnicas del vehículo..."
+                                    style="resize: vertical; height: auto; min-height: 56px; line-height: 1.4; padding: 0.5rem 0.75rem;"
+                                ></textarea>
                             </div>
                         </div>
 

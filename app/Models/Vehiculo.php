@@ -31,6 +31,11 @@ class Vehiculo extends Model
         'tipo',
         'anio',
         'capacidad',
+        'capacidad_carga_tn',
+        'capacidad_combustible',
+        'capacidad_compactacion',
+        'capacidad_personas',
+        'descripcion',
         'estado',
     ];
 
@@ -43,7 +48,24 @@ class Vehiculo extends Model
         'color_nombre',
         'color_hex',
         'tipo_nombre',
+        'capacidad_combustible_formateada',
+        'capacidad_compactacion_formateada',
+        'capacidad_carga_tn_formateada',
     ];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'anio' => 'integer',
+            'capacidad_carga_tn' => 'decimal:2',
+            'capacidad_combustible' => 'decimal:2',
+            'capacidad_compactacion' => 'decimal:2',
+            'capacidad_personas' => 'integer',
+        ];
+    }
 
     protected static function booted(): void
     {
@@ -57,6 +79,9 @@ class Vehiculo extends Model
             }
             if (empty($vehiculo->estado)) {
                 $vehiculo->estado = 'Disponible';
+            }
+            if (empty($vehiculo->capacidad_personas)) {
+                $vehiculo->capacidad_personas = 3;
             }
         });
     }
@@ -157,6 +182,27 @@ class Vehiculo extends Model
 
                 return $clean.' m³';
             },
+        );
+    }
+
+    protected function capacidadCombustibleFormateada(): Attribute
+    {
+        return Attribute::make(
+            get: fn () => $this->capacidad_combustible !== null ? ((float) $this->capacidad_combustible).' L' : '—',
+        );
+    }
+
+    protected function capacidadCompactacionFormateada(): Attribute
+    {
+        return Attribute::make(
+            get: fn () => $this->capacidad_compactacion !== null ? ((float) $this->capacidad_compactacion).' Tn' : '—',
+        );
+    }
+
+    protected function capacidadCargaTnFormateada(): Attribute
+    {
+        return Attribute::make(
+            get: fn () => $this->capacidad_carga_tn !== null ? ((float) $this->capacidad_carga_tn).' Tn' : null,
         );
     }
 }

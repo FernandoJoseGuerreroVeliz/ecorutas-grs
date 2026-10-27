@@ -53,7 +53,7 @@ class ProgramacionController extends Controller
      */
     public function index(): View
     {
-        $grupos = GrupoPersonal::with(['zona:id,nombre', 'vehiculo:id,placa,modelo,capacidad', 'conductor', 'ayudantes'])
+        $grupos = GrupoPersonal::with(['zona:id,nombre', 'vehiculo:id,placa,modelo,capacidad,capacidad_personas', 'conductor', 'ayudantes'])
             ->orderBy('nombre')
             ->get()
             ->map(fn (GrupoPersonal $g) => [
@@ -65,7 +65,7 @@ class ProgramacionController extends Controller
                 'zona_label' => $g->zona->nombre ?? '',
                 'vehiculo_id' => $g->vehiculo_id,
                 'vehiculo_label' => trim(($g->vehiculo->placa ?? '').' - '.($g->vehiculo->modelo ?? ''), ' -'),
-                'vehiculo_capacidad' => $g->vehiculo->capacidad ?? 3,
+                'vehiculo_capacidad' => $g->vehiculo->capacidad_personas ?? 3,
                 'dias' => $g->dias,
                 'conductor_id' => $g->conductor_id,
                 'conductor_label' => $g->conductor->nombre_completo ?? '',
@@ -74,12 +74,12 @@ class ProgramacionController extends Controller
 
         $vehiculos = Vehiculo::where('estado', '!=', 'Mantenimiento')
             ->orderBy('placa')
-            ->get(['id', 'placa', 'modelo', 'capacidad'])
+            ->get(['id', 'placa', 'modelo', 'capacidad', 'capacidad_personas'])
             ->map(fn (Vehiculo $v) => [
                 'id' => $v->id,
                 'placa' => $v->placa,
                 'modelo' => $v->modelo ?? '',
-                'capacidad' => $v->capacidad ?? 3,
+                'capacidad' => $v->capacidad_personas ?? 3,
                 'label' => trim(($v->placa ?? '').' - '.($v->modelo ?? ''), ' -'),
             ]);
 
@@ -331,7 +331,7 @@ class ProgramacionController extends Controller
     {
         $programacion->load([
             'zona:id,codigo,nombre',
-            'vehiculo:id,placa,modelo,capacidad',
+            'vehiculo:id,placa,modelo,capacidad,capacidad_personas',
             'conductor:id,nombres,apellidos,dni',
             'ayudantes:id,nombres,apellidos,dni',
             'detalles' => function ($query) {
@@ -1230,7 +1230,7 @@ class ProgramacionController extends Controller
             ? ($request->input('feriados_omitir') ?? [])
             : $request->input('feriados_omitir');
 
-        foreach (GrupoPersonal::with(['ayudantes:id', 'vehiculo:id,capacidad'])->whereIn('id', $datos['grupos'])->orderBy('nombre')->get() as $grupo) {
+        foreach (GrupoPersonal::with(['ayudantes:id', 'vehiculo:id,capacidad,capacidad_personas'])->whereIn('id', $datos['grupos'])->orderBy('nombre')->get() as $grupo) {
             $conductorId = (int) ($request->input("tripulacion.{$grupo->id}.conductor_id") ?: $grupo->conductor_id);
             $ayudantesInput = $request->input("tripulacion.{$grupo->id}.ayudantes");
             $ayudantesIds = is_array($ayudantesInput)

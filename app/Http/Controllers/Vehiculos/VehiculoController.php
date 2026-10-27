@@ -142,6 +142,14 @@ class VehiculoController extends Controller
             $request->merge(['codigo' => strtoupper(trim((string) $request->codigo))]);
         }
 
+        foreach (['capacidad_carga_tn', 'capacidad_combustible', 'capacidad_compactacion'] as $campo) {
+            if ($request->filled($campo)) {
+                $val = str_replace(',', '.', trim((string) $request->input($campo)));
+                $val = trim(str_ireplace(['l', 'tn', 't', 'm3', 'm³'], '', $val));
+                $request->merge([$campo => $val]);
+            }
+        }
+
         $validated = $request->validate([
             'codigo' => ['nullable', 'string', 'max:50', 'unique:vehiculos,codigo'],
             'placa' => [
@@ -158,6 +166,11 @@ class VehiculoController extends Controller
             'tipo' => ['nullable', 'string', 'max:100'],
             'anio' => ['nullable', 'integer', 'min:1950', 'max:'.date('Y')],
             'capacidad' => ['required', 'string', 'max:50'],
+            'capacidad_carga_tn' => ['nullable', 'numeric', 'min:0', 'max:99999'],
+            'capacidad_combustible' => ['nullable', 'numeric', 'min:0', 'max:9999'],
+            'capacidad_compactacion' => ['nullable', 'numeric', 'min:0', 'max:9999'],
+            'capacidad_personas' => ['nullable', 'integer', 'min:1', 'max:20'],
+            'descripcion' => ['nullable', 'string', 'max:1000'],
             'estado' => ['required', 'string', 'in:Disponible,En recorrido,Mantenimiento'],
             'imagenes' => ['nullable', 'array'],
             'imagenes.*' => ['file', 'mimes:jpeg,png,jpg,webp', 'max:5120'],
@@ -171,6 +184,11 @@ class VehiculoController extends Controller
             'placa.unique' => 'La placa ingresada ya se encuentra registrada en otro vehículo.',
             'anio.max' => 'El año de fabricación no puede ser mayor al año actual ('.date('Y').').',
             'anio.min' => 'El año de fabricación debe ser a partir de 1950.',
+            'capacidad.required' => 'La capacidad de carga (m³) es obligatoria.',
+            'capacidad_combustible.numeric' => 'La capacidad de combustible debe ser un valor numérico.',
+            'capacidad_compactacion.numeric' => 'La capacidad de compactación debe ser un valor numérico.',
+            'capacidad_personas.integer' => 'La capacidad de personas debe ser un número entero.',
+            'capacidad_personas.min' => 'La capacidad de personas debe ser al menos 1.',
         ]);
 
         if (! empty($validated['modelo_id'])) {
@@ -200,6 +218,10 @@ class VehiculoController extends Controller
                 $validated['capacidad'] = $cleanCapacidad.' m³';
             }
         }
+
+        $validated['capacidad_combustible'] = $validated['capacidad_combustible'] ?? 60.00;
+        $validated['capacidad_compactacion'] = $validated['capacidad_compactacion'] ?? 8.00;
+        $validated['capacidad_personas'] = $validated['capacidad_personas'] ?? 3;
 
         $vehiculo = Vehiculo::create($validated);
 
@@ -280,6 +302,11 @@ class VehiculoController extends Controller
                 'tipo' => $vehiculo->tipo_nombre,
                 'anio' => $vehiculo->anio,
                 'capacidad' => $vehiculo->capacidad_numero ?: $vehiculo->capacidad,
+                'capacidad_carga_tn' => $vehiculo->capacidad_carga_tn !== null ? (float) $vehiculo->capacidad_carga_tn : null,
+                'capacidad_combustible' => $vehiculo->capacidad_combustible !== null ? (float) $vehiculo->capacidad_combustible : null,
+                'capacidad_compactacion' => $vehiculo->capacidad_compactacion !== null ? (float) $vehiculo->capacidad_compactacion : null,
+                'capacidad_personas' => $vehiculo->capacidad_personas ?? 3,
+                'descripcion' => $vehiculo->descripcion,
                 'estado' => $vehiculo->estado,
                 'imagen_url' => $vehiculo->imagen_url,
                 'imagenes' => $vehiculo->imagenes->map(fn ($img) => [
@@ -301,6 +328,14 @@ class VehiculoController extends Controller
             $request->merge(['codigo' => strtoupper(trim((string) $request->codigo))]);
         }
 
+        foreach (['capacidad_carga_tn', 'capacidad_combustible', 'capacidad_compactacion'] as $campo) {
+            if ($request->filled($campo)) {
+                $val = str_replace(',', '.', trim((string) $request->input($campo)));
+                $val = trim(str_ireplace(['l', 'tn', 't', 'm3', 'm³'], '', $val));
+                $request->merge([$campo => $val]);
+            }
+        }
+
         $validated = $request->validate([
             'codigo' => ['nullable', 'string', 'max:50', 'unique:vehiculos,codigo,'.$vehiculo->id],
             'placa' => [
@@ -317,6 +352,11 @@ class VehiculoController extends Controller
             'tipo' => ['nullable', 'string', 'max:100'],
             'anio' => ['nullable', 'integer', 'min:1950', 'max:'.date('Y')],
             'capacidad' => ['required', 'string', 'max:50'],
+            'capacidad_carga_tn' => ['nullable', 'numeric', 'min:0', 'max:99999'],
+            'capacidad_combustible' => ['nullable', 'numeric', 'min:0', 'max:9999'],
+            'capacidad_compactacion' => ['nullable', 'numeric', 'min:0', 'max:9999'],
+            'capacidad_personas' => ['nullable', 'integer', 'min:1', 'max:20'],
+            'descripcion' => ['nullable', 'string', 'max:1000'],
             'estado' => ['required', 'string', 'in:Disponible,En recorrido,Mantenimiento'],
             'imagenes' => ['nullable', 'array'],
             'imagenes.*' => ['file', 'mimes:jpeg,png,jpg,webp', 'max:5120'],
@@ -333,6 +373,11 @@ class VehiculoController extends Controller
             'placa.unique' => 'La placa ingresada ya se encuentra registrada en otro vehículo.',
             'anio.max' => 'El año de fabricación no puede ser mayor al año actual ('.date('Y').').',
             'anio.min' => 'El año de fabricación debe ser a partir de 1950.',
+            'capacidad.required' => 'La capacidad de carga (m³) es obligatoria.',
+            'capacidad_combustible.numeric' => 'La capacidad de combustible debe ser un valor numérico.',
+            'capacidad_compactacion.numeric' => 'La capacidad de compactación debe ser un valor numérico.',
+            'capacidad_personas.integer' => 'La capacidad de personas debe ser un número entero.',
+            'capacidad_personas.min' => 'La capacidad de personas debe ser al menos 1.',
         ]);
 
         if (! empty($validated['modelo_id'])) {
@@ -361,6 +406,16 @@ class VehiculoController extends Controller
             if (is_numeric($cleanCapacidad)) {
                 $validated['capacidad'] = $cleanCapacidad.' m³';
             }
+        }
+
+        if (! array_key_exists('capacidad_combustible', $validated) || $validated['capacidad_combustible'] === null) {
+            $validated['capacidad_combustible'] = $vehiculo->capacidad_combustible ?? 60.00;
+        }
+        if (! array_key_exists('capacidad_compactacion', $validated) || $validated['capacidad_compactacion'] === null) {
+            $validated['capacidad_compactacion'] = $vehiculo->capacidad_compactacion ?? 8.00;
+        }
+        if (! array_key_exists('capacidad_personas', $validated) || $validated['capacidad_personas'] === null) {
+            $validated['capacidad_personas'] = $vehiculo->capacidad_personas ?? 3;
         }
 
         $vehiculo->update($validated);

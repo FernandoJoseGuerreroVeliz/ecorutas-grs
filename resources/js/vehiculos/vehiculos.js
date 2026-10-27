@@ -76,6 +76,11 @@ document.addEventListener('DOMContentLoaded', function () {
     const inputTipo = document.getElementById('field_tipo');
     const inputAnio = document.getElementById('field_anio');
     const inputCapacidad = document.getElementById('field_capacidad');
+    const inputCapacidadCargaTn = document.getElementById('field_capacidad_carga_tn');
+    const inputCapacidadCombustible = document.getElementById('field_capacidad_combustible');
+    const inputCapacidadCompactacion = document.getElementById('field_capacidad_compactacion');
+    const inputCapacidadPersonas = document.getElementById('field_capacidad_personas');
+    const inputDescripcion = document.getElementById('field_descripcion');
     const selectEstado = document.getElementById('field_estado');
     const inputSetPrincipalId = document.getElementById('field_set_principal_imagen_id');
 
@@ -510,6 +515,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (inputId) inputId.value = '';
         if (selectTipoId) selectTipoId.value = '';
+        if (inputCapacidad) inputCapacidad.value = '';
+        if (inputCapacidadCargaTn) inputCapacidadCargaTn.value = '';
+        if (inputCapacidadCombustible) inputCapacidadCombustible.value = '60';
+        if (inputCapacidadCompactacion) inputCapacidadCompactacion.value = '180';
+        if (inputCapacidadPersonas) inputCapacidadPersonas.value = '3';
+        if (inputDescripcion) inputDescripcion.value = '';
         if (inputSetPrincipalId) inputSetPrincipalId.value = '';
         if (inputPrincipalIndex) inputPrincipalIndex.value = '0';
         if (inputPrincipalName) inputPrincipalName.value = '';
@@ -668,6 +679,11 @@ document.addEventListener('DOMContentLoaded', function () {
             if (inputTipo) inputTipo.value = v.tipo || '';
             if (inputAnio) inputAnio.value = v.anio || '';
             if (inputCapacidad) inputCapacidad.value = v.capacidad || '';
+            if (inputCapacidadCargaTn) inputCapacidadCargaTn.value = (v.capacidad_carga_tn !== null && v.capacidad_carga_tn !== undefined) ? v.capacidad_carga_tn : '';
+            if (inputCapacidadCombustible) inputCapacidadCombustible.value = (v.capacidad_combustible !== null && v.capacidad_combustible !== undefined) ? v.capacidad_combustible : 60;
+            if (inputCapacidadCompactacion) inputCapacidadCompactacion.value = (v.capacidad_compactacion !== null && v.capacidad_compactacion !== undefined) ? v.capacidad_compactacion : 180;
+            if (inputCapacidadPersonas) inputCapacidadPersonas.value = (v.capacidad_personas !== null && v.capacidad_personas !== undefined) ? v.capacidad_personas : 3;
+            if (inputDescripcion) inputDescripcion.value = v.descripcion || '';
             if (inputSetPrincipalId) inputSetPrincipalId.value = '';
             if (inputPrincipalIndex) inputPrincipalIndex.value = '0';
             if (inputPrincipalName) inputPrincipalName.value = '';

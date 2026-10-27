@@ -11,9 +11,11 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('programacion_detalle_cambios', function (Blueprint $table) {
-            $table->string('origen', 20)->default('individual')->after('tipo');
-        });
+        if (! Schema::hasColumn('programacion_detalle_cambios', 'origen')) {
+            Schema::table('programacion_detalle_cambios', function (Blueprint $table) {
+                $table->string('origen', 20)->default('individual')->after('tipo');
+            });
+        }
     }
 
     /**
@@ -21,8 +23,10 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('programacion_detalle_cambios', function (Blueprint $table) {
-            $table->dropColumn('origen');
-        });
+        if (Schema::hasColumn('programacion_detalle_cambios', 'origen')) {
+            Schema::table('programacion_detalle_cambios', function (Blueprint $table) {
+                $table->dropColumn('origen');
+            });
+        }
     }
 };

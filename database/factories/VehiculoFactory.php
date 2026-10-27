@@ -27,6 +27,11 @@ class VehiculoFactory extends Factory
             'tipo' => 'Compactador de Residuos 15m³',
             'anio' => $this->faker->numberBetween(2020, 2024),
             'capacidad' => $this->faker->randomElement(['10 m³', '12 m³', '15 m³']),
+            'capacidad_carga_tn' => $this->faker->randomElement([8.5, 10.0, 12.0]),
+            'capacidad_combustible' => $this->faker->randomElement([60.0, 80.0, 100.0]),
+            'capacidad_compactacion' => $this->faker->randomElement([8.0, 180.0]),
+            'capacidad_personas' => $this->faker->randomElement([2, 3, 4]),
+            'descripcion' => $this->faker->sentence(),
             'color' => $this->faker->randomElement(['Verde Ecológico', 'Amarillo Reciclaje', 'Verde Institucional']),
             'estado' => $this->faker->randomElement(['Disponible', 'En recorrido', 'Mantenimiento']),
         ];

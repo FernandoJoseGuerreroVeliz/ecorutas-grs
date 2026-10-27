@@ -56,6 +56,11 @@ return new class extends Migration
             $table->string('tipo')->nullable()->default('Compactador de Residuos');
             $table->unsignedSmallInteger('anio')->nullable()->default(2024);
             $table->string('capacidad');
+            $table->decimal('capacidad_carga_tn', 8, 2)->nullable();
+            $table->decimal('capacidad_combustible', 8, 2)->nullable()->default(60.00);
+            $table->decimal('capacidad_compactacion', 8, 2)->nullable()->default(8.00);
+            $table->unsignedSmallInteger('capacidad_personas')->default(3);
+            $table->text('descripcion')->nullable();
             $table->string('estado')->default('Disponible');
             $table->timestamps();
         });

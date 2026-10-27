@@ -30,6 +30,18 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
             .prog-form-row { grid-template-columns: 1fr; }
         }
 
+        .modal-desglose-grid {
+            display: grid;
+            grid-template-columns: 380px 1fr;
+            gap: 1.25rem;
+            align-items: start;
+        }
+        @media (max-width: 991px) {
+            .modal-desglose-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
         /* ---------- Datos que trae el grupo ---------- */
         .prog-grupo-info {
             display: grid;
@@ -1527,7 +1539,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
 
     <!-- Modal Ver Desglose de Programación en Lote -->
     <div class="modal-overlay" id="modalDetalleLote" role="dialog" aria-modal="true" aria-labelledby="modalDetalleLoteTitle">
-        <div class="modal-dialog-large" style="max-width: 900px; width: 95%;">
+        <div class="modal-dialog-large" style="max-width: 1240px; width: 96%;">
             <div class="modal-header-styled">
                 <div class="modal-header-info">
                     <div class="modal-header-icon" style="background: #e0f2fe; color: #0369a1;"><i class="fa-solid fa-layer-group"></i></div>
@@ -1541,108 +1553,122 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
                 </button>
             </div>
 
-            <div class="modal-body-scroll" style="display: flex; flex-direction: column; gap: 1rem;">
-                <!-- Tarjeta: Datos Generales de la Programación -->
-                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1rem;">
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.85rem; font-size: 0.84rem;">
-                        <div>
-                            <span style="display: block; color: #64748b; font-size: 0.75rem; font-weight: 700; text-transform: uppercase;">Código / Estado</span>
-                            <div style="display: flex; align-items: center; gap: 0.4rem; margin-top: 0.15rem;">
-                                <strong style="color: #0f172a; font-size: 0.95rem;" id="detLoteCodigo">—</strong>
-                                <span id="detLoteEstadoBadge"></span>
+            <div class="modal-body-scroll" style="overflow-y: auto;">
+                <div class="modal-desglose-grid">
+                    <!-- Columna Izquierda: Datos generales del lote y métricas -->
+                    <div style="display: flex; flex-direction: column; gap: 1rem;">
+                        <!-- Tarjeta de Metadatos Generales -->
+                        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1rem;">
+                            <div style="display: flex; flex-direction: column; gap: 0.8rem; font-size: 0.84rem;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding-bottom: 0.65rem;">
+                                    <div>
+                                        <span style="display: block; color: #64748b; font-size: 0.72rem; font-weight: 700; text-transform: uppercase;">Código</span>
+                                        <strong style="color: #0f172a; font-size: 1.05rem;" id="detLoteCodigo">—</strong>
+                                    </div>
+                                    <span id="detLoteEstadoBadge"></span>
+                                </div>
+
+                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                                    <div>
+                                        <span style="display: block; color: #64748b; font-size: 0.72rem; font-weight: 700; text-transform: uppercase;">Grupo</span>
+                                        <strong style="color: #0f172a; font-size: 0.88rem;" id="detLoteGrupo">—</strong>
+                                    </div>
+                                    <div>
+                                        <span style="display: block; color: #64748b; font-size: 0.72rem; font-weight: 700; text-transform: uppercase;">Turno</span>
+                                        <span style="color: #334155; font-size: 0.85rem;" id="detLoteTurno">—</span>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <span style="display: block; color: #64748b; font-size: 0.72rem; font-weight: 700; text-transform: uppercase;">Periodo</span>
+                                    <span style="color: #334155; font-size: 0.85rem;" id="detLotePeriodo">—</span>
+                                </div>
+
+                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                                    <div>
+                                        <span style="display: block; color: #64748b; font-size: 0.72rem; font-weight: 700; text-transform: uppercase;">Zona</span>
+                                        <span style="color: #334155; font-size: 0.85rem;" id="detLoteZona">—</span>
+                                    </div>
+                                    <div>
+                                        <span style="display: block; color: #64748b; font-size: 0.72rem; font-weight: 700; text-transform: uppercase;">Vehículo</span>
+                                        <span style="color: #334155; font-size: 0.85rem;" id="detLoteVehiculo">—</span>
+                                    </div>
+                                </div>
+
+                                <div style="padding-top: 0.65rem; border-top: 1px dashed #cbd5e1;">
+                                    <span style="display: block; color: #64748b; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; margin-bottom: 0.25rem;">Conductor Base</span>
+                                    <div style="display: flex; align-items: center; gap: 0.4rem; color: #1e293b; font-size: 0.85rem;">
+                                        <i class="fa-solid fa-id-card" style="color: #0284c7;"></i>
+                                        <span id="detLoteConductor">—</span>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <span style="display: block; color: #64748b; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; margin-bottom: 0.25rem;">Ayudantes Base</span>
+                                    <div id="detLoteAyudantes" style="display: flex; flex-wrap: wrap; gap: 0.35rem;">—</div>
+                                </div>
+
+                                <div style="padding-top: 0.5rem; border-top: 1px dashed #cbd5e1;">
+                                    <span style="display: block; color: #64748b; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; margin-bottom: 0.3rem;">Días Semanales Programados</span>
+                                    <div id="detLoteDiasChips" style="display: flex; flex-wrap: wrap; gap: 0.3rem;"></div>
+                                </div>
                             </div>
                         </div>
-                        <div>
-                            <span style="display: block; color: #64748b; font-size: 0.75rem; font-weight: 700; text-transform: uppercase;">Grupo de Personal</span>
-                            <strong style="color: #0f172a;" id="detLoteGrupo">—</strong>
-                        </div>
-                        <div>
-                            <span style="display: block; color: #64748b; font-size: 0.75rem; font-weight: 700; text-transform: uppercase;">Periodo</span>
-                            <span style="color: #334155;" id="detLotePeriodo">—</span>
-                        </div>
-                        <div>
-                            <span style="display: block; color: #64748b; font-size: 0.75rem; font-weight: 700; text-transform: uppercase;">Turno Operativo</span>
-                            <span style="color: #334155;" id="detLoteTurno">—</span>
-                        </div>
-                        <div>
-                            <span style="display: block; color: #64748b; font-size: 0.75rem; font-weight: 700; text-transform: uppercase;">Zona Asignada</span>
-                            <span style="color: #334155;" id="detLoteZona">—</span>
-                        </div>
-                        <div>
-                            <span style="display: block; color: #64748b; font-size: 0.75rem; font-weight: 700; text-transform: uppercase;">Vehículo</span>
-                            <span style="color: #334155;" id="detLoteVehiculo">—</span>
-                        </div>
-                    </div>
 
-                    <!-- Fila Cuadrilla / Tripulación Base -->
-                    <div style="margin-top: 0.85rem; padding-top: 0.75rem; border-top: 1px dashed #cbd5e1; display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; font-size: 0.84rem;">
-                        <div>
-                            <span style="display: block; color: #64748b; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; margin-bottom: 0.2rem;">Conductor Base</span>
-                            <div style="display: flex; align-items: center; gap: 0.4rem; color: #1e293b;">
-                                <i class="fa-solid fa-id-card" style="color: #0284c7;"></i>
-                                <span id="detLoteConductor">—</span>
+                        <!-- Tarjeta de Resumen de Métricas -->
+                        <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 0.85rem;">
+                            <span style="display: block; color: #475569; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; margin-bottom: 0.6rem; letter-spacing: 0.5px;">
+                                <i class="fa-solid fa-chart-simple" style="color: #6B8F47; margin-right: 0.3rem;"></i>Resumen de Fechas
+                            </span>
+                            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.55rem;">
+                                <div style="grid-column: span 2; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.5rem 0.75rem; display: flex; justify-content: space-between; align-items: center;">
+                                    <span style="font-size: 0.78rem; color: #475569; font-weight: 700;">Total de Días</span>
+                                    <span style="font-size: 1.15rem; font-weight: 800; color: #0f172a;" id="detLoteCountTotal">0</span>
+                                </div>
+                                <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 0.5rem 0.65rem; text-align: center;">
+                                    <span style="font-size: 0.7rem; color: #166534; font-weight: 700; text-transform: uppercase; display: block;">Programados</span>
+                                    <span style="font-size: 1.15rem; font-weight: 800; color: #15803d;" id="detLoteCountProgramados">0</span>
+                                </div>
+                                <div style="background: #fefce8; border: 1px solid #fef08a; border-radius: 8px; padding: 0.5rem 0.65rem; text-align: center;">
+                                    <span style="font-size: 0.7rem; color: #854d0e; font-weight: 700; text-transform: uppercase; display: block;">Reprogramados</span>
+                                    <span style="font-size: 1.15rem; font-weight: 800; color: #a16207;" id="detLoteCountReprogramados">0</span>
+                                </div>
+                                <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 0.5rem 0.65rem; text-align: center;">
+                                    <span style="font-size: 0.7rem; color: #1e40af; font-weight: 700; text-transform: uppercase; display: block;">Finalizados</span>
+                                    <span style="font-size: 1.15rem; font-weight: 800; color: #2563eb;" id="detLoteCountFinalizados">0</span>
+                                </div>
+                                <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 0.5rem 0.65rem; text-align: center;">
+                                    <span style="font-size: 0.7rem; color: #991b1b; font-weight: 700; text-transform: uppercase; display: block;">Cancelados</span>
+                                    <span style="font-size: 1.15rem; font-weight: 800; color: #dc2626;" id="detLoteCountCancelados">0</span>
+                                </div>
                             </div>
                         </div>
-                        <div>
-                            <span style="display: block; color: #64748b; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; margin-bottom: 0.2rem;">Ayudantes Base</span>
-                            <div id="detLoteAyudantes" style="display: flex; flex-wrap: wrap; gap: 0.35rem;">—</div>
+                    </div>
+
+                    <!-- Columna Derecha: Tabla con el desglose de días programados -->
+                    <div style="border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; background: #ffffff; display: flex; flex-direction: column;">
+                        <div style="background: #f1f5f9; padding: 0.65rem 1rem; font-weight: 700; font-size: 0.88rem; color: #334155; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0;">
+                            <span><i class="fa-solid fa-calendar-days" style="color: #6B8F47; margin-right: 0.4rem;"></i>Días Programados del Lote</span>
+                            <small style="color: #64748b; font-weight: 600; font-size: 0.8rem;" id="detLoteTotalRowsLabel">—</small>
                         </div>
-                    </div>
-
-                    <!-- Días Semanales -->
-                    <div style="margin-top: 0.6rem; display: flex; align-items: center; gap: 0.5rem; font-size: 0.82rem;">
-                        <span style="color: #64748b; font-weight: 700; font-size: 0.75rem; text-transform: uppercase;">Días Semanales:</span>
-                        <div id="detLoteDiasChips" style="display: flex; flex-wrap: wrap; gap: 0.3rem;"></div>
-                    </div>
-                </div>
-
-                <!-- Resumen de Métricas de Días -->
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.65rem;">
-                    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0.65rem 0.85rem; text-align: center;">
-                        <span style="font-size: 0.72rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Total Fechas</span>
-                        <div style="font-size: 1.25rem; font-weight: 800; color: #0f172a;" id="detLoteCountTotal">0</div>
-                    </div>
-                    <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 0.65rem 0.85rem; text-align: center;">
-                        <span style="font-size: 0.72rem; color: #166534; font-weight: 700; text-transform: uppercase;">Programados</span>
-                        <div style="font-size: 1.25rem; font-weight: 800; color: #15803d;" id="detLoteCountProgramados">0</div>
-                    </div>
-                    <div style="background: #fefce8; border: 1px solid #fef08a; border-radius: 10px; padding: 0.65rem 0.85rem; text-align: center;">
-                        <span style="font-size: 0.72rem; color: #854d0e; font-weight: 700; text-transform: uppercase;">Reprogramados</span>
-                        <div style="font-size: 1.25rem; font-weight: 800; color: #a16207;" id="detLoteCountReprogramados">0</div>
-                    </div>
-                    <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 0.65rem 0.85rem; text-align: center;">
-                        <span style="font-size: 0.72rem; color: #1e40af; font-weight: 700; text-transform: uppercase;">Finalizados</span>
-                        <div style="font-size: 1.25rem; font-weight: 800; color: #2563eb;" id="detLoteCountFinalizados">0</div>
-                    </div>
-                    <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; padding: 0.65rem 0.85rem; text-align: center;">
-                        <span style="font-size: 0.72rem; color: #991b1b; font-weight: 700; text-transform: uppercase;">Cancelados</span>
-                        <div style="font-size: 1.25rem; font-weight: 800; color: #dc2626;" id="detLoteCountCancelados">0</div>
-                    </div>
-                </div>
-
-                <!-- Tabla de Días Programados Generados -->
-                <div style="border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; background: #ffffff;">
-                    <div style="background: #f1f5f9; padding: 0.55rem 0.9rem; font-weight: 700; font-size: 0.85rem; color: #334155; display: flex; justify-content: space-between; align-items: center;">
-                        <span><i class="fa-solid fa-calendar-days" style="color: #6B8F47; margin-right: 0.4rem;"></i>Días Programados del Lote</span>
-                        <small style="color: #64748b; font-weight: 500;" id="detLoteTotalRowsLabel">—</small>
-                    </div>
-                    <div style="max-height: 280px; overflow-y: auto;">
-                        <table style="width: 100%; border-collapse: collapse; font-size: 0.82rem;" id="tablaDetallesLote">
-                            <thead>
-                                <tr style="background: #f8fafc; border-bottom: 1px solid #e2e8f0; color: #475569; position: sticky; top: 0; z-index: 1;">
-                                    <th style="padding: 0.5rem 0.75rem; text-align: left;">Fecha</th>
-                                    <th style="padding: 0.5rem 0.75rem; text-align: left;">Turno</th>
-                                    <th style="padding: 0.5rem 0.75rem; text-align: left;">Vehículo</th>
-                                    <th style="padding: 0.5rem 0.75rem; text-align: left;">Conductor</th>
-                                    <th style="padding: 0.5rem 0.75rem; text-align: left;">Ayudantes</th>
-                                    <th style="padding: 0.5rem 0.75rem; text-align: center;">Estado</th>
-                                    <th style="padding: 0.5rem 0.75rem; text-align: center;">Cambios</th>
-                                </tr>
-                            </thead>
-                            <tbody id="tbodyDetallesLote">
-                                <tr><td colspan="7" style="text-align: center; color: #64748b; padding: 1.5rem;">Cargando detalles...</td></tr>
-                            </tbody>
-                        </table>
+                        <div style="max-height: 520px; overflow-y: auto;">
+                            <table style="width: 100%; border-collapse: collapse; font-size: 0.82rem;" id="tablaDetallesLote">
+                                <thead>
+                                    <tr style="background: #f8fafc; border-bottom: 1px solid #e2e8f0; color: #475569; position: sticky; top: 0; z-index: 2;">
+                                        <th style="padding: 0.6rem 0.75rem; text-align: left;">Fecha</th>
+                                        <th style="padding: 0.6rem 0.75rem; text-align: left;">Turno</th>
+                                        <th style="padding: 0.6rem 0.75rem; text-align: left;">Vehículo</th>
+                                        <th style="padding: 0.6rem 0.75rem; text-align: left;">Conductor</th>
+                                        <th style="padding: 0.6rem 0.75rem; text-align: left;">Ayudantes</th>
+                                        <th style="padding: 0.6rem 0.75rem; text-align: center;">Estado</th>
+                                        <th style="padding: 0.6rem 0.75rem; text-align: center;">Cambios</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbodyDetallesLote">
+                                    <tr><td colspan="7" style="text-align: center; color: #64748b; padding: 2rem;">Cargando detalles...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 </div>
             </div>
