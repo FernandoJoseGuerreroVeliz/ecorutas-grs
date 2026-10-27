@@ -435,6 +435,41 @@ class ProgramacionControllerTest extends TestCase
         $this->assertDatabaseCount('programacion_historial', 2);
     }
 
+    public function test_masiva_validar_accepts_tripulacion_with_empty_strings_and_nulls(): void
+    {
+        $grupo = $this->crearGrupo('Grupo Test');
+
+        $payload = [
+            'fecha_inicio' => $this->lunes->format('Y-m-d'),
+            'fecha_fin' => $this->lunes->copy()->addDays(6)->format('Y-m-d'),
+            'grupos' => [$grupo->id],
+            'tripulacion' => [
+                $grupo->id => [
+                    'conductor_id' => '',
+                    'ayudantes' => ['', ''],
+                ],
+            ],
+            'control_feriados' => '1',
+            'feriados_omitir' => [],
+        ];
+
+        $response = $this->actingAs($this->usuario)
+            ->postJson(route('programacion.masiva.validar'), $payload);
+
+        $response->assertOk();
+    }
+
+    public function test_masiva_get_routes_redirect_to_programacion_index(): void
+    {
+        $this->actingAs($this->usuario)
+            ->get('/programacion/masiva/validar')
+            ->assertRedirect(route('programacion.index'));
+
+        $this->actingAs($this->usuario)
+            ->get('/programacion/masiva')
+            ->assertRedirect(route('programacion.index'));
+    }
+
     public function test_validar_reports_contract_errors_and_suggests_replacement(): void
     {
         $grupo = $this->crearGrupo();

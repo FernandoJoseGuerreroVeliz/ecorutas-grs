@@ -22,7 +22,9 @@ Route::prefix('programacion')->name('programacion.')->group(function () {
     Route::get('/data', [ProgramacionController::class, 'datatable'])->name('data');
     Route::get('/feriados-rango', [ProgramacionController::class, 'feriadosEnRango'])->name('feriados-rango');
     Route::post('/validar', [ProgramacionController::class, 'validar'])->name('validar');
+    Route::get('/masiva/validar', fn () => redirect()->route('programacion.index'));
     Route::post('/masiva/validar', [ProgramacionController::class, 'validarMasiva'])->name('masiva.validar');
+    Route::get('/masiva', fn () => redirect()->route('programacion.index'));
     Route::post('/masiva', [ProgramacionController::class, 'storeMasiva'])->name('masiva.store');
     Route::post('/', [ProgramacionController::class, 'store'])->name('store');
 

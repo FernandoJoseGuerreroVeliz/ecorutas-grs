@@ -920,6 +920,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
             <form id="formProgramacionMasiva" style="display: flex; flex-direction: column; flex: 1; overflow: hidden;" novalidate>
                 @csrf
                 <input type="hidden" id="masiva_programacion_id" name="programacion_id">
+                <input type="hidden" name="control_feriados" value="1">
 
                 <div class="modal-body-scroll" style="display: flex; flex-direction: column; gap: 1rem; padding: 1.25rem;">
                     <!-- Barra Superior: Fechas y Botón Validar Disponibilidad -->
@@ -2013,6 +2014,13 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         $('#btnSaveProgramacionMasiva').prop('disabled', true);
     });
 
+    $(document).on('change', '.masiva-feriado-check', function () {
+        const total = $('.masiva-feriado-check').length;
+        const checked = $('.masiva-feriado-check:checked').length;
+        $('#masiva_desactivar_todos_feriados').prop('checked', total > 0 && total === checked);
+        $('#btnSaveProgramacionMasiva').prop('disabled', true);
+    });
+
     function verificarFeriadosMasiva() {
         const inicio = $('#masiva_fecha_inicio').val();
         const fin = $('#masiva_fecha_fin').val();
@@ -2026,7 +2034,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
             }
             $box.html(res.feriados.map((f) => `
                 <label class="feriado-chip" style="cursor: pointer; user-select: none;">
-                    <input type="checkbox" class="masiva-feriado-check" value="${escapeHtml(f.fecha_iso)}" checked>
+                    <input type="checkbox" class="masiva-feriado-check" name="feriados_omitir[]" value="${escapeHtml(f.fecha_iso)}" checked>
                     <i class="fa-solid fa-calendar-xmark" style="color: #ef4444;"></i>
                     <span>${escapeHtml(f.fecha)}: ${escapeHtml(f.descripcion)}</span>
                 </label>
@@ -2072,7 +2080,10 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
             },
             error: function (xhr) {
                 if (xhr.status === 422) {
-                    mostrarErroresCampos((xhr.responseJSON && xhr.responseJSON.errors) || {}, 'err_masiva_');
+                    const errors = (xhr.responseJSON && xhr.responseJSON.errors) || {};
+                    mostrarErroresCampos(errors, 'err_masiva_');
+                    const firstMsg = Object.values(errors).flat()[0] || xhr.responseJSON?.message || 'Por favor revise los campos del formulario.';
+                    Swal.fire('Validación incompleta', firstMsg, 'warning');
                 } else {
                     Swal.fire('Error', 'No se pudo validar la disponibilidad masiva.', 'error');
                 }
@@ -2196,7 +2207,9 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
             },
             error: function (xhr) {
                 const json = xhr.responseJSON || {};
-                Swal.fire('Atención', json.message || 'Ocurrió un error al guardar la programación masiva.', 'warning');
+                const errors = json.errors || {};
+                const firstMsg = Object.values(errors).flat()[0] || json.message || 'Ocurrió un error al guardar la programación masiva.';
+                Swal.fire('Atención', firstMsg, 'warning');
             },
             complete: function () {
                 $btn.prop('disabled', false).html(originalHtml);

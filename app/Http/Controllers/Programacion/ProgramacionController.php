@@ -1119,15 +1119,18 @@ class ProgramacionController extends Controller
      */
     private function evaluarMasiva(Request $request): array
     {
+        $esNueva = ! $request->filled('programacion_id');
+
         $datos = $request->validate([
-            ...$this->reglasFechas(true),
+            ...$this->reglasFechas($esNueva),
             'grupos' => ['required', 'array', 'min:1'],
             'grupos.*' => ['integer', 'distinct', 'exists:grupos_personal,id'],
             'tripulacion' => ['nullable', 'array'],
-            'tripulacion.*.conductor_id' => ['nullable', 'exists:personals,id'],
+            'tripulacion.*.conductor_id' => ['nullable', 'integer', 'exists:personals,id'],
             'tripulacion.*.ayudantes' => ['nullable', 'array'],
-            'tripulacion.*.ayudantes.*' => ['integer', 'exists:personals,id'],
+            'tripulacion.*.ayudantes.*' => ['nullable', 'integer', 'exists:personals,id'],
             'incluir_feriados' => ['nullable', 'boolean'],
+            'control_feriados' => ['nullable'],
             'feriados_omitir' => ['nullable', 'array'],
             'feriados_omitir.*' => ['string'],
         ], $this->mensajes());
@@ -1135,7 +1138,9 @@ class ProgramacionController extends Controller
         $resultados = [];
         $pendientes = [];
         $incluirFeriados = (bool) ($request->input('incluir_feriados') ?? false);
-        $feriadosOmitir = $request->input('feriados_omitir');
+        $feriadosOmitir = $request->has('control_feriados')
+            ? ($request->input('feriados_omitir') ?? [])
+            : $request->input('feriados_omitir');
 
         foreach (GrupoPersonal::with(['ayudantes:id', 'vehiculo:id,capacidad'])->whereIn('id', $datos['grupos'])->orderBy('nombre')->get() as $grupo) {
             $conductorId = (int) ($request->input("tripulacion.{$grupo->id}.conductor_id") ?: $grupo->conductor_id);
@@ -1143,6 +1148,10 @@ class ProgramacionController extends Controller
             $ayudantesIds = is_array($ayudantesInput)
                 ? array_map('intval', array_filter($ayudantesInput))
                 : $grupo->ayudantes->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+            if (empty($ayudantesIds) && $grupo->ayudantes->isNotEmpty()) {
+                $ayudantesIds = $grupo->ayudantes->pluck('id')->map(fn ($id) => (int) $id)->all();
+            }
 
             $propuesta = [
                 'grupo_personal_id' => $grupo->id,
@@ -1226,24 +1235,34 @@ class ProgramacionController extends Controller
             $errores[] = 'El vehículo '.($vehiculo->placa ?? '—').' se encuentra en mantenimiento.';
         }
 
-        $personalIds = [$p['conductor_id'], ...$p['ayudantes']];
+        $personalIds = array_values(array_filter([$p['conductor_id'] ?? null, ...($p['ayudantes'] ?? [])]));
         $personal = Personal::with('tipoPersonal:id,nombre')->whereIn('id', $personalIds)->get()->keyBy('id');
 
-        foreach ([[$p['conductor_id'], 'Conductor', 'conductor']] as [$id, $tipo, $rol]) {
-            $errs = $this->revisarPersonal($personal->get($id), $tipo, $rol);
+        if (empty($p['conductor_id'])) {
+            $nombreGrupo = ! empty($p['grupo_nombre']) ? " para el grupo \"{$p['grupo_nombre']}\"" : '';
+            $errores[] = "Debe asignar un conductor{$nombreGrupo}.";
+        } else {
+            $conductor = $personal->get($p['conductor_id']);
+            $errs = $this->revisarPersonal($conductor, 'Conductor', 'conductor');
             if ($errs !== []) {
                 $errores = [...$errores, ...$errs];
-                if ($personal->get($id)) {
-                    $personasConConflicto[$id] = ['personal' => $personal->get($id), 'tipo' => $tipo];
+                if ($conductor) {
+                    $personasConConflicto[$p['conductor_id']] = ['personal' => $conductor, 'tipo' => 'Conductor'];
                 }
             }
         }
-        foreach ($p['ayudantes'] as $id) {
-            $errs = $this->revisarPersonal($personal->get($id), 'Ayudante', 'ayudante');
-            if ($errs !== []) {
-                $errores = [...$errores, ...$errs];
-                if ($personal->get($id)) {
-                    $personasConConflicto[$id] = ['personal' => $personal->get($id), 'tipo' => 'Ayudante'];
+
+        if (empty($p['ayudantes'])) {
+            $nombreGrupo = ! empty($p['grupo_nombre']) ? " para el grupo \"{$p['grupo_nombre']}\"" : '';
+            $errores[] = "Debe asignar al menos un ayudante{$nombreGrupo}.";
+        } else {
+            foreach ($p['ayudantes'] as $id) {
+                $errs = $this->revisarPersonal($personal->get($id), 'Ayudante', 'ayudante');
+                if ($errs !== []) {
+                    $errores = [...$errores, ...$errs];
+                    if ($personal->get($id)) {
+                        $personasConConflicto[$id] = ['personal' => $personal->get($id), 'tipo' => 'Ayudante'];
+                    }
                 }
             }
         }
@@ -1509,7 +1528,7 @@ class ProgramacionController extends Controller
     private function revisarPersonal(?Personal $personal, string $tipo, string $rol): array
     {
         if (! $personal) {
-            return ["El {$rol} seleccionado no existe."];
+            return ["Debe asignar un {$rol} válido."];
         }
 
         $errores = [];
