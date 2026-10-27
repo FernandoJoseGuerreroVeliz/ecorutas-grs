@@ -1252,10 +1252,22 @@ class ProgramacionController extends Controller
             }
         }
 
-        if (empty($p['ayudantes'])) {
+        $ayudantesIds = array_values(array_map('intval', array_filter($p['ayudantes'] ?? [])));
+
+        if (empty($ayudantesIds)) {
             $nombreGrupo = ! empty($p['grupo_nombre']) ? " para el grupo \"{$p['grupo_nombre']}\"" : '';
             $errores[] = "Debe asignar al menos un ayudante{$nombreGrupo}.";
         } else {
+            if (count($ayudantesIds) !== count(array_unique($ayudantesIds))) {
+                $nombreGrupo = ! empty($p['grupo_nombre']) ? " para el grupo \"{$p['grupo_nombre']}\"" : '';
+                $errores[] = "No puede asignar al mismo ayudante más de una vez{$nombreGrupo}.";
+            }
+
+            if (! empty($p['conductor_id']) && in_array((int) $p['conductor_id'], $ayudantesIds, true)) {
+                $nombreGrupo = ! empty($p['grupo_nombre']) ? " del grupo \"{$p['grupo_nombre']}\"" : '';
+                $errores[] = "El conductor{$nombreGrupo} no puede estar asignado también como ayudante.";
+            }
+
             foreach ($p['ayudantes'] as $id) {
                 $errs = $this->revisarPersonal($personal->get($id), 'Ayudante', 'ayudante');
                 if ($errs !== []) {
@@ -1728,6 +1740,7 @@ class ProgramacionController extends Controller
             'ayudantes.min' => 'Debe seleccionar al menos un ayudante.',
             'ayudantes.*.exists' => 'Uno de los ayudantes seleccionados no es válido.',
             'ayudantes.*.distinct' => 'No repita ayudantes en la programación.',
+            'tripulacion.*.ayudantes.*.distinct' => 'No puede asignar al mismo ayudante más de una vez en un grupo.',
             'grupos.required' => 'Debe seleccionar al menos un grupo de personal.',
             'grupos.min' => 'Debe seleccionar al menos un grupo de personal.',
             'grupos.*.exists' => 'Uno de los grupos seleccionados no es válido.',

@@ -1972,11 +1972,107 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         $('.masiva-status-hint').html('<small style="color: #059669; font-size: 0.72rem;"><i class="fa-solid fa-circle-check"></i> Seleccione técnico para validar</small>');
         $('#masivaTurnosFilter .turnos-pill').removeClass('active');
         $('#masivaTurnosFilter .turnos-pill[data-turno="Todos"]').addClass('active');
+        inicializarOpcionesTripulacionMasiva();
     }
+
+    function actualizarOpcionesTripulacionCard($card) {
+        const conductorId = $card.find('.masiva-conductor-select').val();
+        const $ayudanteSelects = $card.find('.masiva-ayudante-select');
+
+        const selectedAyudantes = [];
+        $ayudanteSelects.each(function () {
+            const val = $(this).val();
+            if (val) selectedAyudantes.push(val);
+        });
+
+        $ayudanteSelects.each(function () {
+            const currentVal = $(this).val();
+            $(this).find('option').each(function () {
+                const optVal = $(this).val();
+                if (!optVal) return;
+
+                const ocupadoPorOtroAyudante = optVal !== currentVal && selectedAyudantes.includes(optVal);
+                const ocupadoPorConductor = conductorId && optVal === conductorId;
+
+                $(this).prop('disabled', ocupadoPorOtroAyudante || ocupadoPorConductor);
+            });
+        });
+    }
+
+    function inicializarOpcionesTripulacionMasiva() {
+        $('.masiva-grupo-card').each(function () {
+            actualizarOpcionesTripulacionCard($(this));
+        });
+    }
+
+    $(document).on('change', '.masiva-ayudante-select', function () {
+        const $card = $(this).closest('.masiva-grupo-card');
+        const selectedVal = $(this).val();
+        const $thisSelect = $(this);
+
+        if (selectedVal) {
+            const conductorId = $card.find('.masiva-conductor-select').val();
+            if (conductorId && selectedVal === conductorId) {
+                const nombre = $thisSelect.find('option:selected').text();
+                $thisSelect.val('');
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Personal ya asignado',
+                    text: `El colaborador "${nombre}" ya está seleccionado como conductor en esta cuadrilla.`,
+                    confirmButtonColor: '#059669',
+                });
+                actualizarOpcionesTripulacionCard($card);
+                return;
+            }
+
+            let count = 0;
+            $card.find('.masiva-ayudante-select').each(function () {
+                if ($(this).val() === selectedVal) count++;
+            });
+
+            if (count > 1) {
+                const nombre = $thisSelect.find('option:selected').text();
+                $thisSelect.val('');
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Ayudante duplicado',
+                    text: `El colaborador "${nombre}" ya está seleccionado como ayudante en esta cuadrilla.`,
+                    confirmButtonColor: '#059669',
+                });
+                actualizarOpcionesTripulacionCard($card);
+                return;
+            }
+        }
+
+        actualizarOpcionesTripulacionCard($card);
+    });
+
+    $(document).on('change', '.masiva-conductor-select', function () {
+        const $card = $(this).closest('.masiva-grupo-card');
+        const conductorId = $(this).val();
+
+        if (conductorId) {
+            $card.find('.masiva-ayudante-select').each(function () {
+                if ($(this).val() === conductorId) {
+                    const nombre = $(this).find('option:selected').text();
+                    $(this).val('');
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Conflicto de rol',
+                        text: `El colaborador "${nombre}" fue asignado como conductor, por lo que se retiró de ayudante.`,
+                        confirmButtonColor: '#059669',
+                    });
+                }
+            });
+        }
+
+        actualizarOpcionesTripulacionCard($card);
+    });
 
     function programacionMasiva() {
         resetFormularioMasiva();
         openModalProgramacionMasiva();
+        inicializarOpcionesTripulacionMasiva();
     }
 
     // Filtrar cards por turno
@@ -3132,6 +3228,8 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         $(document).on('keydown', function (e) {
             if (e.key === 'Escape') $('.modal-overlay.active').removeClass('active');
         });
+
+        inicializarOpcionesTripulacionMasiva();
     });
 </script>
 @endpush

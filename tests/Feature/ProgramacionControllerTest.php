@@ -459,6 +459,55 @@ class ProgramacionControllerTest extends TestCase
         $response->assertOk();
     }
 
+    public function test_masiva_validar_detects_duplicate_ayudantes_in_same_group(): void
+    {
+        $grupo = $this->crearGrupo('Grupo Duplicados');
+        $ayudante = $this->crearPersonal($this->tipoAyudante);
+
+        $payload = [
+            'fecha_inicio' => $this->lunes->format('Y-m-d'),
+            'fecha_fin' => $this->lunes->copy()->addDays(6)->format('Y-m-d'),
+            'grupos' => [$grupo->id],
+            'tripulacion' => [
+                $grupo->id => [
+                    'conductor_id' => $grupo->conductor_id,
+                    'ayudantes' => [$ayudante->id, $ayudante->id],
+                ],
+            ],
+        ];
+
+        $response = $this->actingAs($this->usuario)
+            ->postJson(route('programacion.masiva.validar'), $payload);
+
+        $response->assertOk()
+            ->assertJsonPath('valido', false)
+            ->assertJsonPath('resultados.0.errores.0', 'No puede asignar al mismo ayudante más de una vez para el grupo "Grupo Duplicados".');
+    }
+
+    public function test_masiva_validar_detects_conductor_assigned_as_ayudante(): void
+    {
+        $grupo = $this->crearGrupo('Grupo Conductor Conflicto');
+
+        $payload = [
+            'fecha_inicio' => $this->lunes->format('Y-m-d'),
+            'fecha_fin' => $this->lunes->copy()->addDays(6)->format('Y-m-d'),
+            'grupos' => [$grupo->id],
+            'tripulacion' => [
+                $grupo->id => [
+                    'conductor_id' => $grupo->conductor_id,
+                    'ayudantes' => [$grupo->conductor_id],
+                ],
+            ],
+        ];
+
+        $response = $this->actingAs($this->usuario)
+            ->postJson(route('programacion.masiva.validar'), $payload);
+
+        $response->assertOk()
+            ->assertJsonPath('valido', false)
+            ->assertJsonPath('resultados.0.errores.0', 'El conductor del grupo "Grupo Conductor Conflicto" no puede estar asignado también como ayudante.');
+    }
+
     public function test_masiva_get_routes_redirect_to_programacion_index(): void
     {
         $this->actingAs($this->usuario)
