@@ -905,4 +905,21 @@ class ProgramacionControllerTest extends TestCase
             $this->assertContains($otroAyudante->id, $det->ayudantes->pluck('id')->all());
         }
     }
+
+    public function test_get_detalle_lote_returns_full_breakdown(): void
+    {
+        $grupo = $this->crearGrupo();
+        $this->actingAs($this->usuario)->postJson(route('programacion.store'), $this->datosDe($grupo))->assertOk();
+        $prog = Programacion::latest('id')->first();
+
+        $res = $this->actingAs($this->usuario)
+            ->getJson(route('programacion.detalle', $prog))
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('programacion.codigo', $prog->codigo)
+            ->assertJsonPath('programacion.estado', 'Programada');
+
+        $this->assertCount(2, $res->json('programacion.detalles'));
+        $this->assertSame(2, $res->json('programacion.conteo_estados.total'));
+    }
 }

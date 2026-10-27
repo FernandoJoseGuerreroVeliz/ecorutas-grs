@@ -746,8 +746,6 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
                             <th>Zona</th>
                             <th>Vehículo</th>
                             <th style="text-align: center;">Días</th>
-                            <th>Conductor</th>
-                            <th>Ayudantes</th>
                             <th style="text-align: center;">Estado</th>
                             <th style="text-align: center;">Acciones</th>
                         </tr>
@@ -863,113 +861,105 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         </div>
     </div>
 
-    <!-- Modal Nueva Programación (Día Específico) -->
-    <div class="modal-overlay" id="modalProgramacionDia" role="dialog" aria-modal="true" aria-labelledby="modalProgramacionDiaTitle">
+    <!-- Modal Nueva / Editar Programación -->
+    <div class="modal-overlay" id="modalProgramacion" role="dialog" aria-modal="true" aria-labelledby="modalProgramacionTitle">
         <div class="modal-dialog-large" style="max-width: 760px;">
             <div class="modal-header-styled">
                 <div class="modal-header-info">
-                    <div class="modal-header-icon"><i class="fa-solid fa-calendar-day"></i></div>
+                    <div class="modal-header-icon"><i class="fa-solid fa-calendar-plus"></i></div>
                     <div>
-                        <h2 class="modal-title-text" id="modalProgramacionDiaTitle">Nueva Programación</h2>
-                        <p class="modal-subtitle-text">Asignación operativa de ruta para un día en específico</p>
+                        <h2 class="modal-title-text" id="modalProgramacionTitle">Nueva Programación</h2>
+                        <p class="modal-subtitle-text">Genera la programación en base a un grupo de personal</p>
                     </div>
                 </div>
-                <button type="button" class="btn-close-modal" onclick="closeModalProgramacionDia()" aria-label="Cerrar modal">
+                <button type="button" class="btn-close-modal" onclick="closeModalProgramacion()" aria-label="Cerrar modal">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
 
-            <form id="formProgramacionDia" style="display: flex; flex-direction: column; flex: 1; overflow: hidden;" novalidate>
+            <form id="formProgramacion" style="display: flex; flex-direction: column; flex: 1; overflow: hidden;" novalidate>
                 @csrf
+                <input type="hidden" id="programacion_id" name="programacion_id">
+
                 <div class="modal-body-scroll" style="display: flex; flex-direction: column; gap: 1rem;">
                     <div class="prog-form-row">
                         <div class="form-group-custom">
-                            <label for="dia_fecha" class="form-label-custom">Fecha del servicio <span class="req">*</span></label>
-                            <input type="date" id="dia_fecha" name="fecha" class="form-control-custom" required>
-                            <span class="form-error-text" id="err_dia_fecha"></span>
+                            <label for="fecha_inicio" class="form-label-custom">Fecha de inicio <span class="req">*</span></label>
+                            <input type="date" id="fecha_inicio" name="fecha_inicio" class="form-control-custom" required>
+                            <span class="form-error-text" id="err_fecha_inicio"></span>
                         </div>
                         <div class="form-group-custom">
-                            <label for="dia_grupo_personal_id" class="form-label-custom">Grupo de personal <span style="font-weight: 400; color: #7A7A5C;">(Plantilla opcional)</span></label>
-                            <select id="dia_grupo_personal_id" name="grupo_personal_id" class="form-control-custom">
-                                <option value="">-- Sin plantilla (configurar libremente) --</option>
-                                @foreach ($grupos as $grupo)
-                                    <option value="{{ $grupo['id'] }}">{{ $grupo['nombre'] }} — {{ $grupo['turno'] }} · {{ $grupo['zona_label'] }}</option>
-                                @endforeach
-                            </select>
-                            <span class="form-error-text" id="err_dia_grupo_personal_id"></span>
-                        </div>
-                    </div>
-
-                    <div class="prog-form-row">
-                        <div class="form-group-custom">
-                            <label for="dia_turno" class="form-label-custom">Turno <span class="req">*</span></label>
-                            <select id="dia_turno" name="turno" class="form-control-custom" required>
-                                <option value="">Seleccione un turno</option>
-                                @foreach ($turnos as $turno => $horario)
-                                    <option value="{{ $turno }}">{{ $turno }} ({{ $horario }})</option>
-                                @endforeach
-                            </select>
-                            <span class="form-error-text" id="err_dia_turno"></span>
-                        </div>
-                        <div class="form-group-custom">
-                            <label for="dia_zona_id" class="form-label-custom">Zona <span class="req">*</span></label>
-                            <select id="dia_zona_id" name="zona_id" class="form-control-custom" required>
-                                <option value="">Buscar zona</option>
-                                @foreach ($zonas as $zona)
-                                    <option value="{{ $zona->id }}">{{ $zona->codigo ? $zona->codigo . ' - ' : '' }}{{ $zona->nombre }}</option>
-                                @endforeach
-                            </select>
-                            <span class="form-error-text" id="err_dia_zona_id"></span>
-                        </div>
-                    </div>
-
-                    <div class="prog-form-row">
-                        <div class="form-group-custom">
-                            <label for="dia_vehiculo_id" class="form-label-custom">Vehículo <span class="req">*</span></label>
-                            <select id="dia_vehiculo_id" name="vehiculo_id" class="form-control-custom" required>
-                                <option value="">Buscar vehículo</option>
-                                @foreach ($vehiculos as $vehiculo)
-                                    <option value="{{ $vehiculo['id'] }}">{{ $vehiculo['label'] }} (Capacidad: {{ $vehiculo['capacidad'] }})</option>
-                                @endforeach
-                            </select>
-                            <span class="form-error-text" id="err_dia_vehiculo_id"></span>
-                        </div>
-                        <div class="form-group-custom">
-                            <label for="dia_conductor_id" class="form-label-custom">Conductor <span class="req">*</span></label>
-                            <select id="dia_conductor_id" name="conductor_id" class="form-control-custom" required>
-                                <option value="">Buscar conductor por nombre o DNI</option>
-                                @foreach ($conductores as $p)
-                                    <option value="{{ $p->id }}">{{ $p->nombre_completo }} - {{ $p->dni }}</option>
-                                @endforeach
-                            </select>
-                            <span class="form-error-text" id="err_dia_conductor_id"></span>
+                            <label for="fecha_fin" class="form-label-custom">Fecha de fin <span class="req">*</span></label>
+                            <input type="date" id="fecha_fin" name="fecha_fin" class="form-control-custom" required>
+                            <span class="form-error-text" id="err_fecha_fin"></span>
                         </div>
                     </div>
 
                     <div class="form-group-custom">
+                        <label for="grupo_personal_id" class="form-label-custom">Grupo de personal <span class="req">*</span></label>
+                        <select id="grupo_personal_id" name="grupo_personal_id" class="form-control-custom" required>
+                            <option value="">Buscar grupo de personal</option>
+                            @foreach ($grupos as $grupo)
+                                <option value="{{ $grupo['id'] }}">{{ $grupo['nombre'] }} — {{ $grupo['turno'] }} · {{ $grupo['zona_label'] }}</option>
+                            @endforeach
+                        </select>
+                        <span class="form-error-text" id="err_grupo_personal_id"></span>
+                    </div>
+
+                    <div class="prog-grupo-info" id="grupoInfo">
+                        <div><small>Turno</small><span id="infoTurno">—</span></div>
+                        <div><small>Zona</small><span id="infoZona">—</span></div>
+                        <div><small>Vehículo</small><span id="infoVehiculo">—</span></div>
+                    </div>
+
+                    <div class="form-group-custom">
+                        <label class="form-label-custom">Días <span class="req">*</span></label>
+                        <div class="dias-selector" id="diasSelector">
+                            @foreach ($dias as $numero => $nombreDia)
+                                <div class="dia-chip">
+                                    <input type="checkbox" id="dia_{{ $numero }}" name="dias[]" value="{{ $numero }}">
+                                    <label for="dia_{{ $numero }}" title="{{ $nombreDia }}">{{ mb_substr($nombreDia, 0, 3) }}</label>
+                                </div>
+                            @endforeach
+                        </div>
+                        <span class="form-error-text" id="err_dias"></span>
+                    </div>
+
+                    <div class="form-group-custom">
+                        <label for="conductor_id" class="form-label-custom">Conductor <span class="req">*</span></label>
+                        <select id="conductor_id" name="conductor_id" class="form-control-custom" required>
+                            <option value="">Buscar conductor por nombre o DNI</option>
+                            @foreach ($conductores as $p)
+                                <option value="{{ $p->id }}">{{ $p->nombre_completo }} - {{ $p->dni }}</option>
+                            @endforeach
+                        </select>
+                        <span class="form-error-text" id="err_conductor_id"></span>
+                    </div>
+
+                    <div class="form-group-custom">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
-                            <label for="dia_ayudantes" class="form-label-custom" style="margin-bottom: 0;">Ayudantes <span class="req">*</span></label>
+                            <label for="ayudantes" class="form-label-custom" style="margin-bottom: 0;">Ayudantes <span class="req">*</span></label>
                             <small style="color: #7A7A5C;">Haga clic sobre un ayudante para reemplazarlo con otro del catálogo</small>
                         </div>
-                        <select id="dia_ayudantes" name="ayudantes[]" class="form-control-custom" multiple required>
+                        <select id="ayudantes" name="ayudantes[]" class="form-control-custom" multiple required>
                             @foreach ($ayudantes as $p)
                                 <option value="{{ $p->id }}">{{ $p->nombre_completo }} - {{ $p->dni }}</option>
                             @endforeach
                         </select>
-                        <span class="form-error-text" id="err_dia_ayudantes"></span>
+                        <span class="form-error-text" id="err_ayudantes"></span>
                     </div>
 
-                    <div class="prog-resultado" id="resultadoProgramacionDia" role="status" aria-live="polite"></div>
+                    <div class="prog-resultado" id="resultadoProgramacion" role="status" aria-live="polite"></div>
                 </div>
 
                 <div class="modal-footer-styled">
-                    <button type="button" class="btn-modal-cancel" onclick="closeModalProgramacionDia()">
+                    <button type="button" class="btn-modal-cancel" onclick="closeModalProgramacion()">
                         <i class="fa-solid fa-xmark" style="margin-right: 0.3rem;"></i>Cancelar
                     </button>
-                    <button type="button" class="btn-modal-validate" id="btnValidarProgramacionDia">
+                    <button type="button" class="btn-modal-validate" id="btnValidarProgramacion">
                         <i class="fa-solid fa-clipboard-check"></i><span>Validar Disponibilidad</span>
                     </button>
-                    <button type="submit" class="btn-modal-submit" id="btnSaveProgramacionDia" disabled>
+                    <button type="submit" class="btn-modal-submit" id="btnSaveProgramacion" disabled>
                         <i class="fa-regular fa-floppy-disk"></i><span>Guardar</span>
                     </button>
                 </div>
@@ -1535,6 +1525,139 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         </div>
     </div>
 
+    <!-- Modal Ver Desglose de Programación en Lote -->
+    <div class="modal-overlay" id="modalDetalleLote" role="dialog" aria-modal="true" aria-labelledby="modalDetalleLoteTitle">
+        <div class="modal-dialog-large" style="max-width: 900px; width: 95%;">
+            <div class="modal-header-styled">
+                <div class="modal-header-info">
+                    <div class="modal-header-icon" style="background: #e0f2fe; color: #0369a1;"><i class="fa-solid fa-layer-group"></i></div>
+                    <div>
+                        <h2 class="modal-title-text" id="modalDetalleLoteTitle">Desglose de Programación</h2>
+                        <p class="modal-subtitle-text" id="modalDetalleLoteSubtitle">Información completa y desglose de días programados</p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close-modal" onclick="closeModalDetalleLote()" aria-label="Cerrar modal">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="modal-body-scroll" style="display: flex; flex-direction: column; gap: 1rem;">
+                <!-- Tarjeta: Datos Generales de la Programación -->
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1rem;">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.85rem; font-size: 0.84rem;">
+                        <div>
+                            <span style="display: block; color: #64748b; font-size: 0.75rem; font-weight: 700; text-transform: uppercase;">Código / Estado</span>
+                            <div style="display: flex; align-items: center; gap: 0.4rem; margin-top: 0.15rem;">
+                                <strong style="color: #0f172a; font-size: 0.95rem;" id="detLoteCodigo">—</strong>
+                                <span id="detLoteEstadoBadge"></span>
+                            </div>
+                        </div>
+                        <div>
+                            <span style="display: block; color: #64748b; font-size: 0.75rem; font-weight: 700; text-transform: uppercase;">Grupo de Personal</span>
+                            <strong style="color: #0f172a;" id="detLoteGrupo">—</strong>
+                        </div>
+                        <div>
+                            <span style="display: block; color: #64748b; font-size: 0.75rem; font-weight: 700; text-transform: uppercase;">Periodo</span>
+                            <span style="color: #334155;" id="detLotePeriodo">—</span>
+                        </div>
+                        <div>
+                            <span style="display: block; color: #64748b; font-size: 0.75rem; font-weight: 700; text-transform: uppercase;">Turno Operativo</span>
+                            <span style="color: #334155;" id="detLoteTurno">—</span>
+                        </div>
+                        <div>
+                            <span style="display: block; color: #64748b; font-size: 0.75rem; font-weight: 700; text-transform: uppercase;">Zona Asignada</span>
+                            <span style="color: #334155;" id="detLoteZona">—</span>
+                        </div>
+                        <div>
+                            <span style="display: block; color: #64748b; font-size: 0.75rem; font-weight: 700; text-transform: uppercase;">Vehículo</span>
+                            <span style="color: #334155;" id="detLoteVehiculo">—</span>
+                        </div>
+                    </div>
+
+                    <!-- Fila Cuadrilla / Tripulación Base -->
+                    <div style="margin-top: 0.85rem; padding-top: 0.75rem; border-top: 1px dashed #cbd5e1; display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; font-size: 0.84rem;">
+                        <div>
+                            <span style="display: block; color: #64748b; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; margin-bottom: 0.2rem;">Conductor Base</span>
+                            <div style="display: flex; align-items: center; gap: 0.4rem; color: #1e293b;">
+                                <i class="fa-solid fa-id-card" style="color: #0284c7;"></i>
+                                <span id="detLoteConductor">—</span>
+                            </div>
+                        </div>
+                        <div>
+                            <span style="display: block; color: #64748b; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; margin-bottom: 0.2rem;">Ayudantes Base</span>
+                            <div id="detLoteAyudantes" style="display: flex; flex-wrap: wrap; gap: 0.35rem;">—</div>
+                        </div>
+                    </div>
+
+                    <!-- Días Semanales -->
+                    <div style="margin-top: 0.6rem; display: flex; align-items: center; gap: 0.5rem; font-size: 0.82rem;">
+                        <span style="color: #64748b; font-weight: 700; font-size: 0.75rem; text-transform: uppercase;">Días Semanales:</span>
+                        <div id="detLoteDiasChips" style="display: flex; flex-wrap: wrap; gap: 0.3rem;"></div>
+                    </div>
+                </div>
+
+                <!-- Resumen de Métricas de Días -->
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.65rem;">
+                    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0.65rem 0.85rem; text-align: center;">
+                        <span style="font-size: 0.72rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Total Fechas</span>
+                        <div style="font-size: 1.25rem; font-weight: 800; color: #0f172a;" id="detLoteCountTotal">0</div>
+                    </div>
+                    <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 0.65rem 0.85rem; text-align: center;">
+                        <span style="font-size: 0.72rem; color: #166534; font-weight: 700; text-transform: uppercase;">Programados</span>
+                        <div style="font-size: 1.25rem; font-weight: 800; color: #15803d;" id="detLoteCountProgramados">0</div>
+                    </div>
+                    <div style="background: #fefce8; border: 1px solid #fef08a; border-radius: 10px; padding: 0.65rem 0.85rem; text-align: center;">
+                        <span style="font-size: 0.72rem; color: #854d0e; font-weight: 700; text-transform: uppercase;">Reprogramados</span>
+                        <div style="font-size: 1.25rem; font-weight: 800; color: #a16207;" id="detLoteCountReprogramados">0</div>
+                    </div>
+                    <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 0.65rem 0.85rem; text-align: center;">
+                        <span style="font-size: 0.72rem; color: #1e40af; font-weight: 700; text-transform: uppercase;">Finalizados</span>
+                        <div style="font-size: 1.25rem; font-weight: 800; color: #2563eb;" id="detLoteCountFinalizados">0</div>
+                    </div>
+                    <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; padding: 0.65rem 0.85rem; text-align: center;">
+                        <span style="font-size: 0.72rem; color: #991b1b; font-weight: 700; text-transform: uppercase;">Cancelados</span>
+                        <div style="font-size: 1.25rem; font-weight: 800; color: #dc2626;" id="detLoteCountCancelados">0</div>
+                    </div>
+                </div>
+
+                <!-- Tabla de Días Programados Generados -->
+                <div style="border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; background: #ffffff;">
+                    <div style="background: #f1f5f9; padding: 0.55rem 0.9rem; font-weight: 700; font-size: 0.85rem; color: #334155; display: flex; justify-content: space-between; align-items: center;">
+                        <span><i class="fa-solid fa-calendar-days" style="color: #6B8F47; margin-right: 0.4rem;"></i>Días Programados del Lote</span>
+                        <small style="color: #64748b; font-weight: 500;" id="detLoteTotalRowsLabel">—</small>
+                    </div>
+                    <div style="max-height: 280px; overflow-y: auto;">
+                        <table style="width: 100%; border-collapse: collapse; font-size: 0.82rem;" id="tablaDetallesLote">
+                            <thead>
+                                <tr style="background: #f8fafc; border-bottom: 1px solid #e2e8f0; color: #475569; position: sticky; top: 0; z-index: 1;">
+                                    <th style="padding: 0.5rem 0.75rem; text-align: left;">Fecha</th>
+                                    <th style="padding: 0.5rem 0.75rem; text-align: left;">Turno</th>
+                                    <th style="padding: 0.5rem 0.75rem; text-align: left;">Vehículo</th>
+                                    <th style="padding: 0.5rem 0.75rem; text-align: left;">Conductor</th>
+                                    <th style="padding: 0.5rem 0.75rem; text-align: left;">Ayudantes</th>
+                                    <th style="padding: 0.5rem 0.75rem; text-align: center;">Estado</th>
+                                    <th style="padding: 0.5rem 0.75rem; text-align: center;">Cambios</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbodyDetallesLote">
+                                <tr><td colspan="7" style="text-align: center; color: #64748b; padding: 1.5rem;">Cargando detalles...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer-styled" style="justify-content: space-between;">
+                <button type="button" class="btn-page-secondary" id="btnIrADiasLote" style="padding: 0.45rem 0.9rem; font-size: 0.85rem;">
+                    <i class="fa-solid fa-arrow-up-right-from-square" style="margin-right: 0.35rem;"></i>Ver en pestaña Días Programados
+                </button>
+                <button type="button" class="btn-modal-cancel" onclick="closeModalDetalleLote()">
+                    <i class="fa-solid fa-xmark" style="margin-right: 0.3rem;"></i>Cerrar
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Modal Detalles del Grupo (Personal Asignado e Historial de Cambios) -->
     <div class="modal-overlay" id="modalDetalleDia" role="dialog" aria-modal="true" aria-labelledby="modalDetalleDiaTitle">
         <div class="modal-dialog-large" style="max-width: 680px;">
@@ -1793,7 +1916,10 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
             const $err = $(`#${prefijo}${campo}`);
             if (!$err.text()) $err.text(errs[key][0]);
             $(`#${campo}`).addClass('is-invalid');
-            if (campo === 'dias') $('#masivaDiasSelector').addClass('is-invalid');
+            if (campo === 'dias') {
+                $('#diasSelector').addClass('is-invalid');
+                $('#masivaDiasSelector').addClass('is-invalid');
+            }
         }
     }
 
@@ -1925,73 +2051,88 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
     }
 
     // =====================================================================
-    // 1. Nueva Programación (Día Específico)
+    // 1. Nueva Programación / Edición por Lote (Grupo y Rango de Fechas)
     // =====================================================================
-    function openModalProgramacionDia() { document.getElementById('modalProgramacionDia').classList.add('active'); }
-    function closeModalProgramacionDia() { document.getElementById('modalProgramacionDia').classList.remove('active'); }
+    function openModalProgramacion() { document.getElementById('modalProgramacion').classList.add('active'); }
+    function closeModalProgramacion() { document.getElementById('modalProgramacion').classList.remove('active'); }
 
-    function resetFormularioDia() {
-        $('#formProgramacionDia')[0].reset();
-        $('#formProgramacionDia .form-error-text').text('');
-        $('#formProgramacionDia .form-control-custom').removeClass('is-invalid');
-        $('#resultadoProgramacionDia').removeClass('is-visible is-error is-ok').empty();
-        $('#btnSaveProgramacionDia').prop('disabled', true);
-        $('#dia_fecha').attr('min', hoy()).val(hoy());
-        $('#dia_grupo_personal_id').val('').trigger('change.select2');
-        $('#dia_turno, #dia_zona_id, #dia_vehiculo_id, #dia_conductor_id').val('').trigger('change.select2');
-        $('#dia_ayudantes').val([]).trigger('change.select2');
+    function setValidado(validado) {
+        $('#btnSaveProgramacion').prop('disabled', !validado);
+        if (!validado) $('#resultadoProgramacion').removeClass('is-visible is-error is-ok').empty();
     }
 
-    function nuevaProgramacionDia() {
-        resetFormularioDia();
-        openModalProgramacionDia();
+    function limpiarErrores() {
+        $('#formProgramacion .form-error-text').text('');
+        $('#formProgramacion .is-invalid').removeClass('is-invalid');
     }
 
-    function cargarPlantillaDia(grupoId) {
-        if (!grupoId) return;
-        const grupo = (window.gruposData || []).find((g) => String(g.id) === String(grupoId));
-        if (!grupo) return;
+    function llenarInfoGrupo(grupo) {
+        $('#infoTurno').text(grupo ? `${grupo.turno} (${grupo.horario})` : '—');
+        $('#infoZona').text(grupo ? grupo.zona_label : '—');
+        $('#infoVehiculo').text(grupo ? grupo.vehiculo_label : '—');
+    }
 
-        if (grupo.turno) $('#dia_turno').val(grupo.turno).trigger('change.select2');
-        if (grupo.zona_id) $('#dia_zona_id').val(grupo.zona_id).trigger('change.select2');
-        if (grupo.vehiculo_id) $('#dia_vehiculo_id').val(grupo.vehiculo_id).trigger('change.select2');
-        if (grupo.conductor_id) {
-            asegurarOpcion('#dia_conductor_id', grupo.conductor_id, grupo.conductor_label);
-            $('#dia_conductor_id').val(grupo.conductor_id).trigger('change.select2');
+    function cargarPlantilla(grupo) {
+        llenarInfoGrupo(grupo);
+        $('#diasSelector input').prop('checked', false);
+        if (!grupo) {
+            $('#conductor_id').val('').trigger('change.select2');
+            $('#ayudantes').val([]).trigger('change.select2');
+            return;
         }
-        if (grupo.ayudantes && grupo.ayudantes.length) {
-            grupo.ayudantes.forEach((a) => asegurarOpcion('#dia_ayudantes', a.id, a.label));
-            $('#dia_ayudantes').val(grupo.ayudantes.map((a) => String(a.id))).trigger('change.select2');
-        }
+        (grupo.dias || []).forEach((d) => $(`#dia_${d}`).prop('checked', true));
+        asegurarOpcion('#conductor_id', grupo.conductor_id, grupo.conductor_label);
+        (grupo.ayudantes || []).forEach((a) => (a.id || a) && asegurarOpcion('#ayudantes', a.id || a, a.label || a));
+        $('#conductor_id').val(grupo.conductor_id).trigger('change.select2');
+        $('#ayudantes').val((grupo.ayudantes || []).map((a) => String(a.id || a))).trigger('change.select2');
     }
 
-    function validarDisponibilidadDia() {
-        $('#formProgramacionDia .form-error-text').text('');
-        $('#formProgramacionDia .form-control-custom').removeClass('is-invalid');
-        $('#btnSaveProgramacionDia').prop('disabled', true);
+    function resetFormularioProgramacion() {
+        $('#formProgramacion')[0].reset();
+        $('#formProgramacion option[data-temporal="1"]').remove();
+        $('#programacion_id').val('');
+        $('#grupo_personal_id').prop('disabled', false).val('').trigger('change.select2');
+        cargarPlantilla(null);
+        limpiarErrores();
+        setValidado(false);
+    }
 
-        const $btn = $('#btnValidarProgramacionDia');
+    function nuevaProgramacion() {
+        enEdicion = false;
+        resetFormularioProgramacion();
+        $('#fecha_inicio, #fecha_fin').attr('min', hoy());
+        $('#modalProgramacionTitle').text('Nueva Programación');
+        openModalProgramacion();
+    }
+
+    const datosProgramacion = () => $('#formProgramacion').serialize();
+
+    function validarDisponibilidad() {
+        limpiarErrores();
+        setValidado(false);
+
+        const $btn = $('#btnValidarProgramacion');
         const html = $btn.html();
         $btn.prop('disabled', true).html('<i class="fa-solid fa-spinner fa-spin"></i><span>Validando...</span>');
 
         $.ajax({
             url: `${urlBase}/validar`,
             type: 'POST',
-            data: $('#formProgramacionDia').serialize(),
+            data: datosProgramacion(),
             headers: { 'X-CSRF-TOKEN': csrfToken },
             success: function (res) {
-                mostrarResultado('#resultadoProgramacionDia', {
+                mostrarResultado('#resultadoProgramacion', {
                     valido: res.valido,
                     errores: res.errores,
                     avisos: res.avisos,
                     sugerencias: res.sugerencias || [],
-                    mensajeOk: 'Disponibilidad confirmada para este día. Ya puede guardar la programación.'
+                    mensajeOk: `Disponibilidad confirmada: ${res.total_fechas} fecha(s) a programar. Ya puede guardar.`
                 });
-                $('#btnSaveProgramacionDia').prop('disabled', !res.valido);
+                $('#btnSaveProgramacion').prop('disabled', !res.valido);
             },
             error: function (xhr) {
                 if (xhr.status === 422) {
-                    mostrarErroresCampos((xhr.responseJSON && xhr.responseJSON.errors) || {}, 'err_dia_');
+                    mostrarErroresCampos((xhr.responseJSON && xhr.responseJSON.errors) || {});
                 } else {
                     Swal.fire('Error', 'No se pudo validar la disponibilidad.', 'error');
                 }
@@ -2000,19 +2141,22 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         });
     }
 
-    function guardarProgramacionDia() {
-        $('#formProgramacionDia .form-error-text').text('');
-        const $btn = $('#btnSaveProgramacionDia');
+    function guardarProgramacion() {
+        limpiarErrores();
+
+        const $btn = $('#btnSaveProgramacion');
         const html = $btn.html();
         $btn.prop('disabled', true).html('<i class="fa-solid fa-spinner fa-spin"></i><span>Guardando...</span>');
 
+        const id = $('#programacion_id').val();
+
         $.ajax({
-            url: urlBase,
-            type: 'POST',
-            data: $('#formProgramacionDia').serialize(),
+            url: id ? `${urlBase}/${id}` : urlBase,
+            type: id ? 'PUT' : 'POST',
+            data: datosProgramacion(),
             headers: { 'X-CSRF-TOKEN': csrfToken },
             success: function (res) {
-                closeModalProgramacionDia();
+                closeModalProgramacion();
                 programacionesTable.ajax.reload(null, false);
                 if (diasTable) diasTable.ajax.reload(null, false);
                 Swal.fire({ icon: 'success', title: 'Guardado', text: res.message, timer: 2000, showConfirmButton: false });
@@ -2020,13 +2164,13 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
             error: function (xhr) {
                 const json = xhr.responseJSON || {};
                 if (xhr.status === 422 && json.errores) {
-                    mostrarResultado('#resultadoProgramacionDia', {
+                    mostrarResultado('#resultadoProgramacion', {
                         valido: false,
                         errores: json.errores,
                         sugerencias: json.sugerencias || []
                     });
                 } else if (xhr.status === 422) {
-                    mostrarErroresCampos(json.errors || {}, 'err_dia_');
+                    mostrarErroresCampos(json.errors || {});
                     if (json.message && !json.errors) Swal.fire('Atención', json.message, 'warning');
                 } else {
                     Swal.fire('Error', 'Ocurrió un error al guardar la programación.', 'error');
@@ -2402,37 +2546,29 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
     }
 
     function editarProgramacion(p) {
-        if (p.fecha_inicio === p.fecha_fin && (!p.dias || p.dias.length <= 1)) {
-            resetFormularioDia();
-            $('#dia_fecha').val(p.fecha_inicio);
-            if (p.grupo_personal_id) $('#dia_grupo_personal_id').val(p.grupo_personal_id).trigger('change.select2');
-            if (p.turno) $('#dia_turno').val(p.turno).trigger('change.select2');
-            if (p.zona_id) $('#dia_zona_id').val(p.zona_id).trigger('change.select2');
-            if (p.vehiculo_id) $('#dia_vehiculo_id').val(p.vehiculo_id).trigger('change.select2');
-            if (p.conductor_id) {
-                asegurarOpcion('#dia_conductor_id', p.conductor_id, p.conductor_label);
-                $('#dia_conductor_id').val(p.conductor_id).trigger('change.select2');
-            }
-            if (p.ayudantes && p.ayudantes.length) {
-                p.ayudantes.forEach((a) => asegurarOpcion('#dia_ayudantes', a.id, a.label));
-                $('#dia_ayudantes').val(p.ayudantes.map((a) => String(a.id))).trigger('change.select2');
-            }
-            $('#modalProgramacionDiaTitle').text(`Modificar Programación ${p.codigo}`);
-            openModalProgramacionDia();
-        } else {
-            resetFormularioMasiva();
-            $('#masiva_fecha_inicio').val(p.fecha_inicio);
-            $('#masiva_fecha_fin').val(p.fecha_fin);
-            if (p.grupo_personal_id) {
-                $(`.masiva-check-grupo[value="${p.grupo_personal_id}"]`).prop('checked', true).trigger('change');
-                if (p.conductor_id) {
-                    $(`select[name="tripulacion[${p.grupo_personal_id}][conductor_id]"]`).val(p.conductor_id);
-                }
-            }
-            $('#modalProgramacionMasivaTitle').text(`Modificar Programación Masiva ${p.codigo}`);
-            openModalProgramacionMasiva();
-            verificarFeriadosMasiva();
-        }
+        enEdicion = true;
+        resetFormularioProgramacion();
+
+        $('#fecha_inicio, #fecha_fin').removeAttr('min');
+        $('#programacion_id').val(p.id);
+        $('#fecha_inicio').val(p.fecha_inicio);
+        $('#fecha_fin').val(p.fecha_fin);
+
+        // El grupo no se cambia al modificar: solo se muestra el de origen.
+        $('#grupo_personal_id option[data-temporal="1"]').remove();
+        asegurarOpcion('#grupo_personal_id', p.grupo_personal_id || -1, p.grupo_nombre);
+        $('#grupo_personal_id').val(p.grupo_personal_id || -1).prop('disabled', true).trigger('change.select2');
+        llenarInfoGrupo({ turno: p.turno, horario: p.horario, zona_label: p.zona_label, vehiculo_label: p.vehiculo_label });
+
+        (p.dias || []).forEach((d) => $(`#dia_${d}`).prop('checked', true));
+        asegurarOpcion('#conductor_id', p.conductor_id, p.conductor_label);
+        (p.ayudantes || []).forEach((a) => (a.id || a) && asegurarOpcion('#ayudantes', a.id || a, a.label || a));
+        $('#conductor_id').val(p.conductor_id).trigger('change.select2');
+        $('#ayudantes').val((p.ayudantes || []).map((a) => String(a.id || a))).trigger('change.select2');
+
+        setValidado(false);
+        $('#modalProgramacionTitle').text(`Modificar Programación ${p.codigo}`);
+        openModalProgramacion();
     }
 
     // =====================================================================
@@ -2717,6 +2853,110 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
 
     function openModalModificarDia() { document.getElementById('modalModificarDia').classList.add('active'); }
     function closeModalModificarDia() { document.getElementById('modalModificarDia').classList.remove('active'); }
+
+    let loteActualId = null;
+    function openModalDetalleLote() { document.getElementById('modalDetalleLote').classList.add('active'); }
+    function closeModalDetalleLote() { document.getElementById('modalDetalleLote').classList.remove('active'); }
+
+    function verDetalleLote(programacionId) {
+        loteActualId = programacionId;
+        $('#tbodyDetallesLote').html('<tr><td colspan="7" style="text-align: center; color: #64748b; padding: 1.5rem;"><i class="fa-solid fa-spinner fa-spin"></i> Cargando desglose...</td></tr>');
+        openModalDetalleLote();
+
+        $.ajax({
+            url: `${urlBase}/${programacionId}/detalle`,
+            type: 'GET',
+            success: function (res) {
+                if (!res.success || !res.programacion) {
+                    Swal.fire('Error', 'No se pudo cargar la información de la programación.', 'error');
+                    closeModalDetalleLote();
+                    return;
+                }
+                const p = res.programacion;
+
+                $('#modalDetalleLoteTitle').text(`Desglose de Programación ${p.codigo}`);
+                $('#modalDetalleLoteSubtitle').text(`${p.grupo_nombre} · Periodo: ${p.periodo}`);
+
+                $('#detLoteCodigo').text(p.codigo);
+                const estadoClass = p.estado === 'Programada' ? 'background: #dcfce7; color: #166534;' : 'background: #f1f5f9; color: #475569;';
+                $('#detLoteEstadoBadge').html(`<span style="padding: 0.15rem 0.55rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 700; ${estadoClass}">${escapeHtml(p.estado)}</span>`);
+                $('#detLoteGrupo').text(p.grupo_nombre);
+                $('#detLotePeriodo').text(p.periodo);
+                $('#detLoteTurno').text(p.turno ? `${p.turno} (${p.horario})` : '—');
+                $('#detLoteZona').text(p.zona_nombre || '—');
+                $('#detLoteVehiculo').text(p.vehiculo_label ? `${p.vehiculo_label} (Cap: ${p.vehiculo_capacidad})` : '—');
+
+                $('#detLoteConductor').text(p.conductor_nombre ? `${p.conductor_nombre}${p.conductor_dni ? ' - ' + p.conductor_dni : ''}` : 'Sin asignar');
+
+                if (p.ayudantes && p.ayudantes.length) {
+                    $('#detLoteAyudantes').html(p.ayudantes.map((a) =>
+                        `<span style="background: #e2e8f0; color: #334155; padding: 0.15rem 0.5rem; border-radius: 6px; font-size: 0.78rem;"><i class="fa-solid fa-user" style="font-size: 0.7rem; margin-right: 3px;"></i>${escapeHtml(a.nombre)}</span>`
+                    ).join(''));
+                } else {
+                    $('#detLoteAyudantes').html('<span style="color: #94a3b8; font-style: italic;">Sin ayudantes asignados</span>');
+                }
+
+                if (p.dias && p.dias.length) {
+                    $('#detLoteDiasChips').html(p.dias.map((d) =>
+                        `<span style="background: #6B8F47; color: #ffffff; padding: 0.1rem 0.45rem; border-radius: 4px; font-size: 0.74rem; font-weight: 600;">${escapeHtml(d)}</span>`
+                    ).join(''));
+                } else {
+                    $('#detLoteDiasChips').html('<span style="color: #94a3b8;">—</span>');
+                }
+
+                const c = p.conteo_estados || {};
+                $('#detLoteCountTotal').text(c.total || 0);
+                $('#detLoteCountProgramados').text(c.programados || 0);
+                $('#detLoteCountReprogramados').text(c.reprogramados || 0);
+                $('#detLoteCountFinalizados').text(c.finalizados || 0);
+                $('#detLoteCountCancelados').text(c.cancelados || 0);
+                $('#detLoteTotalRowsLabel').text(`${c.total || 0} día(s) generado(s)`);
+
+                if (!p.detalles || !p.detalles.length) {
+                    $('#tbodyDetallesLote').html('<tr><td colspan="7" style="text-align: center; color: #64748b; padding: 1.5rem;">No se encontraron días registrados para este lote.</td></tr>');
+                    return;
+                }
+
+                const badgeEstado = (st) => {
+                    const colors = {
+                        'Programado': 'background: #dcfce7; color: #166534;',
+                        'Reprogramado': 'background: #fef9c3; color: #854d0e;',
+                        'Finalizado': 'background: #dbeafe; color: #1e40af;',
+                        'Cancelado': 'background: #fee2e2; color: #991b1b;'
+                    };
+                    return `<span style="padding: 0.15rem 0.5rem; border-radius: 9999px; font-size: 0.73rem; font-weight: 700; ${colors[st] || 'background: #f1f5f9; color: #475569;'}">${escapeHtml(st)}</span>`;
+                };
+
+                const rowsHtml = p.detalles.map((d) => {
+                    const ayudantesHtml = (d.ayudantes && d.ayudantes.length)
+                        ? d.ayudantes.map((a) => `<span style="display: inline-block; background: #f1f5f9; color: #334155; padding: 0.1rem 0.4rem; border-radius: 4px; font-size: 0.72rem; margin: 1px;">${escapeHtml(a.nombre)}</span>`).join('')
+                        : '<span style="color: #94a3b8;">—</span>';
+
+                    const cambiosBadge = d.total_cambios > 0
+                        ? `<span style="background: #e0f2fe; color: #0369a1; padding: 0.1rem 0.45rem; border-radius: 9999px; font-size: 0.72rem; font-weight: 700;"><i class="fa-solid fa-clock-rotate-left"></i> ${d.total_cambios}</span>`
+                        : '<span style="color: #94a3b8; font-size: 0.75rem;">—</span>';
+
+                    return `
+                        <tr style="border-bottom: 1px solid #f1f5f9;">
+                            <td style="padding: 0.5rem 0.75rem; font-weight: 600; color: #0f172a;">${escapeHtml(d.fecha)} <small style="color: #64748b; font-weight: 400;">(${escapeHtml(d.dia_semana)})</small></td>
+                            <td style="padding: 0.5rem 0.75rem; color: #334155;">${escapeHtml(d.turno)}</td>
+                            <td style="padding: 0.5rem 0.75rem; color: #334155;"><i class="fa-solid fa-truck" style="color: #6B8F47; font-size: 0.72rem; margin-right: 3px;"></i>${escapeHtml(d.vehiculo_placa)}</td>
+                            <td style="padding: 0.5rem 0.75rem; color: #334155;">${escapeHtml(d.conductor_nombre)}</td>
+                            <td style="padding: 0.5rem 0.75rem;">${ayudantesHtml}</td>
+                            <td style="padding: 0.5rem 0.75rem; text-align: center;">${badgeEstado(d.estado)}</td>
+                            <td style="padding: 0.5rem 0.75rem; text-align: center;">${cambiosBadge}</td>
+                        </tr>
+                    `;
+                }).join('');
+
+                $('#tbodyDetallesLote').html(rowsHtml);
+            },
+            error: function () {
+                Swal.fire('Error', 'No se pudo cargar el desglose de la programación.', 'error');
+                closeModalDetalleLote();
+            }
+        });
+    }
 
     function openModalDetalleDia() { document.getElementById('modalDetalleDia').classList.add('active'); }
     function closeModalDetalleDia() { document.getElementById('modalDetalleDia').classList.remove('active'); }
@@ -3153,15 +3393,12 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         if ($.fn.select2) {
             const base = { width: '100%', language: 'es' };
 
-            // Modal Nueva Programación (Día Específico)
-            const enModalDia = { ...base, dropdownParent: $('#modalProgramacionDia') };
-            $('#dia_grupo_personal_id').select2({ ...enModalDia, placeholder: 'Seleccionar plantilla de grupo (opcional)', allowClear: true });
-            $('#dia_turno').select2({ ...enModalDia, placeholder: 'Seleccionar turno' });
-            $('#dia_zona_id').select2({ ...enModalDia, placeholder: 'Seleccionar zona' });
-            $('#dia_vehiculo_id').select2({ ...enModalDia, placeholder: 'Seleccionar vehículo' });
-            $('#dia_conductor_id').select2({ ...enModalDia, placeholder: 'Buscar conductor por nombre o DNI', allowClear: true });
-            $('#dia_ayudantes').select2({
-                ...enModalDia,
+            // Modal Nueva Programación (Rango por Grupo)
+            const enModal = { ...base, dropdownParent: $('#modalProgramacion') };
+            $('#grupo_personal_id').select2({ ...enModal, placeholder: 'Buscar grupo de personal', allowClear: true });
+            $('#conductor_id').select2({ ...enModal, placeholder: 'Buscar conductor por nombre o DNI', allowClear: true });
+            $('#ayudantes').select2({
+                ...enModal,
                 placeholder: 'Buscar y seleccionar ayudantes',
                 templateSelection: formatAyudanteChip,
                 escapeMarkup: function (m) { return m; }
@@ -3233,8 +3470,6 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
                 { data: 'zona_nombre', name: 'zona_nombre', orderable: false, searchable: false },
                 { data: 'vehiculo_placa', name: 'vehiculo_placa', orderable: false, searchable: false },
                 { data: 'dias_chips', name: 'dias_chips', orderable: false, searchable: false, className: 'text-center' },
-                { data: 'conductor_nombre', name: 'conductor_nombre', orderable: false, searchable: false },
-                { data: 'ayudantes_nombres', name: 'ayudantes_nombres', orderable: false, searchable: false },
                 { data: 'estado_badge', name: 'estado', searchable: false, className: 'text-center' },
                 { data: 'acciones', name: 'acciones', orderable: false, searchable: false, className: 'text-center' }
             ],
@@ -3303,26 +3538,27 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         $('#btnExportPdf').on('click', () => window.print());
 
         // Botones del encabezado y de la tabla
-        $('#btnOpenCreateProgramacion').on('click', nuevaProgramacionDia);
+        $('#btnOpenCreateProgramacion').on('click', nuevaProgramacion);
         $('#btnOpenMasiva').on('click', programacionMasiva);
 
-        // Eventos Modal Día Específico
-        $('#dia_grupo_personal_id').on('change', function () {
-            cargarPlantillaDia($(this).val());
-            $('#btnSaveProgramacionDia').prop('disabled', true);
-            $('#resultadoProgramacionDia').removeClass('is-visible is-error is-ok').empty();
+        // Eventos Modal Nueva / Editar Programación
+        $('#grupo_personal_id').on('change', function () {
+            if (enEdicion) return;
+            const val = $(this).val();
+            const grupo = GRUPOS[val] || (window.gruposData || []).find((g) => String(g.id) === String(val)) || null;
+            cargarPlantilla(grupo);
+            setValidado(false);
         });
 
-        $('#formProgramacionDia').on('input change', 'input, select', function (e) {
-            if (e.target.id === 'dia_grupo_personal_id') return;
-            $('#btnSaveProgramacionDia').prop('disabled', true);
-            $('#resultadoProgramacionDia').removeClass('is-visible is-error is-ok').empty();
+        $('#formProgramacion').on('input change', 'input, select', function (e) {
+            if (e.target.id === 'grupo_personal_id') return;
+            setValidado(false);
         });
 
-        $('#btnValidarProgramacionDia').on('click', validarDisponibilidadDia);
-        $('#formProgramacionDia').on('submit', function (e) {
+        $('#btnValidarProgramacion').on('click', validarDisponibilidad);
+        $('#formProgramacion').on('submit', function (e) {
             e.preventDefault();
-            guardarProgramacionDia();
+            guardarProgramacion();
         });
 
         // Eventos Modal Programación Masiva
@@ -3338,6 +3574,19 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         });
 
         // Acciones sobre filas de tabla de Programaciones
+        $(document).on('click', '.btn-ver-detalle-lote', function () {
+            verDetalleLote($(this).data('id'));
+        });
+
+        $('#btnIrADiasLote').on('click', function () {
+            if (!loteActualId) return;
+            const loteId = loteActualId;
+            closeModalDetalleLote();
+            filterProgIdDia = loteId;
+            switchProgTab('dias');
+            if (diasTable) diasTable.ajax.reload();
+        });
+
         $(document).on('click', '.btn-editar-programacion', function () {
             let data = $(this).data('programacion');
             if (typeof data === 'string') { try { data = JSON.parse(data); } catch (e) {} }
@@ -3346,16 +3595,6 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
 
         $(document).on('click', '.btn-historial-programacion', function () {
             verHistorial($(this).data('id'), $(this).data('nombre'));
-        });
-
-        $(document).on('click', '.btn-finalizar-programacion', function () {
-            const id = $(this).data('id');
-            accionConConfirmacion({
-                titulo: '¿Finalizar programación?',
-                texto: `La programación ${$(this).data('nombre')} pasará a estado Finalizada y ya no podrá modificarse ni eliminarse.`,
-                icono: 'question', color: '#16a34a', boton: 'Sí, finalizar',
-                url: `${urlBase}/${id}/finalizar`, tipo: 'PATCH', exito: 'Finalizada'
-            });
         });
 
         $(document).on('click', '.btn-eliminar-programacion', function () {
@@ -3369,7 +3608,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         });
 
         // Cerrar con clic en el fondo o con Escape
-        ['modalProgramacionDia', 'modalProgramacionMasiva', 'modalModificarDia', 'modalModificarMasivoDias', 'modalDetalleDia', 'modalHistorial'].forEach((id) => {
+        ['modalProgramacion', 'modalProgramacionMasiva', 'modalDetalleLote', 'modalModificarDia', 'modalModificarMasivoDias', 'modalDetalleDia', 'modalHistorial'].forEach((id) => {
             $(`#${id}`).on('click', function (e) { if (e.target === this) this.classList.remove('active'); });
         });
         $(document).on('keydown', function (e) {

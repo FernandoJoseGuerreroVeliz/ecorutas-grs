@@ -66,6 +66,7 @@ Route::prefix('programacion')->name('programacion.')->group(function () {
     Route::delete('/grupos-personal/{grupo}', [GrupoPersonalController::class, 'destroy'])->name('grupos.destroy');
 
     // Acciones sobre una programación existente
+    Route::get('/{programacion}/detalle', [ProgramacionController::class, 'getDetalleLote'])->name('detalle');
     Route::put('/{programacion}', [ProgramacionController::class, 'update'])->name('update');
     Route::patch('/{programacion}/finalizar', [ProgramacionController::class, 'finalizar'])->name('finalizar');
     Route::get('/{programacion}/historial', [ProgramacionController::class, 'historial'])->name('historial');

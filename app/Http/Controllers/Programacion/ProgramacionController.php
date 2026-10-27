@@ -216,18 +216,18 @@ class ProgramacionController extends Controller
                 ];
                 $jsonAttr = htmlspecialchars(json_encode($data), ENT_QUOTES, 'UTF-8');
 
+                $verBtn = '<button type="button" class="btn-action-view btn-ver-detalle-lote" data-id="'.$p->id.'" title="Ver desglose y detalles"><i class="fa-solid fa-eye"></i></button>';
                 $verDiasBtn = '<button type="button" class="btn-action-view btn-ver-dias-lote" data-id="'.$p->id.'" title="Ver días de esta programación"><i class="fa-solid fa-calendar-day"></i></button>';
                 $historialBtn = '<button type="button" class="btn-action-view btn-historial-programacion" data-id="'.$p->id.'" data-nombre="'.$nombre.'" title="Ver historial de cambios"><i class="fa-solid fa-clock-rotate-left"></i></button>';
 
                 if ($p->estado !== 'Programada') {
-                    return '<div style="display: flex; gap: 0.35rem; justify-content: center; align-items: center;">'.$verDiasBtn.$historialBtn.'</div>';
+                    return '<div style="display: flex; gap: 0.35rem; justify-content: center; align-items: center;">'.$verBtn.$verDiasBtn.$historialBtn.'</div>';
                 }
 
-                $finalizarBtn = '<button type="button" class="btn-vac-approve btn-finalizar-programacion" data-id="'.$p->id.'" data-nombre="'.$nombre.'" title="Finalizar programación"><i class="fa-solid fa-flag-checkered"></i></button>';
                 $editBtn = '<button type="button" class="btn-action-edit btn-editar-programacion" data-programacion="'.$jsonAttr.'" title="Modificar programación"><i class="fa-solid fa-pen-to-square"></i></button>';
                 $deleteBtn = '<button type="button" class="btn-action-delete btn-eliminar-programacion" data-id="'.$p->id.'" data-nombre="'.$nombre.'" title="Eliminar programación"><i class="fa-solid fa-trash-can"></i></button>';
 
-                return '<div style="display: flex; gap: 0.35rem; justify-content: center; align-items: center;">'.$verDiasBtn.$finalizarBtn.$historialBtn.$editBtn.$deleteBtn.'</div>';
+                return '<div style="display: flex; gap: 0.35rem; justify-content: center; align-items: center;">'.$verBtn.$verDiasBtn.$historialBtn.$editBtn.$deleteBtn.'</div>';
             })
             ->rawColumns(['codigo', 'turno', 'vehiculo_placa', 'dias_chips', 'ayudantes_nombres', 'estado_badge', 'acciones'])
             ->make(true);
@@ -325,6 +325,94 @@ class ProgramacionController extends Controller
             })
             ->rawColumns(['checkbox', 'fecha', 'estado_badge', 'turno_badge', 'vehiculo_label', 'ayudantes_nombres', 'acciones'])
             ->make(true);
+    }
+
+    public function getDetalleLote(Programacion $programacion): JsonResponse
+    {
+        $programacion->load([
+            'zona:id,codigo,nombre',
+            'vehiculo:id,placa,modelo,capacidad',
+            'conductor:id,nombres,apellidos,dni',
+            'ayudantes:id,nombres,apellidos,dni',
+            'detalles' => function ($query) {
+                $query->with([
+                    'zona:id,codigo,nombre',
+                    'vehiculo:id,placa,modelo',
+                    'conductor:id,nombres,apellidos,dni',
+                    'ayudantes:id,nombres,apellidos,dni',
+                    'cambios:id,programacion_detalle_id',
+                ])->orderBy('fecha', 'asc');
+            },
+        ]);
+
+        $diasNombres = [
+            1 => 'Lunes', 2 => 'Martes', 3 => 'Miércoles',
+            4 => 'Jueves', 5 => 'Viernes', 6 => 'Sábado', 7 => 'Domingo',
+        ];
+
+        $diasLabels = collect($programacion->dias ?? [])
+            ->map(fn ($d) => $diasNombres[(int) $d] ?? "Día {$d}")
+            ->values();
+
+        $detalles = $programacion->detalles->map(function (ProgramacionDetalle $d) use ($diasNombres) {
+            $diaSemana = $diasNombres[$d->fecha->dayOfWeekIso] ?? '';
+
+            return [
+                'id' => $d->id,
+                'fecha' => $d->fecha->format('d/m/Y'),
+                'fecha_iso' => $d->fecha->format('Y-m-d'),
+                'dia_semana' => $diaSemana,
+                'turno' => $d->turno,
+                'zona_nombre' => $d->zona->nombre ?? '—',
+                'vehiculo_placa' => $d->vehiculo->placa ?? '—',
+                'vehiculo_label' => trim(($d->vehiculo->placa ?? '').' '.($d->vehiculo->modelo ?? '')),
+                'conductor_nombre' => $d->conductor ? $d->conductor->nombre_completo : '—',
+                'conductor_dni' => $d->conductor->dni ?? '',
+                'ayudantes' => $d->ayudantes->map(fn (Personal $a) => [
+                    'id' => $a->id,
+                    'nombre' => $a->nombre_completo,
+                    'dni' => $a->dni,
+                ])->values(),
+                'estado' => $d->estado,
+                'total_cambios' => $d->cambios->count(),
+            ];
+        });
+
+        $conteoEstados = [
+            'total' => $detalles->count(),
+            'programados' => $detalles->where('estado', 'Programado')->count(),
+            'reprogramados' => $detalles->where('estado', 'Reprogramado')->count(),
+            'finalizados' => $detalles->where('estado', 'Finalizado')->count(),
+            'cancelados' => $detalles->where('estado', 'Cancelado')->count(),
+        ];
+
+        return response()->json([
+            'success' => true,
+            'programacion' => [
+                'id' => $programacion->id,
+                'codigo' => $programacion->codigo,
+                'grupo_nombre' => $programacion->grupo_nombre,
+                'periodo' => $programacion->fecha_inicio->format('d/m/Y').' al '.$programacion->fecha_fin->format('d/m/Y'),
+                'fecha_inicio' => $programacion->fecha_inicio->format('d/m/Y'),
+                'fecha_fin' => $programacion->fecha_fin->format('d/m/Y'),
+                'turno' => $programacion->turno,
+                'horario' => Turno::mapaTurnos()[$programacion->turno] ?? (GrupoPersonal::TURNOS[$programacion->turno] ?? ''),
+                'zona_nombre' => ($programacion->zona && $programacion->zona->codigo ? $programacion->zona->codigo.' - ' : '').($programacion->zona->nombre ?? '—'),
+                'vehiculo_label' => trim(($programacion->vehiculo->placa ?? '—').' - '.($programacion->vehiculo->modelo ?? '')),
+                'vehiculo_capacidad' => $programacion->vehiculo->capacidad ?? '—',
+                'dias' => $diasLabels,
+                'conductor_nombre' => $programacion->conductor ? $programacion->conductor->nombre_completo : '—',
+                'conductor_dni' => $programacion->conductor->dni ?? '',
+                'ayudantes' => $programacion->ayudantes->map(fn (Personal $a) => [
+                    'id' => $a->id,
+                    'nombre' => $a->nombre_completo,
+                    'dni' => $a->dni,
+                ])->values(),
+                'estado' => $programacion->estado,
+                'conteo_estados' => $conteoEstados,
+                'detalles' => $detalles,
+            ],
+        ]);
     }
 
     public function getDetalle(ProgramacionDetalle $detalle): JsonResponse
