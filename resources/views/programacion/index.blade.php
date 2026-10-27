@@ -576,6 +576,25 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
             font-size: 0.76rem;
             font-weight: 700;
         }
+        .modal-body-scroll {
+            scrollbar-width: thin;
+            scrollbar-color: #cbd5e1 #f8fafc;
+        }
+        .modal-body-scroll::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        .modal-body-scroll::-webkit-scrollbar-track {
+            background: #f8fafc;
+            border-radius: 4px;
+        }
+        .modal-body-scroll::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        .modal-body-scroll::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
     </style>
 @endpush
 
@@ -1222,7 +1241,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
 
                 <!-- Sección: Cambios Registrados -->
                 <div class="cambios-reg-section">
-                    <div class="cambios-reg-header">
+                    <div class="cambios-reg-header" id="headerCambiosMasivos">
                         <i class="fa-solid fa-clipboard-list"></i><span>Cambios Masivos a Aplicar</span>
                     </div>
                     <table class="cambios-reg-table" id="tablaCambiosMasivosRegistrados">
@@ -1409,7 +1428,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
 
                 <!-- Sección: Cambios Registrados -->
                 <div class="cambios-reg-section">
-                    <div class="cambios-reg-header">
+                    <div class="cambios-reg-header" id="headerCambiosRegistrados">
                         <i class="fa-solid fa-clipboard-list"></i><span>Cambios Registrados</span>
                     </div>
                     <table class="cambios-reg-table" id="tablaCambiosRegistrados">
@@ -2397,6 +2416,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         if (!cambiosMasivosPendientes.length) {
             $tbody.html('<tr><td colspan="6" style="text-align: center; color: #64748b; padding: 1.25rem;"><i class="fa-solid fa-circle-info"></i> No hay cambios agregados. Use los botones superiores para registrar cambios en lote.</td></tr>');
             $('#btnSaveModificarMasivoDias').prop('disabled', true);
+            $('#headerCambiosMasivos .badge-cambios-count').remove();
             return;
         }
 
@@ -2416,6 +2436,18 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
                 </tr>
             `);
         });
+
+        $('#headerCambiosMasivos .badge-cambios-count').remove();
+        $('#headerCambiosMasivos').append(`<span class="badge-cambios-count" style="background: #ffffff; color: #0284c7; padding: 2px 8px; border-radius: 10px; font-weight: 800; font-size: 0.76rem; margin-left: auto;">${cambiosMasivosPendientes.length} cambio(s)</span>`);
+
+        const $container = $('#modalModificarMasivoDias .modal-body-scroll');
+        const $target = $('#modalModificarMasivoDias .cambios-reg-section');
+        if ($container.length && $target.length) {
+            $container.stop().animate({
+                scrollTop: $target.offset().top - $container.offset().top + $container.scrollTop() - 10
+            }, 300);
+        }
+
         $('#btnSaveModificarMasivoDias').prop('disabled', true);
     }
 
@@ -2442,6 +2474,10 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
             descripcion: desc
         });
         renderTablaCambiosMasivos();
+        Swal.mixin({ toast: true, position: 'top-end', showConfirmButton: false, timer: 2500, timerProgressBar: true }).fire({
+            icon: 'success',
+            title: 'Cambio de turno agregado a la lista masiva'
+        });
     });
 
     $(document).on('click', '#btnAddCambioMasivoVehiculo', function () {
@@ -2462,6 +2498,10 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
             descripcion: desc
         });
         renderTablaCambiosMasivos();
+        Swal.mixin({ toast: true, position: 'top-end', showConfirmButton: false, timer: 2500, timerProgressBar: true }).fire({
+            icon: 'success',
+            title: 'Cambio de vehículo agregado a la lista masiva'
+        });
     });
 
     $(document).on('click', '#btnAddCambioMasivoPersonal', function () {
@@ -2484,6 +2524,10 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
             descripcion: desc
         });
         renderTablaCambiosMasivos();
+        Swal.mixin({ toast: true, position: 'top-end', showConfirmButton: false, timer: 2500, timerProgressBar: true }).fire({
+            icon: 'success',
+            title: 'Cambio de personal agregado a la lista masiva'
+        });
     });
 
     $(document).on('click', '#btnValidarModificarMasivoDias', function () {
@@ -2707,6 +2751,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
             renderTablaCambiosRegistrados();
             $('#resultadoModificarDia').removeClass('is-visible is-error is-ok').empty();
             openModalModificarDia();
+            $('#modalModificarDia .modal-body-scroll').scrollTop(0);
         }).fail(function () {
             Swal.fire('Error', 'No se pudo abrir el día para edición.', 'error');
         });
@@ -2717,6 +2762,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         if (!cambiosPendientes.length) {
             $tbody.append('<tr><td colspan="6" style="text-align: center; color: #64748b; padding: 1.25rem;"><i class="fa-solid fa-circle-info"></i> No hay cambios registrados. Agregue cambios usando los botones superiores.</td></tr>');
             $('#btnSaveModificarDia').prop('disabled', true);
+            $('#headerCambiosRegistrados .badge-cambios-count').remove();
             return;
         }
 
@@ -2739,6 +2785,17 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         });
 
         $('#btnSaveModificarDia').prop('disabled', false);
+
+        $('#headerCambiosRegistrados .badge-cambios-count').remove();
+        $('#headerCambiosRegistrados').append(`<span class="badge-cambios-count" style="background: #ffffff; color: #0284c7; padding: 2px 8px; border-radius: 10px; font-weight: 800; font-size: 0.76rem; margin-left: auto;">${cambiosPendientes.length} cambio(s)</span>`);
+
+        const $container = $('#modalModificarDia .modal-body-scroll');
+        const $target = $('#modalModificarDia .cambios-reg-section');
+        if ($container.length && $target.length) {
+            $container.stop().animate({
+                scrollTop: $target.offset().top - $container.offset().top + $container.scrollTop() - 10
+            }, 300);
+        }
     }
 
     // Autocompletado del texto sugerido según motivo predefinido
@@ -2784,6 +2841,10 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
 
         $('#alertTurnoOk').fadeIn();
         renderTablaCambiosRegistrados();
+        Swal.mixin({ toast: true, position: 'top-end', showConfirmButton: false, timer: 2500, timerProgressBar: true }).fire({
+            icon: 'success',
+            title: 'Cambio de turno agregado a la lista'
+        });
     });
 
     // Agregar cambio de Vehículo
@@ -2808,6 +2869,10 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
 
         $('#alertVehiculoOk').fadeIn();
         renderTablaCambiosRegistrados();
+        Swal.mixin({ toast: true, position: 'top-end', showConfirmButton: false, timer: 2500, timerProgressBar: true }).fire({
+            icon: 'success',
+            title: 'Cambio de vehículo agregado a la lista'
+        });
     });
 
     // Agregar cambio de Personal
@@ -2839,6 +2904,10 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
 
         $('#alertPersonalOk').fadeIn();
         renderTablaCambiosRegistrados();
+        Swal.mixin({ toast: true, position: 'top-end', showConfirmButton: false, timer: 2500, timerProgressBar: true }).fire({
+            icon: 'success',
+            title: 'Cambio de personal agregado a la lista'
+        });
     });
 
     // Quitar cambio individual de la lista pendiente
