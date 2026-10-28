@@ -75,12 +75,15 @@ class VehiculoController extends Controller
                 return '<span style="display: inline-block; padding: 3px 8px; border-radius: 9999px; font-size: 0.75rem; font-weight: 700; '.$style.'">'.e($v->estado).'</span>';
             })
             ->addColumn('acciones', function (Vehiculo $v) {
-                $showUrl = route('vehiculos.show', $v);
-
                 return '<div style="display: inline-flex; gap: 0.4rem; justify-content: flex-end;">
-                    <a href="'.$showUrl.'" class="btn-action-edit" style="text-decoration: none;">
-                    </a>
-                    <button type="button" class="btn-action-delete" onclick="eliminarVehiculoSweetAlert('.$v->id.', \''.addslashes($v->placa).'\')">
+                    <button type="button" class="btn-action-view btn-view-vehiculo" data-id="'.$v->id.'" title="Ver detalles del vehículo" style="cursor: pointer;">
+                        <i class="fa-solid fa-eye"></i>
+                    </button>
+                    <button type="button" class="btn-action-edit btn-edit-vehiculo" data-id="'.$v->id.'" title="Editar vehículo" style="cursor: pointer;">
+                        <i class="fa-solid fa-pen-to-square"></i>
+                    </button>
+                    <button type="button" class="btn-action-delete btn-delete-vehiculo" data-id="'.$v->id.'" data-placa="'.e($v->placa).'" data-modelo="'.e($v->modelo_nombre).'" title="Eliminar vehículo" style="cursor: pointer;">
+                        <i class="fa-solid fa-trash-can"></i>
                     </button>
                 </div>';
             })
@@ -283,8 +286,12 @@ class VehiculoController extends Controller
         return redirect()->route('vehiculos.index')->with('success', 'Vehículo registrado correctamente.');
     }
 
-    public function show(Vehiculo $vehiculo): JsonResponse
+    public function show(Request $request, Vehiculo $vehiculo): RedirectResponse|JsonResponse
     {
+        if (! $request->wantsJson() && ! $request->ajax()) {
+            return redirect()->route('vehiculos.index', ['ver' => $vehiculo->id]);
+        }
+
         $vehiculo->load(['imagenes', 'modeloRelacion', 'colorRelacion', 'tipoRelacion']);
 
         return response()->json([

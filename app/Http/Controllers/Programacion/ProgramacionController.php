@@ -981,7 +981,10 @@ class ProgramacionController extends Controller
             $detallesGrupos[] = [
                 'grupo_id' => $r['grupo']->id,
                 'grupo' => $r['grupo']->nombre,
-                'turno' => $r['grupo']->turno,
+                'turno' => $r['propuesta']['turno'],
+                'zona_id' => $r['propuesta']['zona_id'],
+                'vehiculo_id' => $r['propuesta']['vehiculo_id'],
+                'dias' => $r['propuesta']['dias'],
                 'errores' => $r['errores'],
                 'avisos' => $r['avisos'],
                 'sugerencias' => $r['sugerencias'] ?? [],
@@ -1217,6 +1220,12 @@ class ProgramacionController extends Controller
             'tripulacion.*.conductor_id' => ['nullable', 'integer', 'exists:personals,id'],
             'tripulacion.*.ayudantes' => ['nullable', 'array'],
             'tripulacion.*.ayudantes.*' => ['nullable', 'integer', 'exists:personals,id'],
+            'tripulacion.*.turno' => ['nullable', 'string', Rule::in(array_keys(Turno::mapaTurnos()))],
+            'tripulacion.*.zona_id' => ['nullable', 'integer', 'exists:zonas,id'],
+            'tripulacion.*.vehiculo_id' => ['nullable', 'integer', 'exists:vehiculos,id'],
+            'tripulacion.*.dias' => ['nullable', 'array'],
+            'tripulacion.*.dias.*' => ['integer', 'between:1,7'],
+            'tripulacion.*.dias_enviados' => ['nullable'],
             'incluir_feriados' => ['nullable', 'boolean'],
             'control_feriados' => ['nullable'],
             'feriados_omitir' => ['nullable', 'array'],
@@ -1241,15 +1250,28 @@ class ProgramacionController extends Controller
                 $ayudantesIds = $grupo->ayudantes->pluck('id')->map(fn ($id) => (int) $id)->all();
             }
 
+            $turno = $request->input("tripulacion.{$grupo->id}.turno") ?: $grupo->turno;
+            $zonaId = (int) ($request->input("tripulacion.{$grupo->id}.zona_id") ?: $grupo->zona_id);
+            $vehiculoId = (int) ($request->input("tripulacion.{$grupo->id}.vehiculo_id") ?: $grupo->vehiculo_id);
+
+            $diasInput = $request->input("tripulacion.{$grupo->id}.dias");
+            if (is_array($diasInput)) {
+                $dias = $this->normalizarDias(array_map('intval', $diasInput));
+            } elseif ($request->has("tripulacion.{$grupo->id}.dias_enviados")) {
+                $dias = [];
+            } else {
+                $dias = $this->normalizarDias($grupo->dias);
+            }
+
             $propuesta = [
                 'grupo_personal_id' => $grupo->id,
                 'grupo_nombre' => $grupo->nombre,
                 'fecha_inicio' => $datos['fecha_inicio'],
                 'fecha_fin' => $datos['fecha_fin'],
-                'turno' => $grupo->turno,
-                'zona_id' => $grupo->zona_id,
-                'vehiculo_id' => $grupo->vehiculo_id,
-                'dias' => $this->normalizarDias($grupo->dias),
+                'turno' => $turno,
+                'zona_id' => $zonaId,
+                'vehiculo_id' => $vehiculoId,
+                'dias' => $dias,
                 'conductor_id' => $conductorId,
                 'ayudantes' => $ayudantesIds,
                 'incluir_feriados' => $incluirFeriados,
@@ -1259,10 +1281,10 @@ class ProgramacionController extends Controller
             $resultado = $this->evaluar($propuesta, null, $pendientes);
             $pendientes[] = [
                 'etiqueta' => "el grupo \"{$grupo->nombre}\" de esta programación masiva",
-                'turno' => $grupo->turno,
-                'zona_id' => $grupo->zona_id,
+                'turno' => $turno,
+                'zona_id' => $zonaId,
                 'fechas' => $resultado['fechas'],
-                'vehiculo_id' => $grupo->vehiculo_id,
+                'vehiculo_id' => $vehiculoId,
                 'personal_ids' => [$propuesta['conductor_id'], ...$propuesta['ayudantes']],
             ];
 

@@ -256,8 +256,17 @@
                     </div>
                 </div>
 
-                <!-- Pie de la tarjeta: franja verde clara con Editar y Eliminar a la derecha -->
+                <!-- Pie de la tarjeta: franja verde clara con Ver, Editar y Eliminar a la derecha -->
                 <div class="vehiculo-card-footer">
+                    <button
+                        type="button"
+                        class="btn-action-view btn-view-vehiculo"
+                        data-id="{{ $vehiculo->id }}"
+                        title="Ver detalles técnicos del vehículo"
+                    >
+                        <i class="fa-solid fa-eye"></i>
+                        <span>Ver</span>
+                    </button>
                     <button
                         type="button"
                         class="btn-action-edit btn-edit-vehiculo"
@@ -344,7 +353,7 @@
                     </div>
                     <div>
                         <h2 class="modal-title-text" id="modalVehiculoTitle">Registrar Nuevo Vehículo</h2>
-                        <p class="modal-subtitle-text">Complete la información técnica y visual de la unidad</p>
+                        <p class="modal-subtitle-text" id="modalVehiculoSubtitle">Complete la información técnica y visual de la unidad</p>
                     </div>
                 </div>
                 <button type="button" class="btn-close-modal" id="btnCloseModalVehiculo" aria-label="Cerrar modal">

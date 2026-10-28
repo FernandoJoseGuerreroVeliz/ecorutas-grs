@@ -942,6 +942,7 @@
    Estas tablas reciben del controlador botones con texto pero sin ícono;
    aquí se les agrega el ícono de Font Awesome.
    ========================================================================== */
+.catalogos-table .btn-action-view::before,
 .catalogos-table .btn-action-edit::before,
 .catalogos-table .btn-action-delete::before {
     font-family: "Font Awesome 6 Free";
@@ -949,8 +950,18 @@
     font-size: 0.72rem;
 }
 
+.catalogos-table .btn-action-view::before { content: "\f06e"; } /* eye */
 .catalogos-table .btn-action-edit::before { content: "\f044"; } /* pen-to-square */
 .catalogos-table .btn-action-delete::before { content: "\f2ed"; } /* trash-can */
 
-/* En la tabla de vehículos el botón verde es "Ver Detalle": ícono de ojo */
-#tablaVehiculos .btn-action-edit::before { content: "\f06e"; } /* eye */
+#tablaVehiculos .btn-action-view::before { content: "\f06e"; } /* eye */
+#tablaVehiculos .btn-action-edit::before { content: "\f044"; } /* pen-to-square */
+
+.form-control-custom:disabled,
+.form-control-custom.is-disabled-field {
+    background-color: #f8fafc !important;
+    color: #334155 !important;
+    border-color: #cbd5e1 !important;
+    cursor: not-allowed !important;
+    opacity: 0.92;
+}

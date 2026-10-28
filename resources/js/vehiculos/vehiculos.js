@@ -61,10 +61,13 @@ document.addEventListener('DOMContentLoaded', function () {
     const modalVehiculo = document.getElementById('modalVehiculo');
     const modalVehiculoForm = document.getElementById('modalVehiculoForm');
     const modalTitle = document.getElementById('modalVehiculoTitle');
+    const modalSubtitle = document.getElementById('modalVehiculoSubtitle');
     const modalMethodContainer = document.getElementById('modalMethodContainer');
     const btnOpenCreate = document.getElementById('btnOpenCreateVehiculo');
     const btnCloseModal = document.getElementById('btnCloseModalVehiculo');
     const btnCancelModal = document.getElementById('btnCancelModalVehiculo');
+    const btnSubmitModalVehiculo = document.getElementById('btnSubmitModalVehiculo');
+    let isViewMode = false;
 
     // Campos técnicos del formulario
     const inputId = document.getElementById('field_id');
@@ -177,7 +180,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (modalImagePreview) modalImagePreview.src = currentPreviewedImage.url;
 
-        if (currentPreviewedImage.es_principal) {
+        if (isViewMode) {
+            if (previewImageBadge) previewImageBadge.textContent = currentPreviewedImage.es_principal ? 'Portada Oficial' : 'Vista Previa';
+            if (btnMakeCover) btnMakeCover.style.display = 'none';
+            if (badgeCurrentCover) badgeCurrentCover.style.display = currentPreviewedImage.es_principal ? 'inline-flex' : 'none';
+        } else if (currentPreviewedImage.es_principal) {
             if (previewImageBadge) previewImageBadge.textContent = 'Portada Oficial';
             if (btnMakeCover) btnMakeCover.style.display = 'none';
             if (badgeCurrentCover) badgeCurrentCover.style.display = 'inline-flex';
@@ -504,11 +511,58 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    function setFormFieldsDisabled(disabled) {
+        const fieldsToToggle = [
+            inputCodigo,
+            inputPlaca,
+            selectModelo,
+            selectTipoId,
+            inputAnio,
+            inputCapacidad,
+            inputCapacidadCargaTn,
+            inputCapacidadCombustible,
+            inputCapacidadCompactacion,
+            inputCapacidadPersonas,
+            selectEstado,
+            inputDescripcion
+        ];
+
+        fieldsToToggle.forEach(f => {
+            if (!f) return;
+            f.disabled = disabled;
+            if (disabled) {
+                f.classList.add('is-disabled-field');
+            } else {
+                f.classList.remove('is-disabled-field');
+            }
+        });
+
+        if (customColorTrigger) {
+            if (disabled) {
+                customColorTrigger.style.pointerEvents = 'none';
+                customColorTrigger.style.opacity = '0.75';
+                customColorTrigger.style.backgroundColor = '#f8fafc';
+                customColorTrigger.style.cursor = 'not-allowed';
+            } else {
+                customColorTrigger.style.pointerEvents = '';
+                customColorTrigger.style.opacity = '';
+                customColorTrigger.style.backgroundColor = '';
+                customColorTrigger.style.cursor = 'pointer';
+            }
+        }
+    }
+
     function resetFormToCreate() {
+        isViewMode = false;
+        setFormFieldsDisabled(false);
+
         modalVehiculoForm.reset();
         modalVehiculoForm.action = '/vehiculos';
         modalMethodContainer.innerHTML = '';
         modalTitle.textContent = 'Registrar Nuevo Vehículo';
+        if (modalSubtitle) {
+            modalSubtitle.textContent = 'Complete la información técnica y visual de la unidad';
+        }
         currentActiveVehiculoId = null;
         currentVehicleImages = [];
         currentPreviewedImage = null;
@@ -526,6 +580,15 @@ document.addEventListener('DOMContentLoaded', function () {
         if (inputPrincipalName) inputPrincipalName.value = '';
         if (inputPrincipalIdentifier) inputPrincipalIdentifier.value = '';
         if (inputImagenes) inputImagenes.value = '';
+
+        if (dropzone) dropzone.style.display = '';
+        const uploadActionsBar = document.querySelector('.upload-actions-bar');
+        if (uploadActionsBar) uploadActionsBar.style.display = '';
+        document.querySelectorAll('.link-manage-catalog').forEach(el => el.style.display = '');
+
+        if (btnSubmitModalVehiculo) btnSubmitModalVehiculo.style.display = '';
+        if (btnCancelModal) btnCancelModal.textContent = 'Cancelar';
+
         syncFormImages();
         updatePreviewDisplay();
 
@@ -571,6 +634,15 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Eventos en tarjetas
     document.addEventListener('click', function (e) {
+        // Abrir visualización (Ver)
+        const viewBtn = e.target.closest('.btn-view-vehiculo');
+        if (viewBtn) {
+            e.preventDefault();
+            const vehiculoId = viewBtn.getAttribute('data-id');
+            cargarYVerVehiculo(vehiculoId);
+            return;
+        }
+
         // Abrir edición
         const editBtn = e.target.closest('.btn-edit-vehiculo');
         if (editBtn) {
@@ -627,6 +699,111 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
+    // Cargar datos y abrir modal de visualización (Solo Lectura)
+    function cargarYVerVehiculo(id) {
+        fetch(`/vehiculos/${id}`, {
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (!data.success || !data.vehiculo) return;
+
+            const v = data.vehiculo;
+            currentActiveVehiculoId = v.id;
+            isViewMode = true;
+
+            modalVehiculoForm.reset();
+            modalMethodContainer.innerHTML = '';
+            modalTitle.textContent = `Detalles del Vehículo: ${v.placa}`;
+            if (modalSubtitle) {
+                modalSubtitle.textContent = 'Consulta de especificaciones técnicas y fotografías (Solo lectura)';
+            }
+
+            if (inputId) inputId.value = v.id;
+            if (inputCodigo) inputCodigo.value = v.codigo || '';
+            if (inputPlaca) inputPlaca.value = v.placa || '';
+            if (selectModelo) selectModelo.value = v.modelo_id || '';
+
+            if (v.color_id) {
+                setSelectedColor(v.color_id, v.color, v.color_hex);
+            } else {
+                let matched = false;
+                colorOptionItems.forEach(opt => {
+                    if (opt.getAttribute('data-nombre') === v.color) {
+                        setSelectedColor(opt.getAttribute('data-id'), v.color, opt.getAttribute('data-hex'));
+                        matched = true;
+                    }
+                });
+                if (!matched) {
+                    setSelectedColor('', v.color || '', v.color_hex || '#cbd5e1');
+                }
+            }
+
+            if (selectTipoId) {
+                selectTipoId.value = v.tipo_id || '';
+                if (!selectTipoId.value && v.tipo) {
+                    Array.from(selectTipoId.options).forEach(opt => {
+                        if (opt.textContent.trim().toLowerCase() === v.tipo.trim().toLowerCase()) {
+                            selectTipoId.value = opt.value;
+                        }
+                    });
+                }
+            }
+            if (inputTipo) inputTipo.value = v.tipo || '';
+            if (inputAnio) inputAnio.value = v.anio || '';
+            if (inputCapacidad) inputCapacidad.value = v.capacidad || '';
+            if (inputCapacidadCargaTn) inputCapacidadCargaTn.value = (v.capacidad_carga_tn !== null && v.capacidad_carga_tn !== undefined) ? v.capacidad_carga_tn : '';
+            if (inputCapacidadCombustible) inputCapacidadCombustible.value = (v.capacidad_combustible !== null && v.capacidad_combustible !== undefined) ? v.capacidad_combustible : 60;
+            if (inputCapacidadCompactacion) inputCapacidadCompactacion.value = (v.capacidad_compactacion !== null && v.capacidad_compactacion !== undefined) ? v.capacidad_compactacion : 180;
+            if (inputCapacidadPersonas) inputCapacidadPersonas.value = (v.capacidad_personas !== null && v.capacidad_personas !== undefined) ? v.capacidad_personas : 3;
+            if (inputDescripcion) inputDescripcion.value = v.descripcion || '';
+            if (inputSetPrincipalId) inputSetPrincipalId.value = '';
+            if (inputPrincipalIndex) inputPrincipalIndex.value = '0';
+            if (inputPrincipalName) inputPrincipalName.value = '';
+            if (inputPrincipalIdentifier) inputPrincipalIdentifier.value = '';
+            if (inputImagenes) inputImagenes.value = '';
+
+            // Estado
+            if (selectEstado) selectEstado.value = v.estado || 'Disponible';
+            const radio = document.querySelector(`input[name="estado"][value="${v.estado}"]`);
+            if (radio) radio.checked = true;
+
+            // Bloquear todos los campos
+            setFormFieldsDisabled(true);
+
+            // Ocultar dropzone, botones de cambio y enlaces de catálogos
+            if (dropzone) dropzone.style.display = 'none';
+            const uploadActionsBar = document.querySelector('.upload-actions-bar');
+            if (uploadActionsBar) uploadActionsBar.style.display = 'none';
+            document.querySelectorAll('.link-manage-catalog').forEach(el => el.style.display = 'none');
+
+            // Botones footer
+            if (btnSubmitModalVehiculo) btnSubmitModalVehiculo.style.display = 'none';
+            if (btnCancelModal) btnCancelModal.textContent = 'Cerrar';
+
+            // Galería 1:N
+            currentVehicleImages = (v.imagenes || []).map(img => ({
+                id: img.id,
+                url: img.url,
+                ruta: img.ruta,
+                es_principal: Boolean(img.es_principal)
+            }));
+            currentPreviewedImage = currentVehicleImages.find(im => im.es_principal) || currentVehicleImages[0] || null;
+            syncFormImages();
+            renderModalGalleryTray();
+            updatePreviewDisplay();
+
+            openModal(modalVehiculo);
+        })
+        .catch(err => {
+            console.error('Error cargando vehículo para visualización:', err);
+            mostrarToast('Error al obtener la información del vehículo.', 'error');
+        });
+    }
+
     // Cargar datos y abrir modal de edición
     function cargarYEditarVehiculo(id) {
         fetch(`/vehiculos/${id}`, {
@@ -641,10 +818,24 @@ document.addEventListener('DOMContentLoaded', function () {
 
             const v = data.vehiculo;
             currentActiveVehiculoId = v.id;
+            isViewMode = false;
+            setFormFieldsDisabled(false);
+
             modalVehiculoForm.reset();
             modalVehiculoForm.action = `/vehiculos/${v.id}`;
             modalMethodContainer.innerHTML = '<input type="hidden" name="_method" value="PUT">';
             modalTitle.textContent = `Editar Vehículo: ${v.placa}`;
+            if (modalSubtitle) {
+                modalSubtitle.textContent = 'Modifique la información técnica o fotografías de la unidad';
+            }
+
+            if (dropzone) dropzone.style.display = '';
+            const uploadActionsBar = document.querySelector('.upload-actions-bar');
+            if (uploadActionsBar) uploadActionsBar.style.display = '';
+            document.querySelectorAll('.link-manage-catalog').forEach(el => el.style.display = '');
+
+            if (btnSubmitModalVehiculo) btnSubmitModalVehiculo.style.display = '';
+            if (btnCancelModal) btnCancelModal.textContent = 'Cancelar';
 
             if (inputId) inputId.value = v.id;
             if (inputCodigo) inputCodigo.value = v.codigo || '';
@@ -747,8 +938,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
             item.innerHTML = `
                 <img src="${img.url}" alt="Foto ${idx + 1}" onerror="this.onerror=null;this.src='${defaultImageUrl}';">
-                ${img.es_principal ? '<span class="badge-principal-tag">★ Portada</span>' : `<button type="button" class="btn-thumb-star" title="Establecer como foto de portada" data-img-id="${img.id}">★</button>`}
-                <button type="button" class="btn-remove-thumb" title="Eliminar foto" data-img-id="${img.id}">×</button>
+                ${img.es_principal ? '<span class="badge-principal-tag">★ Portada</span>' : (isViewMode ? '' : `<button type="button" class="btn-thumb-star" title="Establecer como foto de portada" data-img-id="${img.id}">★</button>`)}
+                ${isViewMode ? '' : `<button type="button" class="btn-remove-thumb" title="Eliminar foto" data-img-id="${img.id}">×</button>`}
             `;
 
             // Clic en la miniatura para PREVISUALIZAR (no cambia automáticamente la portada)
@@ -1190,6 +1381,17 @@ document.addEventListener('DOMContentLoaded', function () {
             toast.style.transform = 'translateY(10px)';
             setTimeout(() => toast.remove(), 300);
         }, 3200);
+    }
+
+    // Abrir automáticamente el modal si se accede con ?ver=ID
+    try {
+        const urlParams = new URLSearchParams(window.location.search);
+        const verId = urlParams.get('ver');
+        if (verId) {
+            cargarYVerVehiculo(verId);
+        }
+    } catch (e) {
+        console.warn('Error leyendo parámetros de URL:', e);
     }
 
     window.mostrarVehiculoToast = mostrarToast;

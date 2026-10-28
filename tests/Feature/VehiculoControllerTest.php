@@ -218,6 +218,19 @@ class VehiculoControllerTest extends TestCase
         $response->assertJsonPath('vehiculo.placa', 'JSN-789');
     }
 
+    public function test_browser_request_to_show_redirects_to_index_with_ver_parameter(): void
+    {
+        $user = User::factory()->create();
+        $vehiculo = Vehiculo::factory()->create([
+            'codigo' => 'V-051',
+            'placa' => 'JSN-790',
+        ]);
+
+        $response = $this->actingAs($user)->get(route('vehiculos.show', $vehiculo));
+
+        $response->assertRedirect(route('vehiculos.index', ['ver' => $vehiculo->id]));
+    }
+
     public function test_user_can_update_vehicle(): void
     {
         $user = User::factory()->create();

@@ -11,6 +11,7 @@ use App\Models\TipoPersonal;
 use App\Models\User;
 use App\Models\Vacacion;
 use App\Models\Vehiculo;
+use App\Models\Zona;
 use Carbon\Carbon;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -62,12 +63,14 @@ class ProgramacionControllerTest extends TestCase
         parent::setUp();
 
         // Versión mínima de "zonas" (la real usa PostGIS) para poder relacionarla con las programaciones.
-        Schema::create('zonas', function (Blueprint $table) {
-            $table->id();
-            $table->string('codigo')->nullable();
-            $table->string('nombre');
-            $table->string('estado')->default('Activa');
-        });
+        if (! Schema::hasTable('zonas')) {
+            Schema::create('zonas', function (Blueprint $table) {
+                $table->id();
+                $table->string('codigo')->nullable();
+                $table->string('nombre');
+                $table->string('estado')->default('Activa');
+            });
+        }
 
         $this->tipoConductor = TipoPersonal::create(['nombre' => 'Conductor']);
         $this->tipoAyudante = TipoPersonal::create(['nombre' => 'Ayudante']);
@@ -921,5 +924,57 @@ class ProgramacionControllerTest extends TestCase
 
         $this->assertCount(2, $res->json('programacion.detalles'));
         $this->assertSame(2, $res->json('programacion.conteo_estados.total'));
+    }
+
+    public function test_masiva_supports_custom_turno_zona_vehiculo_and_dias(): void
+    {
+        $grupo = $this->crearGrupo('Grupo Base');
+        $otraZonaId = $this->crearZona();
+        $otroVehiculo = Vehiculo::factory()->create(['placa' => 'ALT-999', 'estado' => 'Disponible', 'capacidad_personas' => 3]);
+
+        $payload = [
+            'fecha_inicio' => $this->lunes->format('Y-m-d'),
+            'fecha_fin' => $this->lunes->copy()->addDays(6)->format('Y-m-d'),
+            'grupos' => [$grupo->id],
+            'tripulacion' => [
+                $grupo->id => [
+                    'turno' => 'Tarde',
+                    'zona_id' => $otraZonaId,
+                    'vehiculo_id' => $otroVehiculo->id,
+                    'dias' => [3, 4],
+                    'dias_enviados' => '1',
+                    'conductor_id' => $grupo->conductor_id,
+                    'ayudantes' => $grupo->ayudantes->pluck('id')->all(),
+                ],
+            ],
+        ];
+
+        $resVal = $this->actingAs($this->usuario)
+            ->postJson(route('programacion.masiva.validar'), $payload)
+            ->assertOk()
+            ->assertJsonPath('valido', true)
+            ->assertJsonPath('resultados.0.turno', 'Tarde')
+            ->assertJsonPath('resultados.0.zona_id', $otraZonaId)
+            ->assertJsonPath('resultados.0.vehiculo_id', $otroVehiculo->id)
+            ->assertJsonPath('resultados.0.dias', [3, 4]);
+
+        $this->actingAs($this->usuario)
+            ->postJson(route('programacion.masiva.store'), $payload)
+            ->assertOk();
+
+        $prog = Programacion::latest('id')->first();
+        $this->assertNotNull($prog);
+        $this->assertSame('Tarde', $prog->turno);
+        $this->assertSame($otraZonaId, $prog->zona_id);
+        $this->assertSame($otroVehiculo->id, $prog->vehiculo_id);
+        $this->assertSame([3, 4], $prog->dias);
+
+        $detalles = $prog->detalles()->get();
+        $this->assertCount(2, $detalles);
+        foreach ($detalles as $det) {
+            $this->assertSame('Tarde', $det->turno);
+            $this->assertSame($otraZonaId, $det->zona_id);
+            $this->assertSame($otroVehiculo->id, $det->vehiculo_id);
+        }
     }
 }

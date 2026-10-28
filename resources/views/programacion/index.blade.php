@@ -543,9 +543,9 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         /* ---------- Cards Programación Masiva ---------- */
         .masiva-grupos-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
             gap: 1rem;
-            max-height: 480px;
+            max-height: 520px;
             overflow-y: auto;
             padding: 0.25rem;
         }
@@ -575,12 +575,35 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
             border-bottom: 1px solid #e2e8f0;
             padding-bottom: 0.45rem;
         }
-        .masiva-grupo-meta {
-            font-size: 0.8rem;
-            color: #475569;
+        .masiva-dias-selector {
             display: flex;
-            flex-direction: column;
             gap: 0.25rem;
+            flex-wrap: wrap;
+        }
+        .masiva-dia-chip {
+            cursor: pointer;
+            margin: 0;
+            user-select: none;
+        }
+        .masiva-dia-badge {
+            display: inline-block;
+            padding: 2px 7px;
+            border-radius: 5px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            border: 1px solid #cbd5e1;
+            background: #f8fafc;
+            color: #64748b;
+            transition: all 0.15s ease;
+        }
+        .masiva-dia-badge:hover {
+            border-color: #059669;
+            color: #059669;
+        }
+        .masiva-dia-badge.active {
+            background: #059669;
+            color: #ffffff;
+            border-color: #059669;
         }
         .filter-turnos-pills {
             display: flex;
@@ -1051,7 +1074,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
                     <div>
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
                             <strong style="color: #1e293b; font-size: 0.92rem;">Grupos de Trabajo</strong>
-                            <small style="color: #64748b;">Aparecerán todos los grupos creados donde podrá cambiar conductor o ayudantes.</small>
+                            <small style="color: #64748b;">Puede personalizar el turno, zona, vehículo, días y tripulación de cada grupo.</small>
                         </div>
 
                         <div class="masiva-grupos-grid" id="masivaGruposGrid">
@@ -1062,21 +1085,68 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
                                 ?>
                                 <div class="masiva-grupo-card" data-grupo-id="{{ $grupo['id'] }}" data-turno="{{ $grupo['turno'] }}">
                                     <div class="masiva-grupo-header">
-                                        <span>{{ $grupo['nombre'] }}</span>
-                                        <label style="cursor: pointer; display: inline-flex; align-items: center; gap: 0.25rem;" title="Incluir / Excluir este grupo de la programación">
+                                        <span style="font-size: 0.92rem; font-weight: 800; color: #1e293b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="{{ $grupo['nombre'] }}">{{ $grupo['nombre'] }}</span>
+                                        <label style="cursor: pointer; display: inline-flex; align-items: center; gap: 0.3rem;" title="Incluir / Excluir este grupo de la programación">
+                                            <span style="font-size: 0.74rem; font-weight: 600; color: #64748b;">Incluir</span>
                                             <input type="checkbox" class="masiva-check-grupo" name="grupos[]" value="{{ $grupo['id'] }}" checked>
                                         </label>
                                     </div>
-                                    <div class="masiva-grupo-meta">
-                                        <div><strong style="color: #64748b;">Zona:</strong> <span style="font-weight: 600; color: #1e293b;">{{ $grupo['zona_label'] ?: '—' }}</span></div>
-                                        <div><strong style="color: #64748b;">Turno:</strong> <span style="background: #e0f2fe; color: #0284c7; padding: 1px 7px; border-radius: 4px; font-weight: 700; font-size: 0.75rem;">{{ $grupo['turno'] }}</span></div>
-                                        <div><strong style="color: #64748b;">Días:</strong> <span style="color: #334155;">{{ implode(', ', array_map(fn($d) => $dias[$d] ?? $d, $grupo['dias'] ?? [])) }}</span></div>
-                                        <div><strong style="color: #64748b;">Vehículo:</strong> <span style="background: #f1f5f9; color: #334155; padding: 1px 7px; border-radius: 4px; font-family: monospace; font-weight: 700; font-size: 0.75rem; border: 1px solid #cbd5e1;">{{ $grupo['vehiculo_label'] }} (Capacidad: {{ $grupo['vehiculo_capacidad'] }})</span></div>
+
+                                    <!-- Turno y Zona -->
+                                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.45rem;">
+                                        <div>
+                                            <label class="form-label-custom" style="font-size: 0.74rem; margin-bottom: 2px;">Turno:</label>
+                                            <select name="tripulacion[{{ $grupo['id'] }}][turno]" class="form-control-custom masiva-turno-select" style="font-size: 0.78rem; padding: 0.3rem 0.4rem; height: 32px;">
+                                                @foreach ($turnos as $t => $h)
+                                                    <option value="{{ $t }}" {{ $t == $grupo['turno'] ? 'selected' : '' }}>{{ $t }}</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="form-label-custom" style="font-size: 0.74rem; margin-bottom: 2px;">Zona:</label>
+                                            <select name="tripulacion[{{ $grupo['id'] }}][zona_id]" class="form-control-custom masiva-zona-select" style="font-size: 0.78rem; padding: 0.3rem 0.4rem; height: 32px;">
+                                                @foreach ($zonas as $z)
+                                                    <option value="{{ $z->id }}" {{ $z->id == $grupo['zona_id'] ? 'selected' : '' }}>{{ $z->nombre }}</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
                                     </div>
 
+                                    <!-- Vehículo -->
+                                    <div>
+                                        <label class="form-label-custom" style="font-size: 0.74rem; margin-bottom: 2px;">Vehículo:</label>
+                                        <select name="tripulacion[{{ $grupo['id'] }}][vehiculo_id]" class="form-control-custom masiva-vehiculo-select" style="font-size: 0.78rem; padding: 0.3rem 0.4rem; height: 32px;">
+                                            @foreach ($vehiculos as $v)
+                                                <option value="{{ $v['id'] }}" data-capacidad="{{ $v['capacidad'] }}" {{ $v['id'] == $grupo['vehiculo_id'] ? 'selected' : '' }}>
+                                                    {{ $v['label'] }} (Cap: {{ $v['capacidad'] }})
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+
+                                    <!-- Días Operativos -->
+                                    <div>
+                                        <input type="hidden" name="tripulacion[{{ $grupo['id'] }}][dias_enviados]" value="1">
+                                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px;">
+                                            <label class="form-label-custom" style="font-size: 0.74rem; margin-bottom: 0;">Días Operativos:</label>
+                                            <small class="masiva-dias-count" style="font-size: 0.7rem; color: #64748b;">{{ count($grupo['dias'] ?? []) }} día(s)</small>
+                                        </div>
+                                        <div class="masiva-dias-selector">
+                                            @foreach ($dias as $num => $nom)
+                                                @php $activo = in_array($num, $grupo['dias'] ?? []); @endphp
+                                                <label class="masiva-dia-chip">
+                                                    <input type="checkbox" name="tripulacion[{{ $grupo['id'] }}][dias][]" value="{{ $num }}" class="masiva-dia-check" {{ $activo ? 'checked' : '' }} style="display: none;">
+                                                    <span class="masiva-dia-badge {{ $activo ? 'active' : '' }}" title="{{ $nom }}">{{ mb_substr($nom, 0, 3) }}</span>
+                                                </label>
+                                            @endforeach
+                                        </div>
+                                    </div>
+
+                                    <div style="border-top: 1px dashed #e2e8f0; margin: 0.1rem 0;"></div>
+
                                     <!-- Conductor -->
-                                    <div style="display: flex; flex-direction: column; gap: 0.2rem; margin-top: 0.25rem;">
-                                        <label class="form-label-custom" style="font-size: 0.76rem; margin-bottom: 0;">Conductor:</label>
+                                    <div style="display: flex; flex-direction: column; gap: 0.2rem;">
+                                        <label class="form-label-custom" style="font-size: 0.74rem; margin-bottom: 0;">Conductor:</label>
                                         <select name="tripulacion[{{ $grupo['id'] }}][conductor_id]" class="form-control-custom masiva-conductor-select" style="font-size: 0.82rem; padding: 0.35rem 0.5rem;">
                                             <option value="">Seleccione conductor</option>
                                             @foreach ($conductores as $c)
@@ -1089,23 +1159,26 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
                                     </div>
 
                                     <!-- Ayudantes -->
-                                    @for ($i = 0; $i < $numAyudantes; $i++)
-                                        @php
-                                            $defaultAyudanteId = $grupo['ayudantes'][$i]['id'] ?? '';
-                                        @endphp
-                                        <div style="display: flex; flex-direction: column; gap: 0.2rem;">
-                                            <label class="form-label-custom" style="font-size: 0.76rem; margin-bottom: 0;">Ayudante {{ $i + 1 }}:</label>
-                                            <select name="tripulacion[{{ $grupo['id'] }}][ayudantes][]" class="form-control-custom masiva-ayudante-select" style="font-size: 0.82rem; padding: 0.35rem 0.5rem;">
-                                                <option value="">Seleccione ayudante</option>
-                                                @foreach ($ayudantes as $a)
-                                                    <option value="{{ $a->id }}" {{ $a->id == $defaultAyudanteId ? 'selected' : '' }}>{{ $a->nombre_completo }}</option>
-                                                @endforeach
-                                            </select>
-                                            <div class="masiva-status-hint" id="status_ayu_{{ $grupo['id'] }}_{{ $i }}">
-                                                <small style="color: #059669; font-size: 0.72rem;"><i class="fa-solid fa-circle-check"></i> Seleccione técnico para validar</small>
+                                    <div class="masiva-ayudantes-container" data-grupo-id="{{ $grupo['id'] }}" style="display: flex; flex-direction: column; gap: 0.45rem;">
+                                        @for ($i = 0; $i < 4; $i++)
+                                            @php
+                                                $visible = $i < $numAyudantes;
+                                                $defaultAyudanteId = $grupo['ayudantes'][$i]['id'] ?? '';
+                                            @endphp
+                                            <div class="masiva-ayudante-row" data-index="{{ $i }}" style="{{ $visible ? '' : 'display: none;' }} display: flex; flex-direction: column; gap: 0.2rem;">
+                                                <label class="form-label-custom" style="font-size: 0.74rem; margin-bottom: 0;">Ayudante {{ $i + 1 }}:</label>
+                                                <select name="tripulacion[{{ $grupo['id'] }}][ayudantes][]" class="form-control-custom masiva-ayudante-select" style="font-size: 0.82rem; padding: 0.35rem 0.5rem;" {{ $visible ? '' : 'disabled' }}>
+                                                    <option value="">Seleccione ayudante</option>
+                                                    @foreach ($ayudantes as $a)
+                                                        <option value="{{ $a->id }}" {{ $a->id == $defaultAyudanteId ? 'selected' : '' }}>{{ $a->nombre_completo }}</option>
+                                                    @endforeach
+                                                </select>
+                                                <div class="masiva-status-hint" id="status_ayu_{{ $grupo['id'] }}_{{ $i }}">
+                                                    <small style="color: #059669; font-size: 0.72rem;"><i class="fa-solid fa-circle-check"></i> Seleccione técnico para validar</small>
+                                                </div>
                                             </div>
-                                        </div>
-                                    @endfor
+                                        @endfor
+                                    </div>
                                 </div>
                             @empty
                                 <div style="grid-column: 1 / -1; padding: 2rem; text-align: center; color: #64748b;">
@@ -1686,7 +1759,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
 
     <!-- Modal Detalles del Grupo (Personal Asignado e Historial de Cambios) -->
     <div class="modal-overlay" id="modalDetalleDia" role="dialog" aria-modal="true" aria-labelledby="modalDetalleDiaTitle">
-        <div class="modal-dialog-large" style="max-width: 680px;">
+        <div class="modal-dialog-large" style="max-width: 980px; width: 95%;">
             <div class="modal-header-styled">
                 <div class="modal-header-info">
                     <div class="modal-header-icon" style="background: #dcfce7; color: #166534;"><i class="fa-solid fa-users-gear"></i></div>
@@ -1700,35 +1773,56 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
                 </button>
             </div>
 
-            <div class="modal-body-scroll" style="display: flex; flex-direction: column; gap: 1.25rem;">
+            <div class="modal-body-scroll" style="display: flex; flex-direction: column; gap: 1rem;">
+                <!-- Tarjeta: Datos Operativos del Día -->
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0.65rem 0.9rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.65rem; font-size: 0.82rem;">
+                    <div>
+                        <span style="display: block; color: #64748b; font-size: 0.7rem; font-weight: 700; text-transform: uppercase;">Estado del Día</span>
+                        <div id="detDiaEstadoBadge" style="margin-top: 2px;">—</div>
+                    </div>
+                    <div>
+                        <span style="display: block; color: #64748b; font-size: 0.7rem; font-weight: 700; text-transform: uppercase;">Turno Operativo</span>
+                        <span style="color: #1e293b; font-weight: 600;" id="detDiaTurno">—</span>
+                    </div>
+                    <div>
+                        <span style="display: block; color: #64748b; font-size: 0.7rem; font-weight: 700; text-transform: uppercase;">Zona Asignada</span>
+                        <span style="color: #1e293b; font-weight: 600;" id="detDiaZona">—</span>
+                    </div>
+                    <div>
+                        <span style="display: block; color: #64748b; font-size: 0.7rem; font-weight: 700; text-transform: uppercase;">Vehículo</span>
+                        <span style="color: #1e293b; font-weight: 600;" id="detDiaVehiculo">—</span>
+                    </div>
+                </div>
+
                 <!-- Sección 1: Personal Asignado -->
                 <div style="border-radius: 12px; border: 1px solid #d5e0cd; overflow: hidden; background: #ffffff;">
                     <div style="background: #16a34a; color: #ffffff; padding: 0.55rem 0.9rem; font-weight: 800; font-size: 0.88rem; display: flex; align-items: center; gap: 0.45rem;">
                         <i class="fa-solid fa-user-check"></i><span>Personal Asignado</span>
                     </div>
-                    <div id="listaPersonalAsignadoDia" style="padding: 0.85rem; display: flex; flex-direction: column; gap: 0.55rem;">
+                    <div id="listaPersonalAsignadoDia" style="padding: 0.75rem 0.85rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.6rem;">
                         <!-- JS rellena aquí -->
                     </div>
                 </div>
 
                 <!-- Sección 2: Historial de Cambios -->
                 <div style="border-radius: 12px; border: 1px solid #cbd5e1; overflow: hidden; background: #ffffff;">
-                    <div style="background: #0284c7; color: #ffffff; padding: 0.55rem 0.9rem; font-weight: 800; font-size: 0.88rem; display: flex; align-items: center; gap: 0.45rem;">
-                        <i class="fa-solid fa-clock-rotate-left"></i><span>Historial de Cambios</span>
+                    <div style="background: #0284c7; color: #ffffff; padding: 0.55rem 0.9rem; font-weight: 800; font-size: 0.88rem; display: flex; justify-content: space-between; align-items: center;">
+                        <span><i class="fa-solid fa-clock-rotate-left" style="margin-right: 0.4rem;"></i>Historial de Cambios Registrados</span>
+                        <span id="detDiaTotalCambiosBadge" style="background: rgba(255, 255, 255, 0.25); color: #ffffff; padding: 2px 8px; border-radius: 9999px; font-size: 0.72rem; font-weight: 700;">0 cambio(s)</span>
                     </div>
-                    <div style="overflow-x: auto;">
-                        <table style="width: 100%; border-collapse: collapse; font-size: 0.82rem;" id="tablaHistorialCambiosDia">
+                    <div style="max-height: 380px; overflow-y: auto; overflow-x: auto;">
+                        <table style="width: 100%; min-width: 740px; border-collapse: collapse; font-size: 0.82rem;" id="tablaHistorialCambiosDia">
                             <thead>
-                                <tr style="background: #f8fafc; border-bottom: 1px solid #e2e8f0; color: #475569;">
-                                    <th style="padding: 0.55rem 0.75rem; text-align: left;">FECHA</th>
-                                    <th style="padding: 0.55rem 0.75rem; text-align: left;">TIPO</th>
-                                    <th style="padding: 0.55rem 0.75rem; text-align: left;">ANTERIOR</th>
-                                    <th style="padding: 0.55rem 0.75rem; text-align: left;">NUEVO</th>
+                                <tr style="background: #f8fafc; border-bottom: 1px solid #e2e8f0; color: #475569; position: sticky; top: 0; z-index: 2;">
+                                    <th style="padding: 0.55rem 0.75rem; text-align: left; width: 140px; white-space: nowrap;">FECHA</th>
+                                    <th style="padding: 0.55rem 0.75rem; text-align: left; width: 130px; white-space: nowrap;">TIPO</th>
+                                    <th style="padding: 0.55rem 0.75rem; text-align: left; width: 190px;">ANTERIOR</th>
+                                    <th style="padding: 0.55rem 0.75rem; text-align: left; width: 210px;">NUEVO</th>
                                     <th style="padding: 0.55rem 0.75rem; text-align: left;">MOTIVO</th>
                                 </tr>
                             </thead>
                             <tbody id="tbodyHistorialCambiosDia">
-                                <tr><td colspan="5" style="text-align: center; color: #64748b; padding: 1rem;">Sin cambios registrados en este día.</td></tr>
+                                <tr><td colspan="5" style="text-align: center; color: #64748b; padding: 1.5rem;">Sin cambios registrados en este día.</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -2224,9 +2318,41 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         $('#modalProgramacionMasivaTitle').text('Programación Masiva');
         $('#masivaFeriadosList').html('<small style="color: #94a3b8;">Seleccione fechas de inicio y fin para evaluar feriados en el rango.</small>');
         $('#resultadoValidacionGeneral').hide();
-        $('.masiva-grupo-card').removeClass('is-excluded').show();
+        $('.masiva-grupo-card').removeClass('is-excluded').css('border-color', '#cbd5e1').show();
         $('.masiva-check-grupo').prop('checked', true);
-        $('.masiva-grupo-card select').prop('disabled', false);
+        $('.masiva-grupo-card select, .masiva-grupo-card input').prop('disabled', false);
+
+        $('.masiva-grupo-card').each(function () {
+            const $card = $(this);
+            const turno = $card.find('.masiva-turno-select').val();
+            if (turno) $card.attr('data-turno', turno);
+
+            // Re-sync chips de días
+            $card.find('.masiva-dia-check').each(function () {
+                $(this).closest('.masiva-dia-chip').find('.masiva-dia-badge').toggleClass('active', this.checked);
+            });
+            const count = $card.find('.masiva-dia-check:checked').length;
+            $card.find('.masiva-dias-count').text(`${count} día(s)`);
+
+            // Re-sync capacidad de vehículo y slots de ayudantes
+            const cap = parseInt($card.find('.masiva-vehiculo-select option:selected').data('capacidad') || 3, 10);
+            const maxAyu = Math.max(1, Math.min(4, cap - 1));
+            $card.find('.masiva-ayudante-row').each(function (idx) {
+                const $row = $(this);
+                const $select = $row.find('.masiva-ayudante-select');
+                if (idx < maxAyu) {
+                    $row.show();
+                    $select.prop('disabled', false);
+                } else {
+                    $row.hide();
+                    $select.val('').prop('disabled', true);
+                }
+                if ($.fn.select2 && $select.data('select2')) {
+                    $select.trigger('change.select2');
+                }
+            });
+        });
+
         $('.masiva-status-hint').html('<small style="color: #059669; font-size: 0.72rem;"><i class="fa-solid fa-circle-check"></i> Seleccione técnico para validar</small>');
         $('#masivaTurnosFilter .turnos-pill').removeClass('active');
         $('#masivaTurnosFilter .turnos-pill[data-turno="Todos"]').addClass('active');
@@ -2235,7 +2361,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
 
     function actualizarOpcionesTripulacionCard($card) {
         const conductorId = $card.find('.masiva-conductor-select').val();
-        const $ayudanteSelects = $card.find('.masiva-ayudante-select');
+        const $ayudanteSelects = $card.find('.masiva-ayudante-select:not(:disabled)');
 
         const selectedAyudantes = [];
         $ayudanteSelects.each(function () {
@@ -2254,6 +2380,9 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
 
                 $(this).prop('disabled', ocupadoPorOtroAyudante || ocupadoPorConductor);
             });
+            if ($.fn.select2 && $(this).data('select2')) {
+                $(this).trigger('change.select2');
+            }
         });
     }
 
@@ -2262,6 +2391,62 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
             actualizarOpcionesTripulacionCard($(this));
         });
     }
+
+    // Toggle de días operativos
+    $(document).on('change', '.masiva-dia-check', function () {
+        const $badge = $(this).closest('.masiva-dia-chip').find('.masiva-dia-badge');
+        $badge.toggleClass('active', this.checked);
+        const $card = $(this).closest('.masiva-grupo-card');
+        const count = $card.find('.masiva-dia-check:checked').length;
+        $card.find('.masiva-dias-count').text(`${count} día(s)`);
+        $('#btnSaveProgramacionMasiva').prop('disabled', true);
+    });
+
+    // Cambio de turno en la tarjeta
+    $(document).on('change', '.masiva-turno-select', function () {
+        const $card = $(this).closest('.masiva-grupo-card');
+        const nuevoTurno = $(this).val();
+        $card.attr('data-turno', nuevoTurno);
+        const activeTurno = $('#masivaTurnosFilter .turnos-pill.active').data('turno');
+        if (activeTurno && activeTurno !== 'Todos') {
+            if (nuevoTurno === activeTurno) {
+                $card.show();
+            } else {
+                $card.hide();
+            }
+        }
+        $('#btnSaveProgramacionMasiva').prop('disabled', true);
+    });
+
+    // Cambio de zona en la tarjeta
+    $(document).on('change', '.masiva-zona-select', function () {
+        $('#btnSaveProgramacionMasiva').prop('disabled', true);
+    });
+
+    // Cambio de vehículo en la tarjeta (re-ajustar slots de ayudantes por capacidad)
+    $(document).on('change', '.masiva-vehiculo-select', function () {
+        const $card = $(this).closest('.masiva-grupo-card');
+        const cap = parseInt($(this).find('option:selected').data('capacidad') || 3, 10);
+        const maxAyu = Math.max(1, Math.min(4, cap - 1));
+
+        $card.find('.masiva-ayudante-row').each(function (idx) {
+            const $row = $(this);
+            const $select = $row.find('.masiva-ayudante-select');
+            if (idx < maxAyu) {
+                $row.show();
+                $select.prop('disabled', false);
+            } else {
+                $row.hide();
+                $select.val('').prop('disabled', true);
+            }
+            if ($.fn.select2 && $select.data('select2')) {
+                $select.trigger('change.select2');
+            }
+        });
+
+        actualizarOpcionesTripulacionCard($card);
+        $('#btnSaveProgramacionMasiva').prop('disabled', true);
+    });
 
     $(document).on('change', '.masiva-ayudante-select', function () {
         const $card = $(this).closest('.masiva-grupo-card');
@@ -2284,7 +2469,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
             }
 
             let count = 0;
-            $card.find('.masiva-ayudante-select').each(function () {
+            $card.find('.masiva-ayudante-select:not(:disabled)').each(function () {
                 if ($(this).val() === selectedVal) count++;
             });
 
@@ -2310,7 +2495,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         const conductorId = $(this).val();
 
         if (conductorId) {
-            $card.find('.masiva-ayudante-select').each(function () {
+            $card.find('.masiva-ayudante-select:not(:disabled)').each(function () {
                 if ($(this).val() === conductorId) {
                     const nombre = $(this).find('option:selected').text();
                     $(this).val('');
@@ -2353,10 +2538,18 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         const $card = $(this).closest('.masiva-grupo-card');
         if (this.checked) {
             $card.removeClass('is-excluded');
-            $card.find('select').prop('disabled', false);
+            $card.find('select, input:not(.masiva-check-grupo)').prop('disabled', false);
+            // Re-apply vehicle capacity for ayudantes
+            const cap = parseInt($card.find('.masiva-vehiculo-select option:selected').data('capacidad') || 3, 10);
+            const maxAyu = Math.max(1, Math.min(4, cap - 1));
+            $card.find('.masiva-ayudante-row').each(function (idx) {
+                if (idx >= maxAyu) {
+                    $(this).hide().find('select').prop('disabled', true);
+                }
+            });
         } else {
             $card.addClass('is-excluded');
-            $card.find('select').prop('disabled', true);
+            $card.find('select, input:not(.masiva-check-grupo)').prop('disabled', true);
         }
         $('#btnSaveProgramacionMasiva').prop('disabled', true);
     });
@@ -2473,10 +2666,12 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
             $tabs.append(`<button type="button" class="turnos-pill btn-val-grupo-tab" data-grupo-id="${r.grupo_id}">${escapeHtml(r.grupo)}${dot}</button>`);
         });
 
-        // Actualizar hints individuales en las tarjetas
+        // Actualizar hints individuales y resaltar tarjetas con inconsistencias
+        $('.masiva-grupo-card').css('border-color', '#cbd5e1');
         $('.masiva-status-hint').html('<small style="color: #059669; font-size: 0.72rem;"><i class="fa-solid fa-circle-check"></i> Disponible</small>');
         (res.resultados || []).forEach((r) => {
             if (r.errores && r.errores.length > 0) {
+                $(`.masiva-grupo-card[data-grupo-id="${r.grupo_id}"]`).css('border-color', '#ef4444');
                 r.errores.forEach((err) => {
                     const errLower = err.toLowerCase();
                     if (errLower.includes('conductor')) {
@@ -2994,27 +3189,42 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
             $('#modalDetalleDiaTitle').text(`Detalles del Grupo - ${det.fecha}`);
             $('#modalDetalleDiaSubtitle').text(`${det.grupo_nombre} · ${det.programacion_codigo} · Turno ${det.turno} (${det.horario})`);
 
+            // 0. Datos Operativos del Día
+            const badgeColors = {
+                'Programado': 'background: #dcfce7; color: #166534;',
+                'Reprogramado': 'background: #fef9c3; color: #854d0e;',
+                'Finalizado': 'background: #dbeafe; color: #1e40af;',
+                'Cancelado': 'background: #fee2e2; color: #991b1b;'
+            };
+            const color = badgeColors[det.estado] || 'background: #f1f5f9; color: #475569;';
+            $('#detDiaEstadoBadge').html(`<span style="display: inline-block; padding: 2px 8px; border-radius: 9999px; font-size: 0.74rem; font-weight: 700; ${color}">${escapeHtml(det.estado || 'Programado')}</span>`);
+            $('#detDiaTurno').text(det.turno ? `${det.turno} (${det.horario})` : '—');
+            $('#detDiaZona').text(det.zona || '—');
+            $('#detDiaVehiculo').text(det.vehiculo_label || '—');
+
             // 1. Personal Asignado
             const $lista = $('#listaPersonalAsignadoDia').empty();
             (res.personal_asignado || []).forEach((p) => {
                 const isCond = p.rol === 'Conductor';
                 const badgeStyle = isCond ? 'background: #0284c7; color: #ffffff;' : 'background: #16a34a; color: #ffffff;';
                 $lista.append(`
-                    <div style="display: flex; align-items: center; justify-content: space-between; padding: 0.45rem 0.65rem; background: #f8fafc; border-radius: 8px; border: 1px solid #e2e8f0;">
-                        <div style="display: flex; align-items: center; gap: 0.65rem;">
-                            <span style="display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 0.74rem; font-weight: 800; ${badgeStyle}">${escapeHtml(p.rol)}</span>
-                            <i class="fa-solid fa-circle-user" style="color: #64748b; font-size: 1.1rem;"></i>
-                            <strong style="color: #2E3B23; font-size: 0.85rem;">${escapeHtml(p.nombre)}</strong>
+                    <div style="display: flex; align-items: center; justify-content: space-between; padding: 0.5rem 0.75rem; background: #f8fafc; border-radius: 8px; border: 1px solid #e2e8f0;">
+                        <div style="display: flex; align-items: center; gap: 0.5rem; min-width: 0;">
+                            <span style="display: inline-block; padding: 2px 7px; border-radius: 5px; font-size: 0.72rem; font-weight: 800; flex-shrink: 0; ${badgeStyle}">${escapeHtml(p.rol)}</span>
+                            <strong style="color: #2E3B23; font-size: 0.84rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${escapeHtml(p.nombre)}">${escapeHtml(p.nombre)}</strong>
                         </div>
-                        <small style="color: #64748b; font-family: monospace;">DNI: ${escapeHtml(p.dni || '—')}</small>
+                        <small style="color: #64748b; font-family: monospace; font-size: 0.76rem; flex-shrink: 0; margin-left: 0.5rem;">${escapeHtml(p.dni || '—')}</small>
                     </div>
                 `);
             });
 
             // 2. Historial de Cambios
             const $tbody = $('#tbodyHistorialCambiosDia').empty();
+            const totalCambios = (res.historial_cambios || []).length;
+            $('#detDiaTotalCambiosBadge').text(`${totalCambios} cambio(s)`);
+
             if (!res.historial_cambios || !res.historial_cambios.length) {
-                $tbody.append('<tr><td colspan="5" style="text-align: center; color: #64748b; padding: 1.25rem;">Sin cambios registrados en este día.</td></tr>');
+                $tbody.append('<tr><td colspan="5" style="text-align: center; color: #64748b; padding: 1.5rem;">Sin cambios registrados en este día.</td></tr>');
             } else {
                 res.historial_cambios.forEach((c) => {
                     const tipoStyle = c.tipo === 'Turno'
@@ -3027,11 +3237,21 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
 
                     $tbody.append(`
                         <tr style="border-bottom: 1px solid #f1f5f9;">
-                            <td style="padding: 0.55rem 0.75rem; white-space: nowrap; color: #475569;">${escapeHtml(c.fecha)}</td>
-                            <td style="padding: 0.55rem 0.75rem;"><span style="display: inline-block; padding: 2px 7px; border-radius: 5px; font-size: 0.74rem; font-weight: 700; ${tipoStyle}">${escapeHtml(c.tipo)}</span>${origenBadge}</td>
-                            <td style="padding: 0.55rem 0.75rem; color: #64748b;">${escapeHtml(c.anterior)}</td>
-                            <td style="padding: 0.55rem 0.75rem; font-weight: 700; color: #1e293b;">${escapeHtml(c.nuevo)}</td>
-                            <td style="padding: 0.55rem 0.75rem; color: #334155;">${escapeHtml(c.motivo)}</td>
+                            <td style="padding: 0.6rem 0.75rem; white-space: nowrap; color: #475569; font-size: 0.8rem; vertical-align: top;">
+                                <i class="fa-regular fa-calendar" style="color: #94a3b8; margin-right: 3px;"></i>${escapeHtml(c.fecha)}
+                            </td>
+                            <td style="padding: 0.6rem 0.75rem; vertical-align: top; white-space: nowrap;">
+                                <span style="display: inline-block; padding: 2px 7px; border-radius: 5px; font-size: 0.72rem; font-weight: 700; ${tipoStyle}">${escapeHtml(c.tipo)}</span>${origenBadge}
+                            </td>
+                            <td style="padding: 0.6rem 0.75rem; color: #64748b; font-size: 0.81rem; vertical-align: top; line-height: 1.35; word-break: break-word;">
+                                ${escapeHtml(c.anterior)}
+                            </td>
+                            <td style="padding: 0.6rem 0.75rem; font-weight: 700; color: #1e293b; font-size: 0.82rem; vertical-align: top; line-height: 1.35; word-break: break-word;">
+                                ${escapeHtml(c.nuevo)}
+                            </td>
+                            <td style="padding: 0.6rem 0.75rem; color: #334155; font-size: 0.81rem; vertical-align: top; line-height: 1.4; word-break: break-word;">
+                                ${escapeHtml(c.motivo)}
+                            </td>
                         </tr>
                     `);
                 });
