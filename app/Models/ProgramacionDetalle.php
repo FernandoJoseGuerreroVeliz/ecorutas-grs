@@ -12,7 +12,7 @@ class ProgramacionDetalle extends Model
 {
     use HasFactory;
 
-    public const ESTADOS = ['Programado', 'Reprogramado', 'Finalizado', 'Cancelado'];
+    public const ESTADOS = ['Programado', 'Reprogramado', 'En Curso', 'Finalizado', 'Cancelado'];
 
     protected $table = 'programacion_detalles';
 
@@ -24,6 +24,13 @@ class ProgramacionDetalle extends Model
         'vehiculo_id',
         'conductor_id',
         'estado',
+        'hora_inicio_recorrido',
+        'hora_fin_recorrido',
+        'ultima_lat',
+        'ultima_lng',
+        'velocidad_kmh',
+        'rumbo',
+        'ubicacion_actualizada_en',
         'observaciones',
     ];
 
@@ -59,5 +66,15 @@ class ProgramacionDetalle extends Model
     public function cambios(): HasMany
     {
         return $this->hasMany(ProgramacionDetalleCambio::class, 'programacion_detalle_id')->latest('id');
+    }
+
+    public function turnosPersonal(): HasMany
+    {
+        return $this->hasMany(ProgramacionDetalleTurnoPersonal::class, 'programacion_detalle_id');
+    }
+
+    public function ubicaciones(): HasMany
+    {
+        return $this->hasMany(RecorridoUbicacion::class, 'programacion_detalle_id');
     }
 }
