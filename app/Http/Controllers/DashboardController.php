@@ -22,7 +22,11 @@ class DashboardController extends Controller
         $fecha = $request->filled('fecha') ? $request->fecha : Carbon::today()->format('Y-m-d');
         $turnoSeleccionado = $request->filled('turno') ? $request->turno : 'Todos';
 
-        $turnos = Turno::where('activo', true)->pluck('nombre')->all();
+        try {
+            $turnos = array_keys(Turno::mapaTurnos());
+        } catch (\Throwable) {
+            $turnos = ['Mañana', 'Tarde', 'Noche'];
+        }
         if (empty($turnos)) {
             $turnos = ['Mañana', 'Tarde', 'Noche'];
         }
@@ -95,7 +99,7 @@ class DashboardController extends Controller
             ]);
         }
 
-        $motivos = Motivo::activos()->orderBy('nombre')->get(['id', 'nombre']);
+        $motivos = $this->obtenerMotivosCatalogo();
 
         return view('dashboard', compact(
             'fecha',
@@ -124,7 +128,7 @@ class DashboardController extends Controller
 
         $disponiblesConductores = $this->obtenerPersonalDisponible('Conductor', $fechaStr, $turnoStr, $detalle->conductor_id);
         $disponiblesAyudantes = $this->obtenerPersonalDisponible('Ayudante', $fechaStr, $turnoStr, $detalle->ayudantes->pluck('id')->all());
-        $motivos = Motivo::activos()->orderBy('nombre')->get(['id', 'nombre']);
+        $motivos = $this->obtenerMotivosCatalogo();
 
         $grupoNombre = '—';
         if ($detalle->programacion && $detalle->programacion->grupo_nombre) {
@@ -366,5 +370,27 @@ class DashboardController extends Controller
             ])
             ->values()
             ->all();
+    }
+
+    private function obtenerMotivosCatalogo()
+    {
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('motivos')) {
+                $motivos = Motivo::activos()->orderBy('nombre')->get(['id', 'nombre']);
+                if ($motivos->isNotEmpty()) {
+                    return $motivos;
+                }
+            }
+        } catch (\Throwable) {
+        }
+
+        return collect([
+            (object) ['id' => 1, 'nombre' => 'IMPREVISTOS'],
+            (object) ['id' => 2, 'nombre' => 'REPROGRAMACIÓN'],
+            (object) ['id' => 3, 'nombre' => 'OTRO MOTIVOS'],
+            (object) ['id' => 4, 'nombre' => 'FALLA MECÁNICA'],
+            (object) ['id' => 5, 'nombre' => 'FALTA INJUSTIFICADA'],
+            (object) ['id' => 6, 'nombre' => 'DESCANSO MÉDICO'],
+        ]);
     }
 }
