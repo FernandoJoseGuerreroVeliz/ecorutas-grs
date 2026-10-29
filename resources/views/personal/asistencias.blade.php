@@ -366,14 +366,14 @@
                 let textoAlerta;
 
                 if (res.registros_count === 0) {
-                    $('#cardRegistrosText').text('No hay registros para este día.');
-                    textoAlerta = 'Primer registro del día: se selecciona automáticamente ENTRADA';
-                } else if (res.registros_count === 1) {
-                    $('#cardRegistrosText').text('Hay 1 registro de Entrada para este día.');
-                    textoAlerta = 'Entrada abierta detectada: se selecciona automáticamente SALIDA';
+                    $('#cardRegistrosText').text(`No hay registros previos para el turno ${res.turno_default || ''}.`);
+                    textoAlerta = 'Inicio de turno: se sugiere ENTRADA';
+                } else if (res.esta_dentro) {
+                    $('#cardRegistrosText').text(`En servicio activo (${res.registros_count} marcación/es en el turno).`);
+                    textoAlerta = 'Entrada activa detectada: se sugiere SALIDA';
                 } else {
-                    $('#cardRegistrosText').text(`El colaborador ya completó sus ${res.registros_count} marcaciones (Entrada y Salida) de este día.`);
-                    textoAlerta = 'Marcaciones del día completadas (Entrada y Salida)';
+                    $('#cardRegistrosText').text(`En pausa / fuera de servicio (${res.registros_count} marcación/es en el turno).`);
+                    textoAlerta = 'Última salida registrada: se sugiere REINGRESO / ENTRADA';
                 }
 
                 $('#cardBadgeAlert')
@@ -383,14 +383,9 @@
                 $('#cardBadgeAlertText').text(textoAlerta);
 
                 if (autocompletar) {
-                    if (siguiente === 'Completado') {
-                        $('#btnSaveAsistencia').prop('disabled', true);
-                        $('#tipoHelpText').html('<span style="color: #ef4444; font-weight: 700;"><i class="fa-solid fa-triangle-exclamation"></i> Ya completó Entrada y Salida hoy.</span>');
-                    } else {
-                        $('#btnSaveAsistencia').prop('disabled', false);
-                        $('#tipo').val(siguiente);
-                        $('#tipoHelpText').html('<i class="fa-solid fa-circle-check"></i> Tipo seleccionado automáticamente: <strong>' + siguiente.toUpperCase() + '</strong>.');
-                    }
+                    $('#btnSaveAsistencia').prop('disabled', false);
+                    $('#tipo').val(siguiente);
+                    $('#tipoHelpText').html('<i class="fa-solid fa-circle-check"></i> Tipo seleccionado automáticamente: <strong>' + siguiente.toUpperCase() + '</strong>.');
                 } else {
                     $('#btnSaveAsistencia').prop('disabled', false);
                     $('#tipoHelpText').empty();

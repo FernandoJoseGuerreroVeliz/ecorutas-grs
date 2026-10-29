@@ -184,6 +184,17 @@ class MobileApiTest extends TestCase
         $respFinJornada->assertStatus(200)
             ->assertJsonPath('asistencia.tipo', 'Salida')
             ->assertJsonPath('siguiente_tipo', 'Entrada');
+
+        // 8. Verificar que las marcaciones del turno se devuelven ordenadas de más reciente a más antigua
+        $respEstadoFinal = $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->getJson('/api/v1/trabajador/asistencia/estado-hoy');
+
+        $respEstadoFinal->assertStatus(200)
+            ->assertJsonPath('registros_count', 4)
+            ->assertJsonPath('registros_turno.0.tipo', 'Salida')
+            ->assertJsonPath('registros_turno.1.tipo', 'Entrada')
+            ->assertJsonPath('registros_turno.2.tipo', 'Salida')
+            ->assertJsonPath('registros_turno.3.tipo', 'Entrada');
     }
 
     public function test_worker_attendance_overnight_shift_cycle_across_midnight(): void
@@ -272,7 +283,7 @@ class MobileApiTest extends TestCase
             ->assertJsonPath('siguiente_tipo', 'Entrada')
             ->assertJsonPath('esta_dentro', false)
             ->assertJsonPath('turno_actual', 'Mañana')
-            ->assertJsonPath('registros_count', 3);
+            ->assertJsonPath('registros_count', 0);
 
         Carbon::setTestNow(null);
     }

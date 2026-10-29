@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Asistencia;
 use App\Models\Contrato;
 use App\Models\Personal;
+use App\Models\Turno;
+use App\Services\AsistenciaCicloService;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -30,7 +32,6 @@ class AsistenciaController extends Controller
     {
         $query = Asistencia::with(['personal.tipoPersonal'])->select('asistencias.*');
 
-        // Rango de fechas (por defecto: fecha actual / hoy)
         $fechaInicio = $request->filled('fecha_inicio') ? $request->fecha_inicio : Carbon::today()->format('Y-m-d');
         $fechaFin = $request->filled('fecha_fin') ? $request->fecha_fin : Carbon::today()->format('Y-m-d');
 
@@ -57,7 +58,6 @@ class AsistenciaController extends Controller
                 $hora = $a->hora ? Carbon::parse($a->hora)->format('h:i A') : '';
                 return '<div style="font-weight: 700;">' . e($fecha) . '</div><span style="font-size: 0.78rem; font-weight: 700; color: #15803d;">' . e($hora) . '</span>';
             })
-            // Ordenar por datos del colaborador y por fecha + hora
             ->orderColumn('dni_personal', function ($query, $order) {
                 $query->orderBy(
                     Personal::select('dni')->whereColumn('personals.id', 'asistencias.personal_id')->limit(1),
@@ -71,12 +71,12 @@ class AsistenciaController extends Controller
                 );
             })
             ->orderColumn('fecha_hora_formatted', function ($query, $order) {
-                $query->orderBy('fecha', $order)->orderBy('hora', $order);
+                $query->orderBy('fecha', $order)->orderBy('hora', $order)->orderBy('id', $order);
             })
             ->editColumn('tipo', function (Asistencia $a) {
                 $style = $a->tipo === 'Entrada'
                     ? 'background: #dcfce7; color: #166534; border: 1px solid #86efac;'
-                    : 'background: #e2e8f0; color: #334155; border: 1px solid #cbd5e1;';
+                    : 'background: #fef3c7; color: #92400e; border: 1px solid #fde68a;';
                 return '<span style="display: inline-block; padding: 2px 10px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; ' . $style . '">' . e($a->tipo) . '</span>';
             })
             ->editColumn('estado', function (Asistencia $a) {
@@ -97,48 +97,42 @@ class AsistenciaController extends Controller
             ->addColumn('acciones', function (Asistencia $a) {
                 $editBtn = '<button type="button" class="btn-action-edit" title="Editar" onclick="editarAsistencia(' . htmlspecialchars(json_encode($a->loadMissing('personal')), ENT_QUOTES, 'UTF-8') . ')"><i class="fa-solid fa-pen-to-square"></i></button>';
                 $deleteBtn = '<button type="button" class="btn-action-delete" title="Eliminar" onclick="eliminarAsistencia(' . $a->id . ')"><i class="fa-solid fa-trash-can"></i></button>';
-
-                return '<div style="display: flex; gap: 0.4rem; justify-content: center;">' . $editBtn . $deleteBtn . '</div>';
+                return '<div class="table-actions-btns">' . $editBtn . $deleteBtn . '</div>';
             })
             ->rawColumns(['dni_personal', 'empleado_nombre', 'fecha_hora_formatted', 'tipo', 'estado', 'turno', 'notas', 'acciones'])
             ->make(true);
     }
 
     /**
-     * Datos del colaborador y tipo sugerido (Entrada/Salida) según los registros de la fecha indicada
-     * (por defecto, hoy).
+     * Datos del colaborador y tipo sugerido (Entrada/Salida) según los registros del turno activo.
      */
     public function registrosDia(Request $request, Personal $personal): JsonResponse
     {
         $request->validate(['fecha' => 'nullable|date']);
 
+        $ahora = Carbon::now();
         $fecha = $request->filled('fecha')
             ? Carbon::parse($request->fecha)->format('Y-m-d')
-            : Carbon::today()->format('Y-m-d');
+            : $ahora->format('Y-m-d');
 
-        $registros = Asistencia::where('personal_id', $personal->id)
-            ->where('fecha', $fecha)
-            ->orderBy('hora', 'asc')
-            ->get();
-
-        $count = $registros->count();
-        if ($count === 0) {
-            $siguienteTipo = 'Entrada';
-        } elseif ($count === 1) {
-            $siguienteTipo = 'Salida';
-        } else {
-            $siguienteTipo = 'Completado';
+        $ciclo = AsistenciaCicloService::determinarCicloTurno($personal, $ahora);
+        if ($request->filled('fecha')) {
+            $ciclo['fecha_ciclo'] = $fecha;
         }
 
-        $horaActual = Carbon::now();
+        $asistenciasTurno = AsistenciaCicloService::obtenerAsistenciasTurno($personal->id, $ciclo);
+        $estado = AsistenciaCicloService::calcularEstadoCiclo($asistenciasTurno);
 
         return response()->json([
             'success' => true,
-            'registros_count' => $count,
-            'siguiente_tipo' => $siguienteTipo,
-            'turno_default' => $this->calcularTurnoPorHora($horaActual),
+            'registros_count' => $asistenciasTurno->count(),
+            'siguiente_tipo' => $estado['siguiente_tipo'],
+            'esta_dentro' => $estado['esta_dentro'],
+            'estado_jornada' => $estado['estado_jornada'],
+            'turno_default' => $ciclo['turno_nombre'],
+            'turno_horario' => $ciclo['horario_texto'],
             'fecha' => $fecha,
-            'hora_ahora' => $horaActual->format('H:i'),
+            'hora_ahora' => $ahora->format('H:i'),
             'personal' => [
                 'id' => $personal->id,
                 'nombre_completo' => $personal->nombre_completo,
@@ -173,41 +167,25 @@ class AsistenciaController extends Controller
             return $errorContrato;
         }
 
-        $existentes = Asistencia::where('personal_id', $validated['personal_id'])
-            ->where('fecha', $fechaFmt)
-            ->get();
+        // Evaluar alternancia dentro del turno seleccionado
+        $turnoNombre = $validated['turno'];
+        $turnoObj = Turno::where('nombre', $turnoNombre)->first();
+        $cruza = $turnoObj ? (bool) $turnoObj->cruza_medianoche : false;
 
-        $count = $existentes->count();
+        $ciclo = [
+            'turno_nombre' => $turnoNombre,
+            'fecha_ciclo' => $fechaFmt,
+            'fecha_siguiente' => Carbon::parse($fechaFmt)->addDay()->format('Y-m-d'),
+            'cruza_medianoche' => $cruza,
+        ];
 
-        // Regla: En 1 día solo se permite 1 Entrada y 1 Salida (máximo 2 registros)
-        if ($count >= 2) {
+        $asistenciasTurno = AsistenciaCicloService::obtenerAsistenciasTurno((int) $validated['personal_id'], $ciclo);
+
+        if ($error = AsistenciaCicloService::validarSecuencia($asistenciasTurno, $validated['tipo'])) {
             return response()->json([
                 'success' => false,
-                'message' => 'El colaborador ya completó sus 2 marcaciones (Entrada y Salida) para el día ' . Carbon::parse($fechaFmt)->format('d/m/Y') . '. No se permiten más registros en un mismo día.',
+                'message' => $error,
             ], 422);
-        }
-
-        if ($count === 0 && $validated['tipo'] !== 'Entrada') {
-            return response()->json([
-                'success' => false,
-                'message' => 'El primer registro del día para el colaborador debe ser una Entrada.',
-            ], 422);
-        }
-
-        if ($count === 1) {
-            $primerRegistro = $existentes->first();
-            if ($primerRegistro->tipo === 'Entrada' && $validated['tipo'] === 'Entrada') {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'El colaborador ya cuenta con una Entrada registrada el día ' . Carbon::parse($fechaFmt)->format('d/m/Y') . '. La siguiente marcación debe ser Salida.',
-                ], 422);
-            }
-            if ($primerRegistro->tipo === 'Salida' && $validated['tipo'] === 'Salida') {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'El colaborador ya cuenta con una Salida registrada el día ' . Carbon::parse($fechaFmt)->format('d/m/Y') . '.',
-                ], 422);
-            }
         }
 
         $asistencia = Asistencia::create([
@@ -247,28 +225,6 @@ class AsistenciaController extends Controller
             return $errorContrato;
         }
 
-        $existentes = Asistencia::where('personal_id', $asistencia->personal_id)
-            ->where('fecha', $fechaFmt)
-            ->where('id', '!=', $asistencia->id)
-            ->get();
-
-        if ($existentes->count() >= 2) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Ya existen 2 registros de asistencia para este colaborador en la fecha seleccionada.',
-            ], 422);
-        }
-
-        if ($existentes->count() === 1) {
-            $otro = $existentes->first();
-            if ($otro->tipo === $validated['tipo']) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Ya existe un registro de ' . $validated['tipo'] . ' para este colaborador en la fecha seleccionada.',
-                ], 422);
-            }
-        }
-
         $asistencia->fecha = $validated['fecha'];
         $asistencia->hora = $validated['hora'];
         $asistencia->turno = $validated['turno'];
@@ -284,6 +240,10 @@ class AsistenciaController extends Controller
         ]);
     }
 
+    /**
+     * Marcación Diaria Rápida desde modal global (DNI + Contraseña)
+     * Soporta múltiples marcaciones por turno y reinicio automático al cambiar de turno.
+     */
     public function marcacionRapida(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -326,18 +286,12 @@ class AsistenciaController extends Controller
             return $errorContrato;
         }
 
-        $existentes = Asistencia::where('personal_id', $personal->id)->where('fecha', $hoy)->get();
-        $countDia = $existentes->count();
+        $ciclo = AsistenciaCicloService::determinarCicloTurno($personal, $ahora);
+        $asistenciasTurno = AsistenciaCicloService::obtenerAsistenciasTurno($personal->id, $ciclo);
+        $estado = AsistenciaCicloService::calcularEstadoCiclo($asistenciasTurno);
 
-        if ($countDia >= 2) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Hola ' . $personal->nombres . ', ya registraste tu Entrada y Salida de hoy (' . $ahora->format('d/m/Y') . '). No se permiten más de 2 marcaciones al día.',
-            ], 422);
-        }
-
-        $tipoCalculado = ($countDia === 0) ? 'Entrada' : 'Salida';
-        $turnoCalculado = $this->calcularTurnoPorHora($ahora);
+        $tipoCalculado = $estado['siguiente_tipo'];
+        $turnoCalculado = $ciclo['turno_nombre'];
 
         $asistencia = Asistencia::create([
             'personal_id' => $personal->id,
@@ -351,7 +305,7 @@ class AsistenciaController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => "¡Marcación registrada correctamente! Hola " . $personal->nombres . ", tu marcación de " . strtoupper($tipoCalculado) . " ha sido guardada a las " . $ahora->format('H:i:s') . ".",
+            'message' => "¡Marcación registrada correctamente! Hola {$personal->nombres}, tu marcación de " . strtoupper($tipoCalculado) . " (Turno {$turnoCalculado}) ha sido guardada a las " . $ahora->format('h:i A') . ".",
             'data' => $asistencia->load('personal'),
         ]);
     }
@@ -364,19 +318,6 @@ class AsistenciaController extends Controller
             'success' => true,
             'message' => 'Registro de asistencia eliminado.',
         ]);
-    }
-
-    private function calcularTurnoPorHora(Carbon $hora): string
-    {
-        $h = (int) $hora->format('H');
-
-        if ($h >= 6 && $h < 14) {
-            return 'Mañana (06:00 - 14:00)';
-        } elseif ($h >= 14 && $h < 22) {
-            return 'Tarde (14:00 - 22:00)';
-        } else {
-            return 'Noche (22:00 - 06:00)';
-        }
     }
 
     /**

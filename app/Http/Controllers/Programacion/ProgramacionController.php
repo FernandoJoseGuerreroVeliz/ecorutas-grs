@@ -108,6 +108,19 @@ class ProgramacionController extends Controller
             ],
         ];
 
+        try {
+            $motivosDb = \App\Models\Motivo::activos()->orderBy('nombre')->pluck('nombre')->all();
+            if (! empty($motivosDb)) {
+                $motivosPredefinidos = [
+                    'Turno' => $motivosDb,
+                    'Vehiculo' => $motivosDb,
+                    'Personal' => $motivosDb,
+                ];
+            }
+        } catch (\Throwable $e) {
+            // Usa motivos por defecto si la tabla aun no existe
+        }
+
         return view('programacion.index', [
             'grupos' => $grupos,
             'zonas' => Zona::orderBy('nombre')->get(['id', 'nombre']),

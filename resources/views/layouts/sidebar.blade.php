@@ -116,6 +116,33 @@
             </div>
         </div>
 
+        <!-- Gestión de cambios -->
+        <div class="nav-dropdown {{ request()->routeIs('motivos.*') || request()->routeIs('cambios.*') ? 'open' : 'open' }}">
+            <a href="#" class="nav-item nav-dropdown-toggle">
+                <span class="nav-icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                    </svg>
+                </span>
+                <span class="nav-label">Gestión de cambios</span>
+                <span class="dropdown-arrow">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"/>
+                    </svg>
+                </span>
+            </a>
+            <div class="nav-submenu">
+                <a href="{{ route('motivos.index') }}" class="nav-submenu-item {{ request()->routeIs('motivos.*') ? 'active' : '' }}" style="display: flex; align-items: center; gap: 0.5rem;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+                    <span>Motivos</span>
+                </a>
+                <a href="{{ route('cambios.index') }}" class="nav-submenu-item {{ request()->routeIs('cambios.*') ? 'active' : '' }}" style="display: flex; align-items: center; gap: 0.5rem;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                    <span>Cambios</span>
+                </a>
+            </div>
+        </div>
+
         <!-- 5. Comentarios y Reportes -->
         <div class="nav-dropdown {{ request()->routeIs('reportes.*') ? 'open' : 'open' }}">
             <a href="#" class="nav-item nav-dropdown-toggle">

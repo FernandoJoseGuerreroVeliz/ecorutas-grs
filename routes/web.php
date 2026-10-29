@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\DashboardController;
 use Illuminate\Support\Facades\Route;
 
 // Redirección de la raíz según estado de autenticación
@@ -26,9 +27,9 @@ Route::get('/storage/images/{filename}', function (string $filename) {
 
 // Rutas protegidas que requieren autenticación
 Route::middleware('auth')->group(function () {
-    Route::get('/dashboard', function () {
-        return view('dashboard');
-    })->name('dashboard');
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/dashboard/detalles/{detalle}', [DashboardController::class, 'getDetalle'])->name('dashboard.detalle');
+    Route::post('/dashboard/cambiar-personal/{detalle}', [DashboardController::class, 'cambiarPersonal'])->name('dashboard.cambiar-personal');
 
     /*
     |--------------------------------------------------------------------------
@@ -40,5 +41,6 @@ Route::middleware('auth')->group(function () {
     require __DIR__.'/modules/personal.php';
     require __DIR__.'/modules/zonas-rutas.php';
     require __DIR__.'/modules/programacion.php';
+    require __DIR__.'/modules/cambios.php';
     require __DIR__.'/modules/reportes.php';
 });
