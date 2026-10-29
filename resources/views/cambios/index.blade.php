@@ -3,10 +3,15 @@
 @section('title', 'Historial de Cambios - EcoRutas')
 
 @section('content')
-    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem;">
-        <h1 style="font-size: 1.5rem; font-weight: 700; color: var(--text-primary, #0f172a); margin: 0;">
-            Historial de Cambios de Programación
-        </h1>
+    <div class="page-header">
+        <div class="page-title-row">
+            <div>
+                <h1 class="page-title">Historial de Cambios</h1>
+                <p style="margin: 0.3rem 0 0 0; color: #7A7A5C; font-weight: 600; font-size: 0.88rem;">
+                    Auditoría de modificaciones y reprogramaciones de rutas operativas
+                </p>
+            </div>
+        </div>
     </div>
 
     <div class="app-card" style="padding: 1.25rem;">

@@ -4,50 +4,14 @@
 
 @push('styles')
     <style>
-        .motivos-page-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 1.5rem;
-            flex-wrap: wrap;
-            gap: 1rem;
-        }
-
-        .motivos-page-title {
-            font-size: 1.5rem;
-            font-weight: 700;
-            color: var(--text-primary, #0f172a);
-            margin: 0;
-        }
-
-        .btn-nuevo-motivo {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.5rem;
-            background-color: #0284c7;
-            color: #ffffff;
-            border: none;
-            padding: 0.55rem 1.1rem;
-            border-radius: 8px;
-            font-weight: 600;
-            font-size: 0.9rem;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-        }
-
-        .btn-nuevo-motivo:hover {
-            background-color: #0369a1;
-            transform: translateY(-1px);
-        }
-
+        /* Botones de acción en tabla */
         .btn-action-edit {
             display: inline-flex;
             align-items: center;
             justify-content: center;
             width: 32px;
             height: 32px;
-            border-radius: 6px;
+            border-radius: 8px;
             background-color: #f59e0b;
             color: #ffffff;
             border: none;
@@ -67,7 +31,7 @@
             justify-content: center;
             width: 32px;
             height: 32px;
-            border-radius: 6px;
+            border-radius: 8px;
             background-color: #ef4444;
             color: #ffffff;
             border: none;
@@ -81,104 +45,38 @@
             transform: scale(1.05);
         }
 
-        .modal-custom-header {
-            background-color: #0284c7;
-            color: #ffffff;
-            padding: 1rem 1.25rem;
-            border-top-left-radius: 12px;
-            border-top-right-radius: 12px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
-
-        .modal-custom-title {
-            display: flex;
-            align-items: center;
-            gap: 0.6rem;
-            font-weight: 700;
-            font-size: 1.1rem;
-            margin: 0;
-            color: #ffffff;
-        }
-
-        .btn-close-custom {
-            background: transparent;
-            border: none;
-            color: #ffffff;
-            font-size: 1.2rem;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 0.25rem;
-            line-height: 1;
-            opacity: 0.9;
-        }
-
-        .btn-close-custom:hover {
-            opacity: 1;
-            transform: scale(1.1);
-        }
-
-        .btn-modal-cancel-red {
-            background-color: #dc2626;
-            color: #ffffff;
-            border: none;
-            border-radius: 6px;
-            padding: 0.5rem 1.2rem;
-            font-weight: 600;
-            font-size: 0.88rem;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 0.4rem;
-            transition: background 0.15s ease;
-        }
-
-        .btn-modal-cancel-red:hover {
-            background-color: #b91c1c;
-        }
-
-        .btn-modal-save-blue {
-            background-color: #0284c7;
-            color: #ffffff;
-            border: none;
-            border-radius: 6px;
-            padding: 0.5rem 1.25rem;
-            font-weight: 600;
-            font-size: 0.88rem;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 0.45rem;
-            transition: background 0.15s ease;
-        }
-
-        .btn-modal-save-blue:hover {
-            background-color: #0369a1;
-        }
-
+        /* Texto de Nombre con alto contraste */
         .motivo-nombre-badge {
-            font-weight: 700;
-            color: #1e293b;
+            font-weight: 800;
+            color: #2E3B23 !important;
             letter-spacing: 0.02em;
-        }
-        [data-theme="dark"] .motivo-nombre-badge {
-            color: #f1f5f9;
+            font-size: 0.88rem;
         }
     </style>
 @endpush
 
 @section('content')
-    <div class="motivos-page-header">
-        <h1 class="motivos-page-title">Lista de Motivos</h1>
-        <button type="button" class="btn-nuevo-motivo" id="btnOpenCreateMotivo">
-            <i class="fa-solid fa-plus"></i>
-            <span>Nuevo Motivo</span>
-        </button>
+    <!-- Encabezado de página estándar EcoRutas -->
+    <div class="page-header">
+        <div class="page-title-row">
+            <h1 class="page-title">Lista de Motivos</h1>
+            <div class="page-info-wrap">
+                <button type="button" class="page-info-btn" id="motivosInfoBtn" aria-label="Información de la página" aria-expanded="false" aria-controls="motivosInfoPopover">
+                    <i class="fa-solid fa-circle-info"></i>
+                </button>
+                <div class="page-info-popover" id="motivosInfoPopover">
+                    <p style="margin: 0;"><strong style="color: #2E3B23;">Motivos de Cambio:</strong> administra el catálogo de causas disponibles para justificar reprogramaciones de turnos, vehículos y personal.</p>
+                </div>
+            </div>
+        </div>
+        <div class="page-header-actions">
+            <button type="button" class="btn-page-primary" id="btnOpenCreateMotivo" title="Permite registrar un nuevo motivo.">
+                <i class="fa-solid fa-plus"></i><span>Nuevo Motivo</span>
+            </button>
+        </div>
     </div>
 
+    <!-- Tabla de Motivos -->
     <div class="app-card" style="padding: 1.25rem;">
         <div class="table-responsive">
             <table id="motivosTable" class="display responsive nowrap" style="width: 100%;">
@@ -198,22 +96,27 @@
 
     <!-- Modal Nuevo / Editar Motivo -->
     <div class="modal-overlay" id="modalMotivo" role="dialog" aria-modal="true" aria-labelledby="modalMotivoTitle">
-        <div class="modal-dialog-large" style="max-width: 520px; border-radius: 12px; overflow: hidden;">
-            <div class="modal-custom-header">
-                <h2 class="modal-custom-title" id="modalMotivoTitle">
-                    <i class="fa-solid fa-list-check"></i>
-                    <span id="modalMotivoTitleText">Nuevo Motivo</span>
-                </h2>
-                <button type="button" class="btn-close-custom" onclick="closeModalMotivo()" aria-label="Cerrar modal">
+        <div class="modal-dialog-large" style="max-width: 520px;">
+            <div class="modal-header-styled">
+                <div class="modal-header-info">
+                    <div class="modal-header-icon">
+                        <i class="fa-solid fa-list-check"></i>
+                    </div>
+                    <div>
+                        <h2 class="modal-title-text" id="modalMotivoTitleText">Nuevo Motivo</h2>
+                        <p class="modal-subtitle-text">Catálogo para cambios y reprogramaciones</p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close-modal" onclick="closeModalMotivo()" aria-label="Cerrar modal">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
 
-            <form id="formMotivo" novalidate style="display: flex; flex-direction: column; background: #ffffff;">
+            <form id="formMotivo" novalidate style="display: flex; flex-direction: column; flex: 1; overflow: hidden;">
                 @csrf
                 <input type="hidden" id="motivo_id" name="motivo_id">
 
-                <div style="padding: 1.5rem; display: flex; flex-direction: column; gap: 1.2rem;">
+                <div class="modal-body-scroll" style="display: flex; flex-direction: column; gap: 1.1rem; padding: 1.4rem 1.75rem;">
                     <div class="form-group-custom">
                         <label for="nombre" class="form-label-custom">Nombre <span class="req">*</span></label>
                         <input
@@ -244,12 +147,11 @@
                     </div>
                 </div>
 
-                <div style="padding: 1rem 1.5rem; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 0.75rem;">
-                    <button type="button" class="btn-modal-cancel-red" onclick="closeModalMotivo()">
-                        <i class="fa-solid fa-xmark"></i>
-                        <span>Cancelar</span>
+                <div class="modal-footer-styled">
+                    <button type="button" class="btn-modal-cancel" onclick="closeModalMotivo()">
+                        <i class="fa-solid fa-xmark" style="margin-right: 0.3rem;"></i>Cancelar
                     </button>
-                    <button type="submit" class="btn-modal-save-blue" id="btnSaveMotivo">
+                    <button type="submit" class="btn-modal-submit" id="btnSaveMotivo">
                         <i class="fa-regular fa-floppy-disk"></i>
                         <span>Guardar</span>
                     </button>
@@ -289,6 +191,21 @@
                 e.preventDefault();
                 saveMotivo();
             });
+
+            // Popover info
+            const infoBtn = document.getElementById('motivosInfoBtn');
+            const popover = document.getElementById('motivosInfoPopover');
+            if (infoBtn && popover) {
+                infoBtn.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    popover.classList.toggle('active');
+                });
+                document.addEventListener('click', function(e) {
+                    if (!popover.contains(e.target) && e.target !== infoBtn) {
+                        popover.classList.remove('active');
+                    }
+                });
+            }
         });
 
         function clearFormErrors() {

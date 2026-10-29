@@ -4,58 +4,12 @@
 
 @push('styles')
     <style>
-        /* Encabezado General del Dashboard */
-        .dashboard-header-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 1.25rem;
-            flex-wrap: wrap;
-            gap: 1rem;
-        }
-
-        .dashboard-title-group h1 {
-            font-size: 1.45rem;
-            font-weight: 700;
-            color: #0284c7;
-            margin: 0;
-            line-height: 1.2;
-        }
-
-        .dashboard-title-group p {
-            font-size: 0.85rem;
-            color: #64748b;
-            margin: 0.25rem 0 0 0;
-        }
-
-        .btn-ir-programacion {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.5rem;
-            background-color: #0284c7;
-            color: #ffffff;
-            border: none;
-            padding: 0.6rem 1.15rem;
-            border-radius: 8px;
-            font-weight: 600;
-            font-size: 0.88rem;
-            text-decoration: none;
-            transition: all 0.2s ease;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-        }
-
-        .btn-ir-programacion:hover {
-            background-color: #0369a1;
-            color: #ffffff;
-            transform: translateY(-1px);
-        }
-
         /* 4 Tarjetas de Métricas de Encabezado */
         .dash-metrics-grid {
             display: grid;
             grid-template-columns: repeat(4, 1fr);
-            gap: 1.1rem;
-            margin-bottom: 1.25rem;
+            gap: 1.15rem;
+            margin-bottom: 1.5rem;
         }
 
         @media (max-width: 992px) {
@@ -71,169 +25,171 @@
         }
 
         .dash-metric-card {
-            border-radius: 10px;
-            padding: 1.15rem 1.25rem;
-            color: #ffffff;
+            border-radius: 14px;
+            padding: 1.25rem 1.4rem;
+            color: #ffffff !important;
             position: relative;
             overflow: hidden;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            min-height: 95px;
-            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+            min-height: 105px;
+            box-shadow: 0 2px 8px rgba(46, 59, 35, 0.08);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .dash-metric-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(46, 59, 35, 0.12);
         }
 
         .dash-metric-card.blue {
-            background-color: #0284c7;
+            background: linear-gradient(135deg, #1D4ED8 0%, #1E40AF 100%);
         }
 
         .dash-metric-card.green {
-            background-color: #16a34a;
+            background: linear-gradient(135deg, #15803D 0%, #166534 100%);
         }
 
         .dash-metric-card.red {
-            background-color: #dc2626;
+            background: linear-gradient(135deg, #B91C1C 0%, #991B1B 100%);
         }
 
         .dash-metric-card.amber {
-            background-color: #f59e0b;
+            background: linear-gradient(135deg, #D97706 0%, #B45309 100%);
         }
 
         .dash-metric-val {
-            font-size: 1.9rem;
+            font-size: 2.2rem;
             font-weight: 800;
             line-height: 1;
             margin-bottom: 0.35rem;
+            color: #ffffff !important;
         }
 
         .dash-metric-label {
-            font-size: 0.86rem;
-            font-weight: 600;
+            font-size: 0.88rem;
+            font-weight: 700;
             opacity: 0.95;
             letter-spacing: 0.01em;
+            color: #ffffff !important;
         }
 
         .dash-metric-watermark {
             position: absolute;
-            right: 0.85rem;
+            right: 1rem;
             top: 50%;
             transform: translateY(-50%);
-            font-size: 3rem;
+            font-size: 3.2rem;
             opacity: 0.22;
             pointer-events: none;
+            color: #ffffff !important;
         }
 
-        /* Barra de Filtros */
+        /* Barra de Filtros con Estilo EcoRutas */
         .dash-filter-card {
-            background: #ffffff;
-            border: 1px solid var(--border-color, #e2e8f0);
-            border-radius: 10px;
-            padding: 0.9rem 1.25rem;
+            background-color: #ffffff !important;
+            border: 1px solid #EDEBE1 !important;
+            border-radius: 14px;
+            padding: 1rem 1.4rem;
             margin-bottom: 1.5rem;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
-        }
-
-        [data-theme="dark"] .dash-filter-card {
-            background: #1e293b;
-            border-color: #334155;
+            box-shadow: 0 2px 8px rgba(46, 59, 35, 0.04);
         }
 
         .dash-filter-form {
             display: flex;
             align-items: center;
             flex-wrap: wrap;
-            gap: 1.5rem;
+            gap: 1.75rem;
         }
 
         .filter-field-group {
             display: flex;
             align-items: center;
-            gap: 0.6rem;
+            gap: 0.65rem;
         }
 
         .filter-field-group label {
             font-weight: 700;
-            font-size: 0.88rem;
-            color: #334155;
+            font-size: 0.9rem;
+            color: #2E3B23 !important;
             display: flex;
             align-items: center;
-            gap: 0.35rem;
+            gap: 0.4rem;
             margin: 0;
             white-space: nowrap;
         }
 
-        [data-theme="dark"] .filter-field-group label {
-            color: #cbd5e1;
+        .filter-field-group label i {
+            color: #6B8F47 !important;
         }
 
         .dash-input-control {
-            border: 1px solid #cbd5e1;
-            border-radius: 6px;
-            padding: 0.45rem 0.75rem;
+            border: 1.5px solid #D5E0CD !important;
+            border-radius: 8px !important;
+            padding: 0.5rem 0.85rem;
             font-size: 0.88rem;
-            background: #ffffff;
-            color: #1e293b;
+            font-weight: 600;
+            background-color: #ffffff !important;
+            color: #2E3B23 !important;
             outline: none;
-            min-width: 170px;
+            min-width: 175px;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
         }
 
-        [data-theme="dark"] .dash-input-control {
-            background: #0f172a;
-            border-color: #334155;
-            color: #f8fafc;
+        .dash-input-control:focus {
+            border-color: #6B8F47 !important;
+            box-shadow: 0 0 0 3px rgba(107, 143, 71, 0.15) !important;
         }
 
         .btn-dash-search {
             display: inline-flex;
             align-items: center;
-            gap: 0.4rem;
-            background-color: #0284c7;
-            color: #ffffff;
+            gap: 0.45rem;
+            background-color: #6B8F47 !important;
+            color: #ffffff !important;
             border: none;
-            padding: 0.48rem 1.25rem;
-            border-radius: 6px;
-            font-weight: 600;
-            font-size: 0.88rem;
+            padding: 0.55rem 1.4rem;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 0.9rem;
             cursor: pointer;
             transition: all 0.15s ease;
+            box-shadow: 0 2px 6px rgba(107, 143, 71, 0.3);
         }
 
         .btn-dash-search:hover {
-            background-color: #0369a1;
+            background-color: #557238 !important;
+            transform: translateY(-1px);
         }
 
         /* Grilla de Zonas / Programaciones */
         .dash-zones-grid {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
-            gap: 1.25rem;
+            gap: 1.35rem;
         }
 
         .zone-dash-card {
-            background: #ffffff;
-            border-radius: 10px;
-            border: 1px solid var(--border-color, #e2e8f0);
-            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+            background-color: #ffffff !important;
+            border-radius: 14px;
+            border: 1px solid #EDEBE1 !important;
+            box-shadow: 0 2px 8px rgba(46, 59, 35, 0.05);
             overflow: hidden;
             display: flex;
             flex-direction: column;
-            transition: transform 0.15s ease, box-shadow 0.15s ease;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
         }
 
         .zone-dash-card:hover {
             transform: translateY(-2px);
-            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
-        }
-
-        [data-theme="dark"] .zone-dash-card {
-            background: #1e293b;
-            border-color: #334155;
+            box-shadow: 0 6px 16px rgba(46, 59, 35, 0.1);
         }
 
         .zone-card-topbar {
-            padding: 0.65rem 1rem;
-            color: #ffffff;
-            font-weight: 700;
+            padding: 0.75rem 1.15rem;
+            color: #ffffff !important;
+            font-weight: 800;
             font-size: 0.95rem;
             display: flex;
             align-items: center;
@@ -241,19 +197,20 @@
         }
 
         .zone-card-topbar.complete {
-            background-color: #16a34a;
+            background-color: #2E7D32 !important;
         }
 
         .zone-card-topbar.incomplete {
-            background-color: #dc2626;
+            background-color: #C53030 !important;
         }
 
         .zone-card-body {
-            padding: 1.1rem 1.15rem;
+            padding: 1.25rem;
             display: flex;
             flex-direction: column;
-            gap: 1rem;
+            gap: 1.1rem;
             flex: 1;
+            background-color: #ffffff !important;
         }
 
         .zone-cols-row {
@@ -271,50 +228,51 @@
         }
 
         .zone-col-icon {
-            font-size: 1.1rem;
-            color: #0284c7;
+            font-size: 1.25rem;
+            color: #6B8F47 !important;
+            margin-bottom: 0.2rem;
         }
 
         .zone-col-label {
             font-size: 0.75rem;
-            color: #64748b;
-            font-weight: 600;
-            text-transform: capitalize;
+            color: #7A7A5C !important;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
         }
 
         .zone-col-value {
-            font-size: 0.88rem;
-            font-weight: 700;
-            color: #1e293b;
-        }
-
-        [data-theme="dark"] .zone-col-value {
-            color: #f1f5f9;
+            font-size: 0.95rem;
+            font-weight: 800;
+            color: #2E3B23 !important;
         }
 
         .zone-status-badge-wrap {
             display: flex;
             justify-content: center;
-            margin: 0.2rem 0;
+            margin: 0.1rem 0;
         }
 
         .badge-status-pill {
             display: inline-flex;
             align-items: center;
             gap: 0.35rem;
-            padding: 0.35rem 1.25rem;
+            padding: 0.35rem 1.35rem;
             border-radius: 9999px;
-            font-weight: 700;
-            font-size: 0.85rem;
-            color: #ffffff;
+            font-weight: 800;
+            font-size: 0.88rem;
         }
 
         .badge-status-pill.complete {
-            background-color: #16a34a;
+            background-color: #DCFCE7 !important;
+            color: #166534 !important;
+            border: 1.5px solid #86EFAC !important;
         }
 
         .badge-status-pill.incomplete {
-            background-color: #dc2626;
+            background-color: #FEE2E2 !important;
+            color: #991B1B !important;
+            border: 1.5px solid #FCA5A5 !important;
         }
 
         .zone-attendance-row {
@@ -324,12 +282,12 @@
         }
 
         .att-badge-box {
-            padding: 0.45rem 0.5rem;
-            border-radius: 6px;
+            padding: 0.55rem;
+            border-radius: 8px;
             text-align: center;
             font-weight: 700;
-            font-size: 0.82rem;
-            color: #ffffff;
+            font-size: 0.85rem;
+            color: #ffffff !important;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -337,137 +295,142 @@
         }
 
         .att-badge-box.green {
-            background-color: #16a34a;
+            background-color: #16A34A !important;
         }
 
         .att-badge-box.red {
-            background-color: #dc2626;
+            background-color: #DC2626 !important;
         }
 
         .btn-ver-detalles {
             width: 100%;
-            background-color: #0284c7;
-            color: #ffffff;
+            background-color: #6B8F47 !important;
+            color: #ffffff !important;
             border: none;
-            padding: 0.55rem;
-            border-radius: 6px;
-            font-weight: 600;
-            font-size: 0.88rem;
+            padding: 0.65rem;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 0.9rem;
             cursor: pointer;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 0.4rem;
-            transition: background 0.15s ease;
+            gap: 0.45rem;
+            box-shadow: 0 2px 6px rgba(107, 143, 71, 0.25);
+            transition: all 0.15s ease;
         }
 
         .btn-ver-detalles:hover {
-            background-color: #0369a1;
+            background-color: #557238 !important;
+            transform: translateY(-1px);
         }
 
         .empty-dash-state {
             grid-column: 1 / -1;
             text-align: center;
             padding: 3.5rem 1.5rem;
-            background: #ffffff;
-            border-radius: 10px;
-            border: 1px dashed #cbd5e1;
+            background: #ffffff !important;
+            border-radius: 14px;
+            border: 1px dashed #D5E0CD !important;
         }
 
-        [data-theme="dark"] .empty-dash-state {
-            background: #1e293b;
-            border-color: #334155;
-        }
-
-        /* Modal Detalles y Cambio de Personal */
+        /* Modal Detalles y Reemplazo de Personal */
         .crew-member-card {
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            padding: 0.85rem 1rem;
+            border: 1.5px solid #EDEBE1 !important;
+            border-radius: 10px;
+            padding: 0.9rem 1.15rem;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            margin-bottom: 0.65rem;
-            background: #f8fafc;
-        }
-
-        [data-theme="dark"] .crew-member-card {
-            background: #0f172a;
-            border-color: #334155;
+            margin-bottom: 0.75rem;
+            background: #ffffff !important;
+            box-shadow: 0 1px 3px rgba(46, 59, 35, 0.04);
         }
 
         .crew-info-left {
             display: flex;
             flex-direction: column;
-            gap: 0.2rem;
+            gap: 0.25rem;
         }
 
         .crew-role-pill {
-            font-size: 0.72rem;
+            font-size: 0.74rem;
             font-weight: 700;
-            padding: 0.15rem 0.5rem;
-            border-radius: 4px;
+            padding: 0.2rem 0.6rem;
+            border-radius: 6px;
             display: inline-block;
             width: fit-content;
         }
 
         .crew-role-pill.conductor {
-            background: #e0f2fe;
-            color: #0284c7;
+            background: #F1F7ED !important;
+            color: #2E3B23 !important;
+            border: 1px solid #6B8F47 !important;
         }
 
         .crew-role-pill.ayudante {
-            background: #f3e8ff;
-            color: #9333ea;
+            background: #FFFBEB !important;
+            color: #92400E !important;
+            border: 1px solid #FCD34D !important;
         }
 
         .crew-status-badge {
-            font-size: 0.78rem;
+            font-size: 0.8rem;
             font-weight: 700;
-            padding: 0.25rem 0.6rem;
-            border-radius: 6px;
+            padding: 0.3rem 0.75rem;
+            border-radius: 9999px;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
         }
 
         .crew-status-badge.presente {
-            background: #dcfce7;
-            color: #15803d;
+            background: #DCFCE7 !important;
+            color: #166534 !important;
+            border: 1px solid #86EFAC !important;
         }
 
         .crew-status-badge.faltante {
-            background: #fee2e2;
-            color: #b91c1c;
+            background: #FEE2E2 !important;
+            color: #991B1B !important;
+            border: 1px solid #FCA5A5 !important;
         }
 
         .btn-cambiar-personal {
-            background: #f59e0b;
-            color: #ffffff;
+            background: #D97706 !important;
+            color: #ffffff !important;
             border: none;
-            padding: 0.35rem 0.75rem;
-            border-radius: 6px;
-            font-size: 0.8rem;
+            padding: 0.4rem 0.85rem;
+            border-radius: 8px;
+            font-size: 0.82rem;
             font-weight: 700;
             cursor: pointer;
             display: inline-flex;
             align-items: center;
-            gap: 0.3rem;
-            transition: background 0.15s ease;
+            gap: 0.35rem;
+            transition: all 0.15s ease;
         }
 
         .btn-cambiar-personal:hover {
-            background: #d97706;
+            background: #B45309 !important;
+            transform: translateY(-1px);
         }
     </style>
 @endpush
 
 @section('content')
-    <!-- Encabezado de página -->
-    <div class="dashboard-header-row">
-        <div class="dashboard-title-group">
-            <h1>Dashboard General</h1>
-            <p>Monitoreo y gestión de programaciones en tiempo real</p>
+    <!-- Encabezado Estándar EcoRutas -->
+    <div class="page-header">
+        <div class="page-title-row">
+            <div>
+                <h1 class="page-title">Dashboard General</h1>
+                <p style="margin: 0.3rem 0 0 0; color: #7A7A5C; font-weight: 600; font-size: 0.88rem;">
+                    Monitoreo y gestión de programaciones en tiempo real
+                </p>
+            </div>
         </div>
-        <div>
-            <a href="{{ route('programacion.index') }}" class="btn-ir-programacion">
+        <div class="page-header-actions">
+            <a href="{{ route('programacion.index') }}" class="btn-page-primary">
                 <i class="fa-solid fa-calendar-days"></i>
                 <span>Ir al Módulo de Programación</span>
             </a>
@@ -526,7 +489,7 @@
         <form id="filterForm" class="dash-filter-form" onsubmit="event.preventDefault(); aplicarFiltro();">
             <div class="filter-field-group">
                 <label for="filtroFecha">
-                    <i class="fa-regular fa-calendar" style="color: #0284c7;"></i>
+                    <i class="fa-regular fa-calendar"></i>
                     <span>Fecha:</span>
                 </label>
                 <input type="date" id="filtroFecha" name="fecha" class="dash-input-control" value="{{ $fecha }}">
@@ -534,7 +497,7 @@
 
             <div class="filter-field-group">
                 <label for="filtroTurno">
-                    <i class="fa-solid fa-list-ul" style="color: #0284c7;"></i>
+                    <i class="fa-solid fa-list-ul"></i>
                     <span>Turno:</span>
                 </label>
                 <select id="filtroTurno" name="turno" class="dash-input-control">
@@ -612,37 +575,42 @@
             </div>
         @empty
             <div class="empty-dash-state" id="emptyStateMsg">
-                <i class="fa-regular fa-calendar-xmark" style="font-size: 2.5rem; color: #94a3b8; margin-bottom: 0.75rem;"></i>
-                <h3 style="font-size: 1.1rem; color: #475569; margin: 0 0 0.5rem 0;">No se encontraron programaciones</h3>
-                <p style="font-size: 0.88rem; color: #64748b; margin: 0;">No existen rutas programadas para la fecha y turno seleccionados.</p>
+                <i class="fa-regular fa-calendar-xmark" style="font-size: 2.5rem; color: #7A7A5C; margin-bottom: 0.75rem;"></i>
+                <h3 style="font-size: 1.15rem; font-weight: 800; color: #2E3B23; margin: 0 0 0.5rem 0;">No se encontraron programaciones</h3>
+                <p style="font-size: 0.88rem; color: #7A7A5C; margin: 0;">No existen rutas programadas para la fecha y turno seleccionados.</p>
             </div>
         @endforelse
     </div>
 
     <!-- Modal Ver Detalles de Programación -->
     <div class="modal-overlay" id="modalDetalles" role="dialog" aria-modal="true" aria-labelledby="modalDetallesTitle">
-        <div class="modal-dialog-large" style="max-width: 620px; border-radius: 12px; overflow: hidden;">
-            <div style="background-color: #0284c7; color: #ffffff; padding: 1rem 1.25rem; display: flex; align-items: center; justify-content: space-between;">
-                <h2 style="margin: 0; font-size: 1.15rem; font-weight: 700; display: flex; align-items: center; gap: 0.5rem;" id="modalDetallesTitle">
-                    <i class="fa-solid fa-circle-info"></i>
-                    <span id="modalDetalleZonaNombre">Detalle de Zona</span>
-                </h2>
-                <button type="button" class="btn-close-custom" onclick="closeModalDetalles()" aria-label="Cerrar modal" style="background: none; border: none; color: #ffffff; font-size: 1.25rem; cursor: pointer;">
+        <div class="modal-dialog-large" style="max-width: 620px;">
+            <div class="modal-header-styled">
+                <div class="modal-header-info">
+                    <div class="modal-header-icon">
+                        <i class="fa-solid fa-location-dot"></i>
+                    </div>
+                    <div>
+                        <h2 class="modal-title-text" id="modalDetalleZonaNombre">Detalle de Zona</h2>
+                        <p class="modal-subtitle-text">Monitoreo de tripulación y asistencia en tiempo real</p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close-modal" onclick="closeModalDetalles()" aria-label="Cerrar modal">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
 
-            <div style="padding: 1.25rem; background: #ffffff; max-height: 80vh; overflow-y: auto;">
+            <div class="modal-body-scroll" style="padding: 1.4rem 1.75rem; background: #ffffff;">
                 <!-- Ficha informativa de la zona -->
-                <div style="background: #f1f5f9; border-radius: 8px; padding: 0.85rem 1rem; margin-bottom: 1.2rem; font-size: 0.86rem; display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
-                    <div><strong>Fecha:</strong> <span id="mdFecha">—</span></div>
-                    <div><strong>Turno:</strong> <span id="mdTurno">—</span></div>
-                    <div><strong>Grupo:</strong> <span id="mdGrupo">—</span></div>
-                    <div><strong>Vehículo:</strong> <span id="mdVehiculo">—</span></div>
+                <div style="background: #FAF7EE; border: 1px solid #EDEBE1; border-radius: 10px; padding: 0.9rem 1.15rem; margin-bottom: 1.25rem; font-size: 0.88rem; display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem;">
+                    <div><span style="color: #7A7A5C; font-weight: 700;">Fecha:</span> <strong style="color: #2E3B23;" id="mdFecha">—</strong></div>
+                    <div><span style="color: #7A7A5C; font-weight: 700;">Turno:</span> <strong style="color: #2E3B23;" id="mdTurno">—</strong></div>
+                    <div><span style="color: #7A7A5C; font-weight: 700;">Grupo:</span> <strong style="color: #2E3B23;" id="mdGrupo">—</strong></div>
+                    <div><span style="color: #7A7A5C; font-weight: 700;">Vehículo:</span> <strong style="color: #2E3B23;" id="mdVehiculo">—</strong></div>
                 </div>
 
                 <div style="margin-bottom: 0.85rem; display: flex; align-items: center; justify-content: space-between;">
-                    <h3 style="font-size: 0.95rem; font-weight: 700; color: #1e293b; margin: 0;">
+                    <h3 style="font-size: 0.98rem; font-weight: 800; color: #2E3B23; margin: 0;">
                         Personal Asignado y Asistencia
                     </h3>
                     <div id="mdBadgeResumen"></div>
@@ -654,8 +622,8 @@
                 </div>
             </div>
 
-            <div style="padding: 0.85rem 1.25rem; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end;">
-                <button type="button" class="btn-modal-cancel-red" onclick="closeModalDetalles()" style="background-color: #64748b;">
+            <div class="modal-footer-styled">
+                <button type="button" class="btn-modal-cancel" onclick="closeModalDetalles()">
                     <span>Cerrar</span>
                 </button>
             </div>
@@ -664,37 +632,42 @@
 
     <!-- Modal Reemplazar Personal -->
     <div class="modal-overlay" id="modalReemplazar" role="dialog" aria-modal="true" aria-labelledby="modalReemplazarTitle" style="z-index: 1060;">
-        <div class="modal-dialog-large" style="max-width: 500px; border-radius: 12px; overflow: hidden;">
-            <div style="background-color: #0284c7; color: #ffffff; padding: 1rem 1.25rem; display: flex; align-items: center; justify-content: space-between;">
-                <h2 style="margin: 0; font-size: 1.1rem; font-weight: 700; display: flex; align-items: center; gap: 0.5rem;" id="modalReemplazarTitle">
-                    <i class="fa-solid fa-user-pen"></i>
-                    <span>Cambiar Personal por Faltante</span>
-                </h2>
-                <button type="button" class="btn-close-custom" onclick="closeModalReemplazar()" aria-label="Cerrar modal" style="background: none; border: none; color: #ffffff; font-size: 1.25rem; cursor: pointer;">
+        <div class="modal-dialog-large" style="max-width: 520px;">
+            <div class="modal-header-styled">
+                <div class="modal-header-info">
+                    <div class="modal-header-icon" style="background-color: #FEE2E2; color: #DC2626;">
+                        <i class="fa-solid fa-arrows-rotate"></i>
+                    </div>
+                    <div>
+                        <h2 class="modal-title-text" id="modalReemplazarTitle">Reemplazar Personal Faltante</h2>
+                        <p class="modal-subtitle-text">Asigna a un colaborador disponible de la cuadrilla</p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close-modal" onclick="closeModalReemplazar()" aria-label="Cerrar modal">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
 
-            <form id="formReemplazar" novalidate onsubmit="event.preventDefault(); guardarCambioPersonal();" style="display: flex; flex-direction: column; background: #ffffff;">
+            <form id="formReemplazar" novalidate onsubmit="event.preventDefault(); guardarCambioPersonal();" style="display: flex; flex-direction: column; flex: 1; overflow: hidden;">
                 <input type="hidden" id="rp_detalle_id">
                 <input type="hidden" id="rp_id_anterior">
                 <input type="hidden" id="rp_rol">
 
-                <div style="padding: 1.25rem; display: flex; flex-direction: column; gap: 1rem;">
-                    <div>
+                <div class="modal-body-scroll" style="padding: 1.4rem 1.75rem; display: flex; flex-direction: column; gap: 1.1rem; background: #ffffff;">
+                    <div class="form-group-custom">
                         <label class="form-label-custom">Personal a Reemplazar</label>
-                        <input type="text" id="rp_nombre_anterior" class="form-control-custom" readonly style="background: #f1f5f9; font-weight: 700;">
+                        <input type="text" id="rp_nombre_anterior" class="form-control-custom" readonly style="background: #FAF7EE; border-color: #EDEBE1; font-weight: 800; color: #2E3B23;">
                     </div>
 
-                    <div>
+                    <div class="form-group-custom">
                         <label for="rp_id_nuevo" class="form-label-custom">Personal Disponible <span class="req">*</span></label>
                         <select id="rp_id_nuevo" class="form-control-custom" required>
                             <option value="">Seleccione un colaborador disponible...</option>
                         </select>
-                        <span class="form-error-text" id="err_rp_nuevo" style="display: none; color: #dc2626; font-size: 0.8rem; margin-top: 0.2rem;"></span>
+                        <span class="form-error-text" id="err_rp_nuevo" style="display: none; color: #DC2626; font-size: 0.8rem; margin-top: 0.2rem;"></span>
                     </div>
 
-                    <div>
+                    <div class="form-group-custom">
                         <label for="rp_motivo" class="form-label-custom">Motivo del Cambio <span class="req">*</span></label>
                         <select id="rp_motivo" class="form-control-custom" required>
                             <option value="">Seleccione un motivo...</option>
@@ -702,21 +675,20 @@
                                 <option value="{{ $m->nombre }}">{{ $m->nombre }}</option>
                             @endforeach
                         </select>
-                        <span class="form-error-text" id="err_rp_motivo" style="display: none; color: #dc2626; font-size: 0.8rem; margin-top: 0.2rem;"></span>
+                        <span class="form-error-text" id="err_rp_motivo" style="display: none; color: #DC2626; font-size: 0.8rem; margin-top: 0.2rem;"></span>
                     </div>
 
-                    <div>
+                    <div class="form-group-custom">
                         <label for="rp_descripcion" class="form-label-custom">Observación adicional</label>
                         <input type="text" id="rp_descripcion" class="form-control-custom" placeholder="Detalle adicional sobre el cambio (opcional)">
                     </div>
                 </div>
 
-                <div style="padding: 0.85rem 1.25rem; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 0.75rem;">
-                    <button type="button" class="btn-modal-cancel-red" onclick="closeModalReemplazar()">
-                        <i class="fa-solid fa-xmark"></i>
-                        <span>Cancelar</span>
+                <div class="modal-footer-styled">
+                    <button type="button" class="btn-modal-cancel" onclick="closeModalReemplazar()">
+                        <i class="fa-solid fa-xmark" style="margin-right: 0.3rem;"></i>Cancelar
                     </button>
-                    <button type="submit" class="btn-modal-save-blue" id="btnConfirmarReemplazo">
+                    <button type="submit" class="btn-modal-submit" id="btnConfirmarReemplazo">
                         <i class="fa-regular fa-floppy-disk"></i>
                         <span>Confirmar Cambio</span>
                     </button>
@@ -767,9 +739,9 @@
             if (!cards || cards.length === 0) {
                 container.html(`
                     <div class="empty-dash-state" id="emptyStateMsg">
-                        <i class="fa-regular fa-calendar-xmark" style="font-size: 2.5rem; color: #94a3b8; margin-bottom: 0.75rem;"></i>
-                        <h3 style="font-size: 1.1rem; color: #475569; margin: 0 0 0.5rem 0;">No se encontraron programaciones</h3>
-                        <p style="font-size: 0.88rem; color: #64748b; margin: 0;">No existen rutas programadas para la fecha y turno seleccionados.</p>
+                        <i class="fa-regular fa-calendar-xmark" style="font-size: 2.5rem; color: #7A7A5C; margin-bottom: 0.75rem;"></i>
+                        <h3 style="font-size: 1.15rem; font-weight: 800; color: #2E3B23; margin: 0 0 0.5rem 0;">No se encontraron programaciones</h3>
+                        <p style="font-size: 0.88rem; color: #7A7A5C; margin: 0;">No existen rutas programadas para la fecha y turno seleccionados.</p>
                     </div>
                 `);
                 return;
@@ -889,8 +861,8 @@
                     <div class="crew-member-card">
                         <div class="crew-info-left">
                             <span class="crew-role-pill conductor">Conductor</span>
-                            <strong style="color: #1e293b; font-size: 0.92rem;">${escapeHtml(c.nombre)}</strong>
-                            <small style="color: #64748b;">DNI: ${escapeHtml(c.dni || '—')}</small>
+                            <strong style="color: #2E3B23; font-size: 0.95rem; font-weight: 800;">${escapeHtml(c.nombre)}</strong>
+                            <small style="color: #7A7A5C; font-weight: 600;">DNI: ${escapeHtml(c.dni || '—')}</small>
                         </div>
                         <div style="display: flex; align-items: center; gap: 0.75rem;">
                             ${statusBadge}
@@ -917,8 +889,8 @@
                         <div class="crew-member-card">
                             <div class="crew-info-left">
                                 <span class="crew-role-pill ayudante">Ayudante</span>
-                                <strong style="color: #1e293b; font-size: 0.92rem;">${escapeHtml(a.nombre)}</strong>
-                                <small style="color: #64748b;">DNI: ${escapeHtml(a.dni || '—')}</small>
+                                <strong style="color: #2E3B23; font-size: 0.95rem; font-weight: 800;">${escapeHtml(a.nombre)}</strong>
+                                <small style="color: #7A7A5C; font-weight: 600;">DNI: ${escapeHtml(a.dni || '—')}</small>
                             </div>
                             <div style="display: flex; align-items: center; gap: 0.75rem;">
                                 ${statusBadge}
