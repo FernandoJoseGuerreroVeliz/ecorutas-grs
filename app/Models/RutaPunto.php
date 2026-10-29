@@ -36,3 +36,7 @@ class RutaPunto extends Model
             ->selectRaw('ST_Y(ruta_puntos.ubicacion) AS lat, ST_X(ruta_puntos.ubicacion) AS lng');
     }
 }
+
+if (!class_exists('App\Models\Rutapunto')) {
+    class_alias(RutaPunto::class, 'App\Models\Rutapunto');
+}
