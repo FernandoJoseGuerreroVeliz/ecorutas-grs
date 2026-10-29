@@ -26,9 +26,9 @@ class TrabajadorAsistenciaApiController extends Controller
         $contratoInfo = $this->validarContrato($personal, $ahora);
 
         $ciclo = $this->determinarCicloTurno($personal, $ahora);
-        $asistenciasCiclo = $this->obtenerAsistenciasCiclo($personal->id, $ciclo);
+        $asistenciasHoy = $this->obtenerMarcacionesHoy($personal->id, $ahora, $ciclo['es_madrugada_ayer']);
 
-        $estado = $this->calcularEstadoCiclo($asistenciasCiclo);
+        $estado = $this->calcularEstadoCiclo($asistenciasHoy, $ciclo);
 
         return response()->json([
             'success' => true,
@@ -40,13 +40,13 @@ class TrabajadorAsistenciaApiController extends Controller
             'cruza_medianoche' => $ciclo['cruza_medianoche'],
             'contrato_vigente' => $contratoInfo['vigente'],
             'contrato_mensaje' => $contratoInfo['mensaje'],
-            'registros_count' => $asistenciasCiclo->count(),
+            'registros_count' => $asistenciasHoy->count(),
             'siguiente_tipo' => $estado['siguiente_tipo'],
             'estado_jornada' => $estado['estado_jornada'],
             'estado_mensaje' => $estado['estado_mensaje'],
             'esta_dentro' => $estado['esta_dentro'],
             'turno_sugerido' => $ciclo['turno_nombre'],
-            'registros_hoy' => $asistenciasCiclo->map(function ($a) {
+            'registros_hoy' => $asistenciasHoy->map(function ($a) {
                 return [
                     'id' => $a->id,
                     'fecha' => $a->fecha ? $a->fecha->format('Y-m-d') : '',
@@ -78,13 +78,13 @@ class TrabajadorAsistenciaApiController extends Controller
         }
 
         $ciclo = $this->determinarCicloTurno($personal, $ahora);
-        $asistenciasCiclo = $this->obtenerAsistenciasCiclo($personal->id, $ciclo);
-        $estado = $this->calcularEstadoCiclo($asistenciasCiclo);
+        $asistenciasHoy = $this->obtenerMarcacionesHoy($personal->id, $ahora, $ciclo['es_madrugada_ayer']);
+        $estado = $this->calcularEstadoCiclo($asistenciasHoy, $ciclo);
 
         $siguienteTipoEsperado = $estado['siguiente_tipo'];
         $tipoARegistrar = $siguienteTipoEsperado;
 
-        // Si la petición envió un tipo explícito, validar coherencia con el ciclo
+        // Validaciones cuando la petición solicita explícitamente un tipo
         if ($request->filled('tipo')) {
             $tipoSolicitado = trim($request->input('tipo'));
 
@@ -95,7 +95,7 @@ class TrabajadorAsistenciaApiController extends Controller
                 ], 422);
             }
 
-            if ($tipoSolicitado === 'Salida' && $asistenciasCiclo->isEmpty()) {
+            if ($tipoSolicitado === 'Salida' && $estado['ultimo_tipo'] === null) {
                 return response()->json([
                     'success' => false,
                     'message' => 'No puedes registrar una Salida sin haber marcado previamente una Entrada en este turno.',
@@ -111,6 +111,11 @@ class TrabajadorAsistenciaApiController extends Controller
             }
 
             $tipoARegistrar = $tipoSolicitado;
+        } else {
+            // Marcación automática: si por inconsistencia previa no tiene entrada y se esperase salida
+            if ($tipoARegistrar === 'Salida' && $estado['ultimo_tipo'] !== 'Entrada') {
+                $tipoARegistrar = 'Entrada';
+            }
         }
 
         $asistencia = Asistencia::create([
@@ -213,8 +218,8 @@ class TrabajadorAsistenciaApiController extends Controller
     }
 
     /**
-     * Determina el turno activo y la ventana de fechas/horas del ciclo de marcación actual.
-     * Soporta turnos que cruzan la medianoche sin reiniciar el ciclo hasta que concluye el turno.
+     * Determina el turno activo evaluando la hora actual en relación con la programación
+     * o catálogo de turnos. Solo activa un turno si la hora actual está dentro de su ventana.
      *
      * @return array{
      *   turno_nombre: string,
@@ -223,7 +228,8 @@ class TrabajadorAsistenciaApiController extends Controller
      *   cruza_medianoche: bool,
      *   hora_inicio: string,
      *   hora_fin: string,
-     *   horario_texto: string
+     *   horario_texto: string,
+     *   es_madrugada_ayer: bool
      * }
      */
     public function determinarCicloTurno(Personal $personal, Carbon $ahora): array
@@ -231,23 +237,22 @@ class TrabajadorAsistenciaApiController extends Controller
         $hoy = $ahora->format('Y-m-d');
         $ayer = $ahora->copy()->subDay()->format('Y-m-d');
         $manana = $ahora->copy()->addDay()->format('Y-m-d');
+        $h = (int) $ahora->format('H');
 
-        // 1. Verificar si el trabajador tenía ayer una programación que cruza medianoche
-        $detalleAyer = ProgramacionDetalle::whereDate('fecha', $ayer)
-            ->where(function ($q) use ($personal) {
-                $q->where('conductor_id', $personal->id)
-                    ->orWhereHas('ayudantes', function ($qa) use ($personal) {
-                        $qa->where('personal_id', $personal->id);
-                    });
-            })
-            ->first();
+        // 1. Verificar si el trabajador tenía ayer un turno nocturno que cruza medianoche y aún está en curso (< 07:00 AM)
+        if ($h < 7) {
+            $detalleAyer = ProgramacionDetalle::whereDate('fecha', $ayer)
+                ->where(function ($q) use ($personal) {
+                    $q->where('conductor_id', $personal->id)
+                        ->orWhereHas('ayudantes', function ($qa) use ($personal) {
+                            $qa->where('personal_id', $personal->id);
+                        });
+                })
+                ->first();
 
-        if ($detalleAyer) {
-            $turnoAyer = Turno::where('nombre', $detalleAyer->turno)->first();
-            if ($turnoAyer && $turnoAyer->cruza_medianoche) {
-                $finStr = substr((string) $turnoAyer->hora_fin, 0, 5);
-                $horaFinTurno = Carbon::parse("{$hoy} {$finStr}")->addHour(); // Margen de 1 hora
-                if ($ahora->lt($horaFinTurno)) {
+            if ($detalleAyer) {
+                $turnoAyer = Turno::where('nombre', $detalleAyer->turno)->first();
+                if ($turnoAyer && $turnoAyer->cruza_medianoche) {
                     return [
                         'turno_nombre' => $turnoAyer->nombre,
                         'fecha_ciclo' => $ayer,
@@ -256,12 +261,13 @@ class TrabajadorAsistenciaApiController extends Controller
                         'hora_inicio' => substr((string) $turnoAyer->hora_inicio, 0, 5) . ':00',
                         'hora_fin' => substr((string) $turnoAyer->hora_fin, 0, 5) . ':00',
                         'horario_texto' => "{$turnoAyer->hora_inicio_formateada} - {$turnoAyer->hora_fin_formateada}",
+                        'es_madrugada_ayer' => true,
                     ];
                 }
             }
         }
 
-        // 2. Verificar programación asignada para el día de hoy
+        // 2. Verificar si tiene programación hoy y si la hora actual está dentro de su ventana operativa
         $detalleHoy = ProgramacionDetalle::whereDate('fecha', $hoy)
             ->where(function ($q) use ($personal) {
                 $q->where('conductor_id', $personal->id)
@@ -274,20 +280,32 @@ class TrabajadorAsistenciaApiController extends Controller
         if ($detalleHoy) {
             $turnoHoy = Turno::where('nombre', $detalleHoy->turno)->first();
             if ($turnoHoy) {
+                $ini = substr((string) $turnoHoy->hora_inicio, 0, 5);
+                $fin = substr((string) $turnoHoy->hora_fin, 0, 5);
                 $cruza = (bool) $turnoHoy->cruza_medianoche;
-                return [
-                    'turno_nombre' => $turnoHoy->nombre,
-                    'fecha_ciclo' => $hoy,
-                    'fecha_siguiente' => $cruza ? $manana : $hoy,
-                    'cruza_medianoche' => $cruza,
-                    'hora_inicio' => substr((string) $turnoHoy->hora_inicio, 0, 5) . ':00',
-                    'hora_fin' => substr((string) $turnoHoy->hora_fin, 0, 5) . ':00',
-                    'horario_texto' => "{$turnoHoy->hora_inicio_formateada} - {$turnoHoy->hora_fin_formateada}",
-                ];
+
+                $inicioCarbon = Carbon::parse("{$hoy} {$ini}")->subHour();
+                $finCarbon = $cruza
+                    ? Carbon::parse("{$hoy} {$fin}")->addDay()->addHour()
+                    : Carbon::parse("{$hoy} {$fin}")->addHour();
+
+                // Si la hora actual está dentro de la ventana de esta programación, activarla
+                if ($ahora->gte($inicioCarbon) && $ahora->lte($finCarbon)) {
+                    return [
+                        'turno_nombre' => $turnoHoy->nombre,
+                        'fecha_ciclo' => $hoy,
+                        'fecha_siguiente' => $cruza ? $manana : $hoy,
+                        'cruza_medianoche' => $cruza,
+                        'hora_inicio' => "{$ini}:00",
+                        'hora_fin' => "{$fin}:00",
+                        'horario_texto' => "{$turnoHoy->hora_inicio_formateada} - {$turnoHoy->hora_fin_formateada}",
+                        'es_madrugada_ayer' => false,
+                    ];
+                }
             }
         }
 
-        // 3. Fallback: buscar coincidencia en el catálogo general de turnos
+        // 3. Coincidencia horaria por catálogo general de turnos
         $turnos = Turno::where('estado', 'Activo')->get();
         $horaActual = $ahora->format('H:i');
 
@@ -296,7 +314,6 @@ class TrabajadorAsistenciaApiController extends Controller
             $fin = substr((string) $t->hora_fin, 0, 5);
 
             if ($t->cruza_medianoche) {
-                // Caso nocturno: después de la hora de inicio o antes de la hora de fin
                 if ($horaActual >= $ini) {
                     return [
                         'turno_nombre' => $t->nombre,
@@ -306,6 +323,7 @@ class TrabajadorAsistenciaApiController extends Controller
                         'hora_inicio' => "{$ini}:00",
                         'hora_fin' => "{$fin}:00",
                         'horario_texto' => "{$t->hora_inicio_formateada} - {$t->hora_fin_formateada}",
+                        'es_madrugada_ayer' => false,
                     ];
                 } elseif ($horaActual < $fin) {
                     return [
@@ -316,6 +334,7 @@ class TrabajadorAsistenciaApiController extends Controller
                         'hora_inicio' => "{$ini}:00",
                         'hora_fin' => "{$fin}:00",
                         'horario_texto' => "{$t->hora_inicio_formateada} - {$t->hora_fin_formateada}",
+                        'es_madrugada_ayer' => true,
                     ];
                 }
             } else {
@@ -328,13 +347,13 @@ class TrabajadorAsistenciaApiController extends Controller
                         'hora_inicio' => "{$ini}:00",
                         'hora_fin' => "{$fin}:00",
                         'horario_texto' => "{$t->hora_inicio_formateada} - {$t->hora_fin_formateada}",
+                        'es_madrugada_ayer' => false,
                     ];
                 }
             }
         }
 
-        // 4. Default: Turno calculado por tramo horario tradicional
-        $h = (int) $ahora->format('H');
+        // 4. Default por franja horaria estándar
         if ($h >= 6 && $h < 14) {
             return [
                 'turno_nombre' => 'Mañana',
@@ -344,6 +363,7 @@ class TrabajadorAsistenciaApiController extends Controller
                 'hora_inicio' => '06:00:00',
                 'hora_fin' => '14:00:00',
                 'horario_texto' => '06:00 - 14:00',
+                'es_madrugada_ayer' => false,
             ];
         } elseif ($h >= 14 && $h < 22) {
             return [
@@ -354,49 +374,41 @@ class TrabajadorAsistenciaApiController extends Controller
                 'hora_inicio' => '14:00:00',
                 'hora_fin' => '22:00:00',
                 'horario_texto' => '14:00 - 22:00',
+                'es_madrugada_ayer' => false,
             ];
         } else {
-            $esDespuesMedianoche = ($h < 6);
+            $esMadrugada = ($h < 6);
             return [
                 'turno_nombre' => 'Noche',
-                'fecha_ciclo' => $esDespuesMedianoche ? $ayer : $hoy,
-                'fecha_siguiente' => $esDespuesMedianoche ? $hoy : $manana,
+                'fecha_ciclo' => $esMadrugada ? $ayer : $hoy,
+                'fecha_siguiente' => $esMadrugada ? $hoy : $manana,
                 'cruza_medianoche' => true,
                 'hora_inicio' => '22:00:00',
                 'hora_fin' => '06:00:00',
                 'horario_texto' => '22:00 - 06:00',
+                'es_madrugada_ayer' => $esMadrugada,
             ];
         }
     }
 
     /**
-     * Obtiene los registros de asistencia correspondientes al ciclo actual.
+     * Obtiene TODAS las marcaciones registradas para el día actual.
+     * Garantiza que la sección "Marcaciones de hoy" nunca se muestre vacía si el usuario marcó hoy.
      *
-     * @param array{
-     *   turno_nombre: string,
-     *   fecha_ciclo: string,
-     *   fecha_siguiente: string,
-     *   cruza_medianoche: bool,
-     *   hora_inicio: string,
-     *   hora_fin: string
-     * } $ciclo
      * @return Collection<int, Asistencia>
      */
-    public function obtenerAsistenciasCiclo(int $personalId, array $ciclo): Collection
+    public function obtenerMarcacionesHoy(int $personalId, Carbon $ahora, bool $esMadrugadaAyer = false): Collection
     {
+        $hoy = $ahora->format('Y-m-d');
+        $ayer = $ahora->copy()->subDay()->format('Y-m-d');
+
         return Asistencia::where('personal_id', $personalId)
-            ->where('turno', $ciclo['turno_nombre'])
-            ->where(function ($q) use ($ciclo) {
-                if ($ciclo['cruza_medianoche']) {
-                    $q->where(function ($q1) use ($ciclo) {
-                        $q1->whereDate('fecha', $ciclo['fecha_ciclo'])
-                            ->where('hora', '>=', $ciclo['hora_inicio']);
-                    })->orWhere(function ($q2) use ($ciclo) {
-                        $q2->whereDate('fecha', $ciclo['fecha_siguiente'])
-                            ->where('hora', '<=', $ciclo['hora_fin']);
+            ->where(function ($q) use ($hoy, $ayer, $esMadrugadaAyer) {
+                $q->whereDate('fecha', $hoy);
+                if ($esMadrugadaAyer) {
+                    $q->orWhere(function ($q2) use ($ayer) {
+                        $q2->whereDate('fecha', $ayer)->where('turno', 'Noche');
                     });
-                } else {
-                    $q->whereDate('fecha', $ciclo['fecha_ciclo']);
                 }
             })
             ->orderBy('fecha', 'asc')
@@ -408,11 +420,12 @@ class TrabajadorAsistenciaApiController extends Controller
      * Calcula el estado de la jornada y el siguiente tipo de marcación permitido.
      *
      * Reglas:
-     * - El ciclo siempre inicia con Entrada. Nunca con Salida.
-     * - Se alternan estrictamente: Entrada -> Salida -> Entrada -> Salida...
-     * - Permite múltiples salidas y entradas (almuerzos, pausas, reingresos).
+     * - Si no hay marcaciones previas en el turno actual: debe iniciar con Entrada.
+     * - Si ya tiene marcaciones en este turno: alterna Entrada -> Salida -> Entrada (reingreso)...
+     * - No permite doble Entrada consecutiva ni doble Salida consecutiva.
      *
-     * @param Collection<int, Asistencia> $asistenciasCiclo
+     * @param Collection<int, Asistencia> $asistenciasHoy
+     * @param array<string, mixed> $ciclo
      * @return array{
      *   siguiente_tipo: string,
      *   ultimo_tipo: ?string,
@@ -421,9 +434,9 @@ class TrabajadorAsistenciaApiController extends Controller
      *   esta_dentro: bool
      * }
      */
-    public function calcularEstadoCiclo(Collection $asistenciasCiclo): array
+    public function calcularEstadoCiclo(Collection $asistenciasHoy, array $ciclo): array
     {
-        if ($asistenciasCiclo->isEmpty()) {
+        if ($asistenciasHoy->isEmpty()) {
             return [
                 'siguiente_tipo' => 'Entrada',
                 'ultimo_tipo' => null,
@@ -433,7 +446,22 @@ class TrabajadorAsistenciaApiController extends Controller
             ];
         }
 
-        $ultimo = $asistenciasCiclo->last();
+        // Evaluar en relación al turno actual
+        $turnoActual = $ciclo['turno_nombre'];
+        $asistenciasTurno = $asistenciasHoy->where('turno', $turnoActual);
+
+        // Si en este turno específico no tiene marcaciones, siempre debe empezar con Entrada
+        if ($asistenciasTurno->isEmpty()) {
+            return [
+                'siguiente_tipo' => 'Entrada',
+                'ultimo_tipo' => null,
+                'estado_jornada' => 'Pendiente de Entrada en Turno ' . $turnoActual,
+                'estado_mensaje' => "Aún no has registrado entrada en el turno {$turnoActual}.",
+                'esta_dentro' => false,
+            ];
+        }
+
+        $ultimo = $asistenciasTurno->last();
         $horaFormateada = Carbon::parse($ultimo->hora)->format('h:i A');
 
         if ($ultimo->tipo === 'Entrada') {
@@ -446,7 +474,6 @@ class TrabajadorAsistenciaApiController extends Controller
             ];
         }
 
-        // Si la última fue Salida, el trabajador está fuera pero puede reingresar
         return [
             'siguiente_tipo' => 'Entrada',
             'ultimo_tipo' => 'Salida',

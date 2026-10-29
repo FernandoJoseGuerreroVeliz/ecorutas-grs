@@ -262,7 +262,7 @@ class MobileApiTest extends TestCase
         $respFinNoche->assertStatus(200)
             ->assertJsonPath('asistencia.tipo', 'Salida');
 
-        // Ya inició el turno mañana a las 07:00 AM del 30/10: se reinicia el ciclo
+        // Ya inició el turno mañana a las 07:00 AM del 30/10: se reinicia el ciclo de marcación para Mañana
         Carbon::setTestNow(Carbon::parse('2026-10-30 07:00:00'));
 
         $respEstadoNuevoTurno = $this->withHeader('Authorization', 'Bearer ' . $token)
@@ -272,7 +272,7 @@ class MobileApiTest extends TestCase
             ->assertJsonPath('siguiente_tipo', 'Entrada')
             ->assertJsonPath('esta_dentro', false)
             ->assertJsonPath('turno_actual', 'Mañana')
-            ->assertJsonPath('registros_count', 0);
+            ->assertJsonPath('registros_count', 3);
 
         Carbon::setTestNow(null);
     }
