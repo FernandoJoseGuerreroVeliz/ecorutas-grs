@@ -130,15 +130,23 @@ class MobileApiTest extends TestCase
 
         $token = $worker->createToken('test-token')->plainTextToken;
 
-        // 1. Consultar estado hoy (debe pedir Entrada)
+        // 1. Consultar estado inicial (debe pedir Entrada)
         $respEstado = $this->withHeader('Authorization', 'Bearer ' . $token)
             ->getJson('/api/v1/trabajador/asistencia/estado-hoy');
 
         $respEstado->assertStatus(200)
             ->assertJsonPath('siguiente_tipo', 'Entrada')
-            ->assertJsonPath('contrato_vigente', true);
+            ->assertJsonPath('contrato_vigente', true)
+            ->assertJsonPath('esta_dentro', false);
 
-        // 2. Marcar Entrada
+        // 2. Intentar marcar Salida inicialmente debe fallar con 422
+        $respSalidaInvalida = $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->postJson('/api/v1/trabajador/asistencia/marcar', ['tipo' => 'Salida']);
+
+        $respSalidaInvalida->assertStatus(422)
+            ->assertJsonPath('success', false);
+
+        // 3. Marcar primera Entrada
         $respMarcarEntrada = $this->withHeader('Authorization', 'Bearer ' . $token)
             ->postJson('/api/v1/trabajador/asistencia/marcar');
 
@@ -146,18 +154,126 @@ class MobileApiTest extends TestCase
             ->assertJsonPath('asistencia.tipo', 'Entrada')
             ->assertJsonPath('siguiente_tipo', 'Salida');
 
-        // 3. Marcar Salida
+        // 4. Intentar marcar otra Entrada consecutiva debe fallar con 422
+        $respDobleEntrada = $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->postJson('/api/v1/trabajador/asistencia/marcar', ['tipo' => 'Entrada']);
+
+        $respDobleEntrada->assertStatus(422)
+            ->assertJsonPath('success', false);
+
+        // 5. Marcar Salida (ej. salida a almorzar)
         $respMarcarSalida = $this->withHeader('Authorization', 'Bearer ' . $token)
             ->postJson('/api/v1/trabajador/asistencia/marcar');
 
         $respMarcarSalida->assertStatus(200)
             ->assertJsonPath('asistencia.tipo', 'Salida')
-            ->assertJsonPath('siguiente_tipo', 'Completado');
+            ->assertJsonPath('siguiente_tipo', 'Entrada');
 
-        // 4. Intentar marcar una tercera vez debe fallar
-        $respTercera = $this->withHeader('Authorization', 'Bearer ' . $token)
+        // 6. Marcar segundo ingreso (reingreso de almuerzo)
+        $respReingreso = $this->withHeader('Authorization', 'Bearer ' . $token)
             ->postJson('/api/v1/trabajador/asistencia/marcar');
 
-        $respTercera->assertStatus(422);
+        $respReingreso->assertStatus(200)
+            ->assertJsonPath('asistencia.tipo', 'Entrada')
+            ->assertJsonPath('siguiente_tipo', 'Salida');
+
+        // 7. Marcar segunda salida (fin de jornada)
+        $respFinJornada = $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->postJson('/api/v1/trabajador/asistencia/marcar');
+
+        $respFinJornada->assertStatus(200)
+            ->assertJsonPath('asistencia.tipo', 'Salida')
+            ->assertJsonPath('siguiente_tipo', 'Entrada');
+    }
+
+    public function test_worker_attendance_overnight_shift_cycle_across_midnight(): void
+    {
+        $tipo = TipoPersonal::create(['nombre' => 'Conductor', 'es_protegido' => true]);
+
+        $worker = Personal::create([
+            'dni' => '88990011',
+            'tipo_personal_id' => $tipo->id,
+            'nombres' => 'Raul',
+            'apellidos' => 'Nocturno',
+            'fecha_nacimiento' => '1988-08-08',
+            'email' => 'raul.nocturno@ecorutas.pe',
+            'estado' => 'Activo',
+            'password' => Hash::make('password123'),
+            'direccion' => 'Av. Nocturna 123',
+        ]);
+
+        Contrato::create([
+            'personal_id' => $worker->id,
+            'tipo_contrato' => 'Permanente',
+            'fecha_inicio' => Carbon::parse('2026-01-01'),
+            'fecha_fin' => Carbon::parse('2026-12-31'),
+            'salario' => 1500,
+            'activo' => true,
+        ]);
+
+        $token = $worker->createToken('test-token-overnight')->plainTextToken;
+
+        // Turno Noche inicia a las 22:00 del 29/10
+        Carbon::setTestNow(Carbon::parse('2026-10-29 22:30:00'));
+
+        $respEntrada = $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->postJson('/api/v1/trabajador/asistencia/marcar');
+
+        $respEntrada->assertStatus(200)
+            ->assertJsonPath('asistencia.tipo', 'Entrada')
+            ->assertJsonPath('asistencia.turno', 'Noche')
+            ->assertJsonPath('siguiente_tipo', 'Salida');
+
+        // Pasa la medianoche: son las 02:15 AM del 30/10
+        Carbon::setTestNow(Carbon::parse('2026-10-30 02:15:00'));
+
+        $respEstadoMadrugada = $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->getJson('/api/v1/trabajador/asistencia/estado-hoy');
+
+        $respEstadoMadrugada->assertStatus(200)
+            ->assertJsonPath('siguiente_tipo', 'Salida')
+            ->assertJsonPath('esta_dentro', true)
+            ->assertJsonPath('turno_actual', 'Noche');
+
+        // Marca salida a refrigerio a las 02:15 AM
+        $respSalidaRef = $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->postJson('/api/v1/trabajador/asistencia/marcar');
+
+        $respSalidaRef->assertStatus(200)
+            ->assertJsonPath('asistencia.tipo', 'Salida')
+            ->assertJsonPath('siguiente_tipo', 'Entrada');
+
+        // Retoma refrigerio a las 02:45 AM
+        Carbon::setTestNow(Carbon::parse('2026-10-30 02:45:00'));
+
+        $respReingreso = $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->postJson('/api/v1/trabajador/asistencia/marcar');
+
+        $respReingreso->assertStatus(200)
+            ->assertJsonPath('asistencia.tipo', 'Entrada')
+            ->assertJsonPath('siguiente_tipo', 'Salida');
+
+        // Fin de turno a las 05:55 AM
+        Carbon::setTestNow(Carbon::parse('2026-10-30 05:55:00'));
+
+        $respFinNoche = $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->postJson('/api/v1/trabajador/asistencia/marcar');
+
+        $respFinNoche->assertStatus(200)
+            ->assertJsonPath('asistencia.tipo', 'Salida');
+
+        // Ya inició el turno mañana a las 07:00 AM del 30/10: se reinicia el ciclo
+        Carbon::setTestNow(Carbon::parse('2026-10-30 07:00:00'));
+
+        $respEstadoNuevoTurno = $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->getJson('/api/v1/trabajador/asistencia/estado-hoy');
+
+        $respEstadoNuevoTurno->assertStatus(200)
+            ->assertJsonPath('siguiente_tipo', 'Entrada')
+            ->assertJsonPath('esta_dentro', false)
+            ->assertJsonPath('turno_actual', 'Mañana')
+            ->assertJsonPath('registros_count', 0);
+
+        Carbon::setTestNow(null);
     }
 }

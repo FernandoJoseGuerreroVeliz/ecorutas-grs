@@ -72,10 +72,15 @@ class TrabajadorTurnoApiController extends Controller
             ]
         );
 
-        // Verificar asistencia de entrada de hoy
+        // Verificar asistencia de entrada del turno o fecha actual
         $asistenciaEntrada = Asistencia::where('personal_id', $personal->id)
-            ->whereDate('fecha', $hoy)
             ->where('tipo', 'Entrada')
+            ->where(function ($q) use ($detalle, $hoy) {
+                $q->whereDate('fecha', $hoy);
+                if ($detalle->fecha) {
+                    $q->orWhereDate('fecha', $detalle->fecha->format('Y-m-d'));
+                }
+            })
             ->first();
 
         $entradaMarcada = $asistenciaEntrada !== null;
