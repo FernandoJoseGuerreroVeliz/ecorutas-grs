@@ -1759,7 +1759,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
 
     <!-- Modal Detalles del Grupo (Personal Asignado e Historial de Cambios) -->
     <div class="modal-overlay" id="modalDetalleDia" role="dialog" aria-modal="true" aria-labelledby="modalDetalleDiaTitle">
-        <div class="modal-dialog-large" style="max-width: 980px; width: 95%;">
+        <div class="modal-dialog-large" style="max-width: 1160px; width: 95%;">
             <div class="modal-header-styled">
                 <div class="modal-header-info">
                     <div class="modal-header-icon" style="background: #dcfce7; color: #166534;"><i class="fa-solid fa-users-gear"></i></div>
@@ -1811,7 +1811,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
                         <span id="detDiaTotalCambiosBadge" style="background: rgba(255, 255, 255, 0.25); color: #ffffff; padding: 2px 8px; border-radius: 9999px; font-size: 0.72rem; font-weight: 700;">0 cambio(s)</span>
                     </div>
                     <div style="max-height: 380px; overflow-y: auto; overflow-x: auto;">
-                        <table style="width: 100%; min-width: 740px; border-collapse: collapse; font-size: 0.82rem;" id="tablaHistorialCambiosDia">
+                        <table style="width: 100%; min-width: 900px; border-collapse: collapse; font-size: 0.82rem;" id="tablaHistorialCambiosDia">
                             <thead>
                                 <tr style="background: #f8fafc; border-bottom: 1px solid #e2e8f0; color: #475569; position: sticky; top: 0; z-index: 2;">
                                     <th style="padding: 0.55rem 0.75rem; text-align: left; width: 140px; white-space: nowrap;">FECHA</th>
@@ -1819,10 +1819,11 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
                                     <th style="padding: 0.55rem 0.75rem; text-align: left; width: 190px;">ANTERIOR</th>
                                     <th style="padding: 0.55rem 0.75rem; text-align: left; width: 210px;">NUEVO</th>
                                     <th style="padding: 0.55rem 0.75rem; text-align: left;">MOTIVO</th>
+                                    <th style="padding: 0.55rem 0.75rem; text-align: left; width: 170px; white-space: nowrap;">RESPONSABLE</th>
                                 </tr>
                             </thead>
                             <tbody id="tbodyHistorialCambiosDia">
-                                <tr><td colspan="5" style="text-align: center; color: #64748b; padding: 1.5rem;">Sin cambios registrados en este día.</td></tr>
+                                <tr><td colspan="6" style="text-align: center; color: #64748b; padding: 1.5rem;">Sin cambios registrados en este día.</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -3004,40 +3005,56 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
     $(document).on('click', '#btnSaveModificarMasivoDias', function () {
         if (!cambiosMasivosPendientes.length || !selectedDiasIds.size) return;
 
-        const $btn = $(this);
-        const originalHtml = $btn.html();
-        $btn.prop('disabled', true).html('<i class="fa-solid fa-spinner fa-spin"></i><span>Guardando cambios masivos...</span>');
+        const totalDias = selectedDiasIds.size;
 
-        $.ajax({
-            url: "{{ route('programacion.dias.masiva.guardar-cambios') }}",
-            type: 'POST',
-            data: {
-                ids: Array.from(selectedDiasIds),
-                cambios: cambiosMasivosPendientes
-            },
-            headers: { 'X-CSRF-TOKEN': csrfToken },
-            success: function (res) {
-                closeModalModificarMasivoDias();
-                selectedDiasIds.clear();
-                updateBarAccionesMasivas();
-                if (diasTable) diasTable.ajax.reload(null, false);
-                programacionesTable.ajax.reload(null, false);
-                Swal.fire({
-                    icon: 'success',
-                    title: 'Reprogramación Masiva Exitosa',
-                    text: res.message || 'Se han actualizado los días seleccionados a Reprogramado.',
-                    timer: 2500,
-                    showConfirmButton: false
-                });
-            },
-            error: function (xhr) {
-                const json = xhr.responseJSON || {};
-                const errores = json.errores || [json.message || 'Error al guardar los cambios masivos.'];
-                mostrarResultado('#resultadoModificarMasivoDias', { valido: false, errores: errores });
-            },
-            complete: function () {
-                $btn.prop('disabled', false).html(originalHtml);
-            }
+        Swal.fire({
+            title: '¿Confirmar reprogramación masiva?',
+            text: `Esta acción es irreversible y afectará a múltiples programaciones en diferentes días (${totalDias} días seleccionados). ¿Desea confirmar o cancelar?`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#16a34a',
+            cancelButtonColor: '#64748b',
+            confirmButtonText: '<i class="fa-solid fa-check" style="margin-right: 4px;"></i>Confirmar',
+            cancelButtonText: '<i class="fa-solid fa-xmark" style="margin-right: 4px;"></i>Cancelar',
+            reverseButtons: true
+        }).then((result) => {
+            if (!result.isConfirmed) return;
+
+            const $btn = $('#btnSaveModificarMasivoDias');
+            const originalHtml = $btn.html();
+            $btn.prop('disabled', true).html('<i class="fa-solid fa-spinner fa-spin"></i><span>Guardando cambios masivos...</span>');
+
+            $.ajax({
+                url: "{{ route('programacion.dias.masiva.guardar-cambios') }}",
+                type: 'POST',
+                data: {
+                    ids: Array.from(selectedDiasIds),
+                    cambios: cambiosMasivosPendientes
+                },
+                headers: { 'X-CSRF-TOKEN': csrfToken },
+                success: function (res) {
+                    closeModalModificarMasivoDias();
+                    selectedDiasIds.clear();
+                    updateBarAccionesMasivas();
+                    if (diasTable) diasTable.ajax.reload(null, false);
+                    programacionesTable.ajax.reload(null, false);
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Reprogramación Masiva Exitosa',
+                        text: res.message || 'Se han actualizado los días seleccionados a Reprogramado.',
+                        timer: 2500,
+                        showConfirmButton: false
+                    });
+                },
+                error: function (xhr) {
+                    const json = xhr.responseJSON || {};
+                    const errores = json.errores || [json.message || 'Error al guardar los cambios masivos.'];
+                    mostrarResultado('#resultadoModificarMasivoDias', { valido: false, errores: errores });
+                },
+                complete: function () {
+                    $btn.prop('disabled', false).html(originalHtml);
+                }
+            });
         });
     });
 
@@ -3224,7 +3241,7 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
             $('#detDiaTotalCambiosBadge').text(`${totalCambios} cambio(s)`);
 
             if (!res.historial_cambios || !res.historial_cambios.length) {
-                $tbody.append('<tr><td colspan="5" style="text-align: center; color: #64748b; padding: 1.5rem;">Sin cambios registrados en este día.</td></tr>');
+                $tbody.append('<tr><td colspan="6" style="text-align: center; color: #64748b; padding: 1.5rem;">Sin cambios registrados en este día.</td></tr>');
             } else {
                 res.historial_cambios.forEach((c) => {
                     const tipoStyle = c.tipo === 'Turno'
@@ -3251,6 +3268,11 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
                             </td>
                             <td style="padding: 0.6rem 0.75rem; color: #334155; font-size: 0.81rem; vertical-align: top; line-height: 1.4; word-break: break-word;">
                                 ${escapeHtml(c.motivo)}
+                            </td>
+                            <td style="padding: 0.6rem 0.75rem; color: #1e293b; font-size: 0.81rem; vertical-align: top;">
+                                <span style="display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 600;">
+                                    <i class="fa-solid fa-user" style="color: #64748b; font-size: 0.75rem; flex-shrink: 0;"></i><span style="word-break: break-word;">${escapeHtml(c.usuario || 'Sistema')}</span>
+                                </span>
                             </td>
                         </tr>
                     `);
@@ -3486,35 +3508,51 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         if (!cambiosPendientes.length) return;
 
         const id = $('#mod_detalle_id').val();
-        const $btn = $(this);
-        const originalHtml = $btn.html();
-        $btn.prop('disabled', true).html('<i class="fa-solid fa-spinner fa-spin"></i><span>Guardando...</span>');
+        const fecha = (currentDetalleDia && currentDetalleDia.fecha) ? ` del día ${currentDetalleDia.fecha}` : '';
 
-        $.ajax({
-            url: `${urlBase}/dias/${id}/guardar-cambios`,
-            type: 'POST',
-            data: { cambios: cambiosPendientes },
-            headers: { 'X-CSRF-TOKEN': csrfToken },
-            success: function (res) {
-                closeModalModificarDia();
-                if (diasTable) diasTable.ajax.reload(null, false);
-                programacionesTable.ajax.reload(null, false);
-                Swal.fire({
-                    icon: 'success',
-                    title: 'Reprogramado',
-                    text: res.message || 'La programación cambiará su estado a Reprogramado.',
-                    timer: 2200,
-                    showConfirmButton: false
-                });
-            },
-            error: function (xhr) {
-                const json = xhr.responseJSON || {};
-                const errores = json.errores || [json.message || 'Error al guardar los cambios.'];
-                mostrarResultado('#resultadoModificarDia', { valido: false, errores: errores });
-            },
-            complete: function () {
-                $btn.html(originalHtml);
-            }
+        Swal.fire({
+            title: '¿Confirmar reprogramación?',
+            text: `Esta acción es irreversible y afectará a la programación${fecha}. ¿Desea confirmar o cancelar?`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#16a34a',
+            cancelButtonColor: '#64748b',
+            confirmButtonText: '<i class="fa-solid fa-check" style="margin-right: 4px;"></i>Confirmar',
+            cancelButtonText: '<i class="fa-solid fa-xmark" style="margin-right: 4px;"></i>Cancelar',
+            reverseButtons: true
+        }).then((result) => {
+            if (!result.isConfirmed) return;
+
+            const $btn = $('#btnSaveModificarDia');
+            const originalHtml = $btn.html();
+            $btn.prop('disabled', true).html('<i class="fa-solid fa-spinner fa-spin"></i><span>Guardando...</span>');
+
+            $.ajax({
+                url: `${urlBase}/dias/${id}/guardar-cambios`,
+                type: 'POST',
+                data: { cambios: cambiosPendientes },
+                headers: { 'X-CSRF-TOKEN': csrfToken },
+                success: function (res) {
+                    closeModalModificarDia();
+                    if (diasTable) diasTable.ajax.reload(null, false);
+                    programacionesTable.ajax.reload(null, false);
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Reprogramado',
+                        text: res.message || 'La programación cambiará su estado a Reprogramado.',
+                        timer: 2200,
+                        showConfirmButton: false
+                    });
+                },
+                error: function (xhr) {
+                    const json = xhr.responseJSON || {};
+                    const errores = json.errores || [json.message || 'Error al guardar los cambios.'];
+                    mostrarResultado('#resultadoModificarDia', { valido: false, errores: errores });
+                },
+                complete: function () {
+                    $btn.prop('disabled', false).html(originalHtml);
+                }
+            });
         });
     });
 
