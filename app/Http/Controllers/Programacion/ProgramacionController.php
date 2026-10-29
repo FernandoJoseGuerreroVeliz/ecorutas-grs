@@ -24,6 +24,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Yajra\DataTables\Facades\DataTables;
 
 /**
@@ -338,6 +345,239 @@ class ProgramacionController extends Controller
             })
             ->rawColumns(['checkbox', 'fecha', 'estado_badge', 'turno_badge', 'vehiculo_label', 'ayudantes_nombres', 'acciones'])
             ->make(true);
+    }
+
+    public function exportExcelDias(Request $request): StreamedResponse
+    {
+        $query = ProgramacionDetalle::with([
+            'programacion:id,codigo,grupo_nombre',
+            'zona:id,nombre',
+            'vehiculo:id,placa,modelo',
+            'conductor:id,nombres,apellidos,dni',
+            'ayudantes:id,nombres,apellidos,dni',
+            'cambios.motivo',
+        ]);
+
+        if ($request->filled('ids')) {
+            $ids = array_filter(array_map('intval', explode(',', (string) $request->ids)));
+            if (!empty($ids)) {
+                $query->whereIn('id', $ids);
+            }
+        } else {
+            if ($request->filled('estado') && $request->estado !== 'Todos') {
+                $query->where('estado', $request->estado);
+            }
+
+            if ($request->filled('turno') && $request->turno !== 'Todos') {
+                $query->where('turno', $request->turno);
+            }
+
+            if ($request->filled('zona_id') && $request->zona_id !== 'Todas') {
+                $query->where('zona_id', (int) $request->zona_id);
+            }
+
+            if ($request->filled('fecha_desde')) {
+                $query->whereDate('fecha', '>=', $request->fecha_desde);
+            }
+
+            if ($request->filled('fecha_hasta')) {
+                $query->whereDate('fecha', '<=', $request->fecha_hasta);
+            }
+
+            if ($request->filled('programacion_id')) {
+                $query->where('programacion_id', (int) $request->programacion_id);
+            }
+
+            if ($request->filled('search')) {
+                $search = trim((string) $request->search);
+                $pattern = '%'.strtolower($search).'%';
+                $query->where(function ($q) use ($pattern) {
+                    $q->whereRaw('LOWER(estado) LIKE ?', [$pattern])
+                        ->orWhereRaw('LOWER(turno) LIKE ?', [$pattern])
+                        ->orWhereHas('zona', fn ($zq) => $zq->whereRaw('LOWER(nombre) LIKE ?', [$pattern]))
+                        ->orWhereHas('vehiculo', fn ($vq) => $vq->whereRaw('LOWER(placa) LIKE ?', [$pattern])->orWhereRaw('LOWER(modelo) LIKE ?', [$pattern]))
+                        ->orWhereHas('conductor', fn ($cq) => $cq->whereRaw('LOWER(nombres) LIKE ?', [$pattern])->orWhereRaw('LOWER(apellidos) LIKE ?', [$pattern])->orWhereRaw('LOWER(dni) LIKE ?', [$pattern]))
+                        ->orWhereHas('ayudantes', fn ($aq) => $aq->whereRaw('LOWER(nombres) LIKE ?', [$pattern])->orWhereRaw('LOWER(apellidos) LIKE ?', [$pattern])->orWhereRaw('LOWER(dni) LIKE ?', [$pattern]))
+                        ->orWhereHas('programacion', fn ($pq) => $pq->whereRaw('LOWER(codigo) LIKE ?', [$pattern])->orWhereRaw('LOWER(grupo_nombre) LIKE ?', [$pattern]));
+                });
+            }
+        }
+
+        $dias = $query->orderBy('fecha', 'asc')->orderBy('id', 'asc')->get();
+        $diasSemana = [1 => 'Lunes', 2 => 'Martes', 3 => 'Miércoles', 4 => 'Jueves', 5 => 'Viernes', 6 => 'Sábado', 7 => 'Domingo'];
+        $mapaTurnos = Turno::mapaTurnos();
+
+        if (class_exists(Spreadsheet::class)) {
+            $spreadsheet = new Spreadsheet();
+            $sheet = $spreadsheet->getActiveSheet();
+            $sheet->setTitle('Días Programados');
+
+            $spreadsheet->getDefaultStyle()->getFont()->setName('Segoe UI')->setSize(10);
+
+            // Banner superior
+            $sheet->mergeCells('A1:O1');
+            $sheet->setCellValue('A1', 'REPORTE DE PROGRAMACIÓN DE RECORRIDOS OPERATIVOS - ECORUTAS');
+            $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(13)->getColor()->setRGB('FFFFFF');
+            $sheet->getStyle('A1')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('2D5A27');
+            $sheet->getStyle('A1')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER)->setVertical(Alignment::VERTICAL_CENTER);
+            $sheet->getRowDimension(1)->setRowHeight(30);
+
+            // Subtítulo con metadata
+            $sheet->mergeCells('A2:O2');
+            $sheet->setCellValue('A2', 'Generado el: '.now()->format('d/m/Y H:i:s').' | Total de registros: '.$dias->count());
+            $sheet->getStyle('A2')->getFont()->setSize(9)->setItalic(true)->getColor()->setRGB('475569');
+            $sheet->getStyle('A2')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('F1F5F9');
+            $sheet->getStyle('A2')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER)->setVertical(Alignment::VERTICAL_CENTER);
+            $sheet->getRowDimension(2)->setRowHeight(20);
+
+            $sheet->getRowDimension(3)->setRowHeight(8);
+
+            // Encabezados de tabla
+            $headers = [
+                'A4' => '#',
+                'B4' => 'Fecha',
+                'C4' => 'Día',
+                'D4' => 'Estado',
+                'E4' => 'Turno',
+                'F4' => 'Horario',
+                'G4' => 'Zona',
+                'H4' => 'Placa Vehículo',
+                'I4' => 'Modelo Vehículo',
+                'J4' => 'Conductor',
+                'K4' => 'DNI Conductor',
+                'L4' => 'Ayudantes',
+                'M4' => 'Código Prog.',
+                'N4' => 'Grupo Cuadrilla',
+                'O4' => 'Observaciones / Cambios',
+            ];
+
+            foreach ($headers as $cell => $text) {
+                $sheet->setCellValue($cell, $text);
+            }
+
+            $sheet->getStyle('A4:O4')->getFont()->setBold(true)->setSize(10)->getColor()->setRGB('FFFFFF');
+            $sheet->getStyle('A4:O4')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('3B6324');
+            $sheet->getStyle('A4:O4')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER)->setVertical(Alignment::VERTICAL_CENTER)->setWrapText(true);
+            $sheet->getRowDimension(4)->setRowHeight(26);
+
+            $row = 5;
+            foreach ($dias as $index => $d) {
+                $diaNombre = $diasSemana[$d->fecha->dayOfWeekIso] ?? '';
+                $horario = $mapaTurnos[$d->turno] ?? (GrupoPersonal::TURNOS[$d->turno] ?? '—');
+                $ayudantes = $d->ayudantes->map(fn (Personal $a) => $a->nombre_completo)->filter()->implode(', ') ?: '—';
+
+                $cambiosText = '';
+                if ($d->cambios && $d->cambios->isNotEmpty()) {
+                    $primer = $d->cambios->first();
+                    $motivo = $primer->motivo->nombre ?? $primer->motivo_nombre ?? '';
+                    $cambiosText = 'Reprogramado'.($motivo ? ": {$motivo}" : '').($primer->observacion ? " ({$primer->observacion})" : '');
+                } elseif ($d->observaciones) {
+                    $cambiosText = $d->observaciones;
+                }
+
+                $sheet->setCellValue("A{$row}", $index + 1);
+                $sheet->setCellValue("B{$row}", $d->fecha ? $d->fecha->format('d/m/Y') : '—');
+                $sheet->setCellValue("C{$row}", $diaNombre);
+                $sheet->setCellValue("D{$row}", $d->estado);
+                $sheet->setCellValue("E{$row}", $d->turno);
+                $sheet->setCellValue("F{$row}", $horario);
+                $sheet->setCellValue("G{$row}", $d->zona->nombre ?? '—');
+                $sheet->setCellValue("H{$row}", $d->vehiculo->placa ?? '—');
+                $sheet->setCellValue("I{$row}", $d->vehiculo->modelo ?? '—');
+                $sheet->setCellValue("J{$row}", $d->conductor ? $d->conductor->nombre_completo : '—');
+                $sheet->setCellValueExplicit("K{$row}", (string) ($d->conductor->dni ?? '—'), DataType::TYPE_STRING);
+                $sheet->setCellValue("L{$row}", $ayudantes);
+                $sheet->setCellValue("M{$row}", $d->programacion->codigo ?? '—');
+                $sheet->setCellValue("N{$row}", $d->programacion->grupo_nombre ?? '—');
+                $sheet->setCellValue("O{$row}", $cambiosText ?: '—');
+
+                if ($row % 2 === 0) {
+                    $sheet->getStyle("A{$row}:O{$row}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('F8FAF6');
+                }
+
+                $sheet->getStyle("A{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+                $sheet->getStyle("B{$row}:F{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+                $sheet->getStyle("G{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
+                $sheet->getStyle("H{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+                $sheet->getStyle("I{$row}:J{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
+                $sheet->getStyle("K{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+                $sheet->getStyle("L{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
+                $sheet->getStyle("M{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+                $sheet->getStyle("N{$row}:O{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
+
+                $sheet->getStyle("A{$row}:O{$row}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('E2E8F0');
+                $sheet->getRowDimension($row)->setRowHeight(22);
+
+                $row++;
+            }
+
+            $sheet->getStyle('A4:O4')->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('2D5A27');
+
+            foreach (range('A', 'O') as $col) {
+                $sheet->getColumnDimension($col)->setAutoSize(true);
+            }
+
+            $filename = 'programacion_dias_'.now()->format('Y-m-d_His').'.xlsx';
+
+            return response()->streamDownload(function () use ($spreadsheet) {
+                $writer = new Xlsx($spreadsheet);
+                $writer->save('php://output');
+            }, $filename, [
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'Cache-Control' => 'max-age=0',
+            ]);
+        }
+
+        $filename = 'programacion_dias_'.now()->format('Y-m-d_His').'.csv';
+
+        return response()->streamDownload(function () use ($dias, $diasSemana, $mapaTurnos) {
+            $handle = fopen('php://output', 'w');
+            fwrite($handle, "\xEF\xBB\xBF");
+
+            fputcsv($handle, [
+                '#', 'Fecha', 'Dia', 'Estado', 'Turno', 'Horario', 'Zona',
+                'Placa Vehiculo', 'Modelo Vehiculo', 'Conductor', 'DNI Conductor',
+                'Ayudantes', 'Codigo Programacion', 'Grupo', 'Observaciones / Cambios',
+            ]);
+
+            foreach ($dias as $index => $d) {
+                $diaNombre = $diasSemana[$d->fecha->dayOfWeekIso] ?? '';
+                $horario = $mapaTurnos[$d->turno] ?? (GrupoPersonal::TURNOS[$d->turno] ?? '');
+                $ayudantes = $d->ayudantes->map(fn (Personal $a) => $a->nombre_completo)->filter()->implode(', ');
+
+                $cambiosText = '';
+                if ($d->cambios && $d->cambios->isNotEmpty()) {
+                    $primer = $d->cambios->first();
+                    $motivo = $primer->motivo->nombre ?? $primer->motivo_nombre ?? '';
+                    $cambiosText = 'Reprogramado'.($motivo ? ": {$motivo}" : '').($primer->observacion ? " ({$primer->observacion})" : '');
+                } elseif ($d->observaciones) {
+                    $cambiosText = $d->observaciones;
+                }
+
+                fputcsv($handle, [
+                    $index + 1,
+                    $d->fecha ? $d->fecha->format('d/m/Y') : '',
+                    $diaNombre,
+                    $d->estado,
+                    $d->turno,
+                    $horario,
+                    $d->zona->nombre ?? '',
+                    $d->vehiculo->placa ?? '',
+                    $d->vehiculo->modelo ?? '',
+                    $d->conductor ? $d->conductor->nombre_completo : '',
+                    $d->conductor->dni ?? '',
+                    $ayudantes,
+                    $d->programacion->codigo ?? '',
+                    $d->programacion->grupo_nombre ?? '',
+                    $cambiosText,
+                ]);
+            }
+
+            fclose($handle);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Cache-Control' => 'max-age=0',
+        ]);
     }
 
     public function getDetalleLote(Programacion $programacion): JsonResponse

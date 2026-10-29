@@ -12,6 +12,7 @@
         "laravel/sanctum": "^4.0",
         "laravel/tinker": "^3.0",
         "livewire/livewire": "^3.6.4",
+        "phpoffice/phpspreadsheet": "^5.10",
         "yajra/laravel-datatables-oracle": "^13.3"
     },
     "require-dev": {

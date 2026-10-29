@@ -3810,14 +3810,44 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         // Exportaciones
         $('#btnExportPrint').on('click', () => window.print());
         $('#btnExportExcel').on('click', function () {
-            Swal.fire({
-                icon: 'info',
-                title: 'Exportar Excel',
-                text: 'Generando descarga de días programados...',
-                timer: 1500,
-                showConfirmButton: false
-            });
-            window.location.href = "{{ route('programacion.dias.data') }}?length=-1";
+            const params = new URLSearchParams();
+
+            const fechaDesde = $('#filterFechaDesde').val();
+            const fechaHasta = $('#filterFechaHasta').val();
+            const estado = $('#filterEstadoDia').val();
+            const turno = $('#filterTurnoDia').val();
+            const zonaId = $('#filterZonaDia').val();
+            const search = diasTable ? diasTable.search() : '';
+
+            if (fechaDesde) params.append('fecha_desde', fechaDesde);
+            if (fechaHasta) params.append('fecha_hasta', fechaHasta);
+            if (estado && estado !== 'Todos') params.append('estado', estado);
+            if (turno && turno !== 'Todos') params.append('turno', turno);
+            if (zonaId && zonaId !== 'Todas') params.append('zona_id', zonaId);
+            if (typeof filterProgIdDia !== 'undefined' && filterProgIdDia) params.append('programacion_id', filterProgIdDia);
+            if (search) params.append('search', search);
+
+            if (typeof selectedDiasIds !== 'undefined' && selectedDiasIds && selectedDiasIds.size > 0) {
+                params.append('ids', Array.from(selectedDiasIds).join(','));
+                Swal.fire({
+                    icon: 'info',
+                    title: 'Exportar Excel',
+                    text: `Generando archivo con ${selectedDiasIds.size} día(s) seleccionado(s)...`,
+                    timer: 2000,
+                    showConfirmButton: false
+                });
+            } else {
+                Swal.fire({
+                    icon: 'info',
+                    title: 'Exportar Excel',
+                    text: 'Generando descarga de días programados en Excel...',
+                    timer: 2000,
+                    showConfirmButton: false
+                });
+            }
+
+            const url = "{{ route('programacion.dias.export-excel') }}" + (params.toString() ? ('?' + params.toString()) : '');
+            window.location.href = url;
         });
         $('#btnExportPdf').on('click', () => window.print());
 

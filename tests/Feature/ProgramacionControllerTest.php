@@ -977,4 +977,42 @@ class ProgramacionControllerTest extends TestCase
             $this->assertSame($otroVehiculo->id, $det->vehiculo_id);
         }
     }
+
+    public function test_export_excel_dias_returns_download_stream(): void
+    {
+        $grupo = $this->crearGrupo('Grupo Exportar');
+        $this->actingAs($this->usuario)->postJson(route('programacion.store'), $this->datosDe($grupo))->assertOk();
+
+        $response = $this->actingAs($this->usuario)
+            ->get(route('programacion.dias.export-excel'));
+
+        $response->assertOk();
+        $this->assertTrue(
+            str_contains((string) $response->headers->get('Content-Disposition'), 'attachment; filename=programacion_dias_')
+        );
+
+        ob_start();
+        $response->sendContent();
+        $content = ob_get_clean();
+
+        $this->assertNotEmpty($content);
+        $this->assertGreaterThan(1000, strlen($content));
+    }
+
+    public function test_export_excel_dias_filters_by_specific_ids(): void
+    {
+        $grupo = $this->crearGrupo('Grupo Exportar Filtrado');
+        $this->actingAs($this->usuario)->postJson(route('programacion.store'), $this->datosDe($grupo))->assertOk();
+
+        $primerDetalle = \App\Models\ProgramacionDetalle::first();
+        $this->assertNotNull($primerDetalle);
+
+        $response = $this->actingAs($this->usuario)
+            ->get(route('programacion.dias.export-excel', ['ids' => $primerDetalle->id]));
+
+        $response->assertOk();
+        $this->assertTrue(
+            str_contains((string) $response->headers->get('Content-Disposition'), 'attachment; filename=programacion_dias_')
+        );
+    }
 }
