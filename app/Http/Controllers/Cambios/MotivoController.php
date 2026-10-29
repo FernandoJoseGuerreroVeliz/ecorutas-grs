@@ -22,7 +22,7 @@ class MotivoController extends Controller
 
         return DataTables::of($query)
             ->addColumn('nombre_formateado', function (Motivo $motivo) {
-                return '<span class="motivo-nombre-badge">' . e(mb_strtoupper($motivo->nombre)) . '</span>';
+                return '<strong>' . e($motivo->nombre) . '</strong>';
             })
             ->addColumn('descripcion_formateada', function (Motivo $motivo) {
                 return e($motivo->descripcion ?: '—');
@@ -35,16 +35,14 @@ class MotivoController extends Controller
             })
             ->addColumn('acciones', function (Motivo $motivo) {
                 $nombreEscapado = htmlspecialchars($motivo->nombre, ENT_QUOTES, 'UTF-8');
-                return '
-                    <div style="display: flex; gap: 0.4rem; justify-content: center; align-items: center;">
-                        <button type="button" class="btn-action-edit" onclick="editMotivo(' . $motivo->id . ')" title="Editar motivo">
-                            <i class="fa-solid fa-pen-to-square"></i>
-                        </button>
-                        <button type="button" class="btn-action-delete" onclick="deleteMotivo(' . $motivo->id . ', \'' . $nombreEscapado . '\')" title="Eliminar motivo">
-                            <i class="fa-solid fa-trash-can"></i>
-                        </button>
-                    </div>
-                ';
+                return '<div style="display: flex; gap: 0.35rem; justify-content: center; align-items: center;">
+                    <button type="button" class="btn-action-edit" onclick="editMotivo(' . $motivo->id . ')" title="Editar motivo">
+                        <i class="fa-solid fa-pen-to-square"></i>
+                    </button>
+                    <button type="button" class="btn-action-delete" onclick="deleteMotivo(' . $motivo->id . ', \'' . $nombreEscapado . '\')" title="Eliminar motivo">
+                        <i class="fa-solid fa-trash-can"></i>
+                    </button>
+                </div>';
             })
             ->rawColumns(['nombre_formateado', 'acciones'])
             ->make(true);

@@ -2,61 +2,8 @@
 
 @section('title', 'Lista de Motivos - EcoRutas')
 
-@push('styles')
-    <style>
-        /* Botones de acción en tabla */
-        .btn-action-edit {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 32px;
-            height: 32px;
-            border-radius: 8px;
-            background-color: #f59e0b;
-            color: #ffffff;
-            border: none;
-            cursor: pointer;
-            transition: all 0.15s ease;
-            font-size: 0.85rem;
-        }
-
-        .btn-action-edit:hover {
-            background-color: #d97706;
-            transform: scale(1.05);
-        }
-
-        .btn-action-delete {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 32px;
-            height: 32px;
-            border-radius: 8px;
-            background-color: #ef4444;
-            color: #ffffff;
-            border: none;
-            cursor: pointer;
-            transition: all 0.15s ease;
-            font-size: 0.85rem;
-        }
-
-        .btn-action-delete:hover {
-            background-color: #dc2626;
-            transform: scale(1.05);
-        }
-
-        /* Texto de Nombre con alto contraste */
-        .motivo-nombre-badge {
-            font-weight: 800;
-            color: #2E3B23 !important;
-            letter-spacing: 0.02em;
-            font-size: 0.88rem;
-        }
-    </style>
-@endpush
-
 @section('content')
-    <!-- Encabezado de página estándar EcoRutas -->
+    <!-- Encabezado de página -->
     <div class="page-header">
         <div class="page-title-row">
             <h1 class="page-title">Lista de Motivos</h1>
@@ -76,17 +23,35 @@
         </div>
     </div>
 
-    <!-- Tabla de Motivos -->
+    <!-- Barra de búsqueda -->
+    <div class="vehiculos-toolbar-card">
+        <div class="vehiculos-toolbar-flex">
+            <div class="vehiculos-search-wrap">
+                <span class="vehiculos-search-icon">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                </span>
+                <input
+                    type="text"
+                    id="searchMotivosInput"
+                    class="vehiculos-search-input"
+                    placeholder="Buscar por nombre o descripción del motivo..."
+                    autocomplete="off"
+                >
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabla de Motivos (Yajra DataTables) -->
     <div class="app-card" style="padding: 1.25rem;">
-        <div class="table-responsive">
-            <table id="motivosTable" class="display responsive nowrap" style="width: 100%;">
+        <div class="catalogos-table-wrap">
+            <table id="motivosTable" style="width: 100%;">
                 <thead>
                     <tr>
-                        <th style="min-width: 180px;">NOMBRE</th>
-                        <th style="min-width: 250px;">DESCRIPCIÓN</th>
-                        <th style="width: 140px; text-align: center;">FECHA CREACIÓN</th>
-                        <th style="width: 140px; text-align: center;">FECHA ACTUALIZACIÓN</th>
-                        <th style="width: 100px; text-align: center;">ACCIONES</th>
+                        <th>Nombre</th>
+                        <th>Descripción</th>
+                        <th style="text-align: center;">Fecha Creación</th>
+                        <th style="text-align: center;">Fecha Actualización</th>
+                        <th style="text-align: center;">Acciones</th>
                     </tr>
                 </thead>
                 <tbody></tbody>
@@ -169,8 +134,9 @@
             motivosTable = $('#motivosTable').DataTable({
                 processing: true,
                 serverSide: true,
+                dom: 'lrtip',
+                order: [[0, 'asc']],
                 ajax: "{{ route('motivos.data') }}",
-                order: [[2, 'desc']],
                 columns: [
                     { data: 'nombre_formateado', name: 'nombre' },
                     { data: 'descripcion_formateada', name: 'descripcion' },
@@ -179,9 +145,28 @@
                     { data: 'acciones', name: 'acciones', orderable: false, searchable: false, className: 'text-center' }
                 ],
                 language: {
-                    url: "https://cdn.datatables.net/plug-ins/1.13.8/i18n/es-ES.json"
+                    processing: "Procesando...",
+                    lengthMenu: "Mostrar _MENU_ registros",
+                    info: "Mostrando _START_ a _END_ de _TOTAL_ registros",
+                    infoEmpty: "Mostrando 0 a 0 de 0 registros",
+                    infoFiltered: "(filtrado de _MAX_ registros totales)",
+                    loadingRecords: "Cargando...",
+                    zeroRecords: "No se encontraron motivos",
+                    emptyTable: "Aún no hay motivos registrados",
+                    paginate: { first: "Primero", previous: "Anterior", next: "Siguiente", last: "Último" }
                 }
             });
+
+            let timerBusqueda = null;
+            const searchInput = document.getElementById('searchMotivosInput');
+            if (searchInput) {
+                searchInput.addEventListener('input', function () {
+                    clearTimeout(timerBusqueda);
+                    timerBusqueda = setTimeout(() => {
+                        motivosTable.search(this.value).draw();
+                    }, 300);
+                });
+            }
 
             $('#btnOpenCreateMotivo').on('click', function() {
                 openCreateMotivoModal();
@@ -206,6 +191,16 @@
                     }
                 });
             }
+
+            // Cerrar con clic fuera del modal o Escape
+            $('#modalMotivo').on('click', function (e) {
+                if (e.target === this) closeModalMotivo();
+            });
+            $(document).on('keydown', function (e) {
+                if (e.key === 'Escape' && $('#modalMotivo').hasClass('active')) {
+                    closeModalMotivo();
+                }
+            });
         });
 
         function clearFormErrors() {
