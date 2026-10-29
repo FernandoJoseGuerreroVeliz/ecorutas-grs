@@ -31,5 +31,6 @@ class DatabaseSeeder extends Seeder
         $this->call(ContratoSeeder::class);
         $this->call(VehiculoSeeder::class);
         $this->call(TurnoSeeder::class);
+        $this->call(CiudadanoSeeder::class);
     }
 }
