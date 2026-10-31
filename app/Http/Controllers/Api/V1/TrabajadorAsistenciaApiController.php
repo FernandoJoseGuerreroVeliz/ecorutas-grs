@@ -25,7 +25,7 @@ class TrabajadorAsistenciaApiController extends Controller
 
         $ciclo = AsistenciaCicloService::determinarCicloTurno($personal, $ahora);
         $asistenciasTurno = AsistenciaCicloService::obtenerAsistenciasTurno($personal->id, $ciclo);
-        $estado = AsistenciaCicloService::calcularEstadoCiclo($asistenciasTurno);
+        $estado = AsistenciaCicloService::calcularEstadoCiclo($asistenciasTurno, $personal->id);
 
         $registrosFormateados = $asistenciasTurno->map(function ($a) {
             return [
@@ -79,7 +79,7 @@ class TrabajadorAsistenciaApiController extends Controller
 
         $ciclo = AsistenciaCicloService::determinarCicloTurno($personal, $ahora);
         $asistenciasTurno = AsistenciaCicloService::obtenerAsistenciasTurno($personal->id, $ciclo);
-        $estado = AsistenciaCicloService::calcularEstadoCiclo($asistenciasTurno);
+        $estado = AsistenciaCicloService::calcularEstadoCiclo($asistenciasTurno, $personal->id);
 
         $tipoARegistrar = $estado['siguiente_tipo'];
 
@@ -93,7 +93,7 @@ class TrabajadorAsistenciaApiController extends Controller
                 ], 422);
             }
 
-            if ($error = AsistenciaCicloService::validarSecuencia($asistenciasTurno, $tipoSolicitado)) {
+            if ($error = AsistenciaCicloService::validarSecuencia($asistenciasTurno, $tipoSolicitado, $personal->id)) {
                 return response()->json([
                     'success' => false,
                     'message' => $error,

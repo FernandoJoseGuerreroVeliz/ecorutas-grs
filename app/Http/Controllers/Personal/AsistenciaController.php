@@ -121,7 +121,7 @@ class AsistenciaController extends Controller
         }
 
         $asistenciasTurno = AsistenciaCicloService::obtenerAsistenciasTurno($personal->id, $ciclo);
-        $estado = AsistenciaCicloService::calcularEstadoCiclo($asistenciasTurno);
+        $estado = AsistenciaCicloService::calcularEstadoCiclo($asistenciasTurno, $personal->id);
 
         return response()->json([
             'success' => true,
@@ -129,6 +129,7 @@ class AsistenciaController extends Controller
             'siguiente_tipo' => $estado['siguiente_tipo'],
             'esta_dentro' => $estado['esta_dentro'],
             'estado_jornada' => $estado['estado_jornada'],
+            'estado_mensaje' => $estado['estado_mensaje'],
             'turno_default' => $ciclo['turno_nombre'],
             'turno_horario' => $ciclo['horario_texto'],
             'fecha' => $fecha,
@@ -181,7 +182,7 @@ class AsistenciaController extends Controller
 
         $asistenciasTurno = AsistenciaCicloService::obtenerAsistenciasTurno((int) $validated['personal_id'], $ciclo);
 
-        if ($error = AsistenciaCicloService::validarSecuencia($asistenciasTurno, $validated['tipo'])) {
+        if ($error = AsistenciaCicloService::validarSecuencia($asistenciasTurno, $validated['tipo'], (int) $validated['personal_id'])) {
             return response()->json([
                 'success' => false,
                 'message' => $error,
@@ -288,7 +289,7 @@ class AsistenciaController extends Controller
 
         $ciclo = AsistenciaCicloService::determinarCicloTurno($personal, $ahora);
         $asistenciasTurno = AsistenciaCicloService::obtenerAsistenciasTurno($personal->id, $ciclo);
-        $estado = AsistenciaCicloService::calcularEstadoCiclo($asistenciasTurno);
+        $estado = AsistenciaCicloService::calcularEstadoCiclo($asistenciasTurno, $personal->id);
 
         $tipoCalculado = $estado['siguiente_tipo'];
         $turnoCalculado = $ciclo['turno_nombre'];

@@ -33,16 +33,17 @@ class AsistenciaCicloService
 
         // 1. Madrugada de turno nocturno iniciado ayer (< 07:00 AM)
         if ($h < 7) {
-            $detalleAyer = ProgramacionDetalle::whereDate('fecha', $ayer)
+            $detallesAyer = ProgramacionDetalle::whereDate('fecha', $ayer)
+                ->where('estado', '!=', 'Cancelado')
                 ->where(function ($q) use ($personal) {
                     $q->where('conductor_id', $personal->id)
                         ->orWhereHas('ayudantes', function ($qa) use ($personal) {
                             $qa->where('personal_id', $personal->id);
                         });
                 })
-                ->first();
+                ->get();
 
-            if ($detalleAyer) {
+            foreach ($detallesAyer as $detalleAyer) {
                 $turnoAyer = Turno::where('nombre', $detalleAyer->turno)->first();
                 if ($turnoAyer && $turnoAyer->cruza_medianoche) {
                     return [
@@ -59,16 +60,17 @@ class AsistenciaCicloService
         }
 
         // 2. Programación asignada para hoy (activa solo en su ventana horaria con 1h de margen)
-        $detalleHoy = ProgramacionDetalle::whereDate('fecha', $hoy)
+        $detallesHoy = ProgramacionDetalle::whereDate('fecha', $hoy)
+            ->where('estado', '!=', 'Cancelado')
             ->where(function ($q) use ($personal) {
                 $q->where('conductor_id', $personal->id)
                     ->orWhereHas('ayudantes', function ($qa) use ($personal) {
                         $qa->where('personal_id', $personal->id);
                     });
             })
-            ->first();
+            ->get();
 
-        if ($detalleHoy) {
+        foreach ($detallesHoy as $detalleHoy) {
             $turnoHoy = Turno::where('nombre', $detalleHoy->turno)->first();
             if ($turnoHoy) {
                 $ini = substr((string) $turnoHoy->hora_inicio, 0, 5);
@@ -183,8 +185,16 @@ class AsistenciaCicloService
      */
     public static function obtenerAsistenciasTurno(int $personalId, array $ciclo): Collection
     {
+        $turnoLimpio = trim((string) $ciclo['turno_nombre']);
+        $turnoPrefijo = explode(' ', $turnoLimpio)[0];
+
         return Asistencia::where('personal_id', $personalId)
-            ->where('turno', $ciclo['turno_nombre'])
+            ->where(function ($q) use ($turnoLimpio, $turnoPrefijo) {
+                $q->where('turno', $turnoLimpio)
+                    ->orWhere('turno', 'like', $turnoPrefijo . '%')
+                    ->orWhereRaw('LOWER(turno) = ?', [mb_strtolower($turnoLimpio)])
+                    ->orWhereRaw('LOWER(turno) LIKE ?', [mb_strtolower($turnoPrefijo) . '%']);
+            })
             ->where(function ($q) use ($ciclo) {
                 if ($ciclo['cruza_medianoche']) {
                     $q->whereDate('fecha', $ciclo['fecha_ciclo'])
@@ -200,7 +210,21 @@ class AsistenciaCicloService
     }
 
     /**
-     * Calcula el estado de la jornada basándose en la última marcación del turno.
+     * Obtiene la última marcación global del colaborador sin importar fecha ni turno,
+     * para arrastrar una Entrada abierta en caso haya olvidado marcar su Salida.
+     */
+    public static function obtenerUltimaAsistenciaGlobal(int $personalId): ?Asistencia
+    {
+        return Asistencia::where('personal_id', $personalId)
+            ->orderBy('fecha', 'desc')
+            ->orderBy('hora', 'desc')
+            ->orderBy('id', 'desc')
+            ->first();
+    }
+
+    /**
+     * Calcula el estado de la jornada basándose en la última marcación del turno
+     * y arrastrando cualquier Entrada abierta de turnos o días anteriores.
      *
      * @param Collection<int, Asistencia> $asistenciasTurno (descendente: primera es más reciente)
      * @return array{
@@ -211,9 +235,24 @@ class AsistenciaCicloService
      *   esta_dentro: bool
      * }
      */
-    public static function calcularEstadoCiclo(Collection $asistenciasTurno): array
+    public static function calcularEstadoCiclo(Collection $asistenciasTurno, ?int $personalId = null): array
     {
-        if ($asistenciasTurno->isEmpty()) {
+        $masReciente = $asistenciasTurno->first();
+
+        if ($personalId === null && $masReciente !== null) {
+            $personalId = (int) $masReciente->personal_id;
+        }
+
+        if ($personalId !== null) {
+            $ultimaGlobal = self::obtenerUltimaAsistenciaGlobal($personalId);
+            if ($masReciente === null && $ultimaGlobal !== null && $ultimaGlobal->tipo === 'Entrada') {
+                $masReciente = $ultimaGlobal;
+            } elseif ($masReciente !== null && $ultimaGlobal !== null && $ultimaGlobal->id !== $masReciente->id) {
+                $masReciente = $ultimaGlobal;
+            }
+        }
+
+        if ($masReciente === null) {
             return [
                 'siguiente_tipo' => 'Entrada',
                 'ultimo_tipo' => null,
@@ -223,15 +262,19 @@ class AsistenciaCicloService
             ];
         }
 
-        $masReciente = $asistenciasTurno->first();
         $horaFormateada = Carbon::parse($masReciente->hora)->format('h:i A');
+        $esArrastrada = $asistenciasTurno->isEmpty() || ! $asistenciasTurno->contains('id', $masReciente->id);
 
         if ($masReciente->tipo === 'Entrada') {
+            $mensaje = $esArrastrada
+                ? "Tienes una Entrada pendiente de cerrar ({$masReciente->turno} - {$horaFormateada}). Primero debes marcar tu Salida."
+                : "Entrada registrada a las {$horaFormateada}. Estás en jornada activa.";
+
             return [
                 'siguiente_tipo' => 'Salida',
                 'ultimo_tipo' => 'Entrada',
-                'estado_jornada' => 'En Jornada',
-                'estado_mensaje' => "Entrada registrada a las {$horaFormateada}. Estás en jornada activa.",
+                'estado_jornada' => $esArrastrada ? 'Salida Pendiente (Turno Anterior)' : 'En Jornada',
+                'estado_mensaje' => $mensaje,
                 'esta_dentro' => true,
             ];
         }
@@ -246,13 +289,13 @@ class AsistenciaCicloService
     }
 
     /**
-     * Valida si un tipo solicitado (Entrada o Salida) es válido según el historial del turno.
+     * Valida si un tipo solicitado (Entrada o Salida) es válido según el historial del turno y arrastre global.
      *
      * @return ?string Mensaje de error si es inválido, o null si es válido.
      */
-    public static function validarSecuencia(Collection $asistenciasTurno, string $tipoSolicitado): ?string
+    public static function validarSecuencia(Collection $asistenciasTurno, string $tipoSolicitado, ?int $personalId = null): ?string
     {
-        $estado = self::calcularEstadoCiclo($asistenciasTurno);
+        $estado = self::calcularEstadoCiclo($asistenciasTurno, $personalId);
 
         if ($tipoSolicitado === 'Salida' && $estado['ultimo_tipo'] === null) {
             return 'No puedes registrar una Salida sin haber marcado previamente una Entrada en este turno.';

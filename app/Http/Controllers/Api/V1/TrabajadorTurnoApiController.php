@@ -73,8 +73,17 @@ class TrabajadorTurnoApiController extends Controller
         );
 
         // Verificar asistencia de entrada del turno o fecha actual
+        $turnoLimpio = trim((string) $detalle->turno);
+        $turnoPrefijo = explode(' ', $turnoLimpio)[0];
+
         $asistenciaEntrada = Asistencia::where('personal_id', $personal->id)
             ->where('tipo', 'Entrada')
+            ->where(function ($q) use ($turnoLimpio, $turnoPrefijo) {
+                $q->where('turno', $turnoLimpio)
+                    ->orWhere('turno', 'like', $turnoPrefijo . '%')
+                    ->orWhereRaw('LOWER(turno) = ?', [mb_strtolower($turnoLimpio)])
+                    ->orWhereRaw('LOWER(turno) LIKE ?', [mb_strtolower($turnoPrefijo) . '%']);
+            })
             ->where(function ($q) use ($detalle, $hoy) {
                 $q->whereDate('fecha', $hoy);
                 if ($detalle->fecha) {
@@ -157,19 +166,6 @@ class TrabajadorTurnoApiController extends Controller
 
         $hoy = Carbon::today()->format('Y-m-d');
 
-        // Validar que haya marcado asistencia de entrada
-        $asistenciaEntrada = Asistencia::where('personal_id', $personal->id)
-            ->whereDate('fecha', $hoy)
-            ->where('tipo', 'Entrada')
-            ->first();
-
-        if (!$asistenciaEntrada) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Primero debes registrar tu asistencia de Entrada antes de iniciar el turno.',
-            ], 422);
-        }
-
         $detalle = ProgramacionDetalle::whereDate('fecha', $hoy)
             ->where(function ($q) use ($personal) {
                 $q->where('conductor_id', $personal->id)
@@ -181,6 +177,28 @@ class TrabajadorTurnoApiController extends Controller
 
         if (!$detalle) {
             return response()->json(['success' => false, 'message' => 'No tienes un turno asignado para hoy.'], 404);
+        }
+
+        $turnoLimpio = trim((string) $detalle->turno);
+        $turnoPrefijo = explode(' ', $turnoLimpio)[0];
+
+        // Validar que haya marcado asistencia de entrada en este turno
+        $asistenciaEntrada = Asistencia::where('personal_id', $personal->id)
+            ->whereDate('fecha', $hoy)
+            ->where('tipo', 'Entrada')
+            ->where(function ($q) use ($turnoLimpio, $turnoPrefijo) {
+                $q->where('turno', $turnoLimpio)
+                    ->orWhere('turno', 'like', $turnoPrefijo . '%')
+                    ->orWhereRaw('LOWER(turno) = ?', [mb_strtolower($turnoLimpio)])
+                    ->orWhereRaw('LOWER(turno) LIKE ?', [mb_strtolower($turnoPrefijo) . '%']);
+            })
+            ->first();
+
+        if (!$asistenciaEntrada) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Primero debes registrar tu asistencia de Entrada antes de iniciar el turno.',
+            ], 422);
         }
 
         $esConductor = (int) $detalle->conductor_id === (int) $personal->id;

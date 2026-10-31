@@ -106,6 +106,23 @@ class DashboardControllerTest extends TestCase
         ]);
     }
 
+    private function crearZona(string $nombre): int
+    {
+        $data = ['nombre' => $nombre, 'estado' => 'Activa'];
+
+        if (Schema::hasColumn('zonas', 'distrito_id')) {
+            $distId = DB::table('distritos')->value('id');
+            if (! $distId) {
+                $depId = DB::table('departamentos')->insertGetId(['codigo' => '14', 'nombre' => 'Lambayeque']);
+                $provId = DB::table('provincias')->insertGetId(['departamento_id' => $depId, 'codigo' => '1401', 'nombre' => 'Chiclayo']);
+                $distId = DB::table('distritos')->insertGetId(['provincia_id' => $provId, 'codigo' => '140101', 'nombre' => 'Chiclayo']);
+            }
+            $data['distrito_id'] = $distId;
+        }
+
+        return DB::table('zonas')->insertGetId($data);
+    }
+
     public function test_authenticated_user_can_access_dashboard(): void
     {
         $response = $this->actingAs($this->user)->get(route('dashboard'));
@@ -126,7 +143,7 @@ class DashboardControllerTest extends TestCase
     public function test_dashboard_renders_cards_and_calculates_attendance(): void
     {
         $hoy = Carbon::today()->format('Y-m-d');
-        $zonaId = DB::table('zonas')->insertGetId(['nombre' => 'Zona Sur']);
+        $zonaId = $this->crearZona('Zona Sur');
         $vehiculo = $this->crearVehiculo('CLO-008');
 
         $conductor = $this->crearPersonal($this->tipoConductor, 'Juan', 'Perez');
@@ -207,12 +224,34 @@ class DashboardControllerTest extends TestCase
     public function test_dashboard_get_detalle_returns_crew_and_disponibles(): void
     {
         $hoy = Carbon::today()->format('Y-m-d');
-        $zonaId = DB::table('zonas')->insertGetId(['nombre' => 'Zona Norte']);
+        $zonaId = $this->crearZona('Zona Norte');
         $vehiculo = $this->crearVehiculo('CLO-004');
         $conductor = $this->crearPersonal($this->tipoConductor, 'Luis', 'Soto');
 
-        // Conductor disponible adicional
+        // Conductor disponible adicional que SI marco asistencia y NO esta en otra programacion
         $conductorDisponible = $this->crearPersonal($this->tipoConductor, 'Mario', 'Bross');
+        Asistencia::create([
+            'personal_id' => $conductorDisponible->id,
+            'fecha' => $hoy,
+            'hora' => '07:45:00',
+            'turno' => 'Mañana',
+            'tipo' => 'Entrada',
+            'estado' => 'Presente',
+        ]);
+
+        // Conductor que NO marco asistencia (no debe aparecer)
+        $conductorSinAsistencia = $this->crearPersonal($this->tipoConductor, 'Luigi', 'Bross');
+
+        // Conductor que marco asistencia pero YA esta en otra programacion del mismo turno (no debe aparecer)
+        $conductorOcupado = $this->crearPersonal($this->tipoConductor, 'Bowser', 'Koopa');
+        Asistencia::create([
+            'personal_id' => $conductorOcupado->id,
+            'fecha' => $hoy,
+            'hora' => '07:50:00',
+            'turno' => 'Mañana',
+            'tipo' => 'Entrada',
+            'estado' => 'Presente',
+        ]);
 
         $programacion = Programacion::create([
             'fecha_inicio' => $hoy,
@@ -224,6 +263,16 @@ class DashboardControllerTest extends TestCase
             'conductor_id' => $conductor->id,
             'dias' => [1, 2, 3],
             'estado' => 'Programada',
+        ]);
+
+        ProgramacionDetalle::create([
+            'programacion_id' => $programacion->id,
+            'fecha' => $hoy,
+            'turno' => 'Mañana',
+            'zona_id' => $zonaId,
+            'vehiculo_id' => $vehiculo->id,
+            'conductor_id' => $conductorOcupado->id,
+            'estado' => 'Programado',
         ]);
 
         $detalle = ProgramacionDetalle::create([
@@ -252,16 +301,28 @@ class DashboardControllerTest extends TestCase
             ],
         ]);
 
-        $this->assertContains($conductorDisponible->id, array_column($response->json('data.disponibles_conductores'), 'id'));
+        $disponiblesIds = array_column($response->json('data.disponibles_conductores'), 'id');
+        $this->assertContains($conductorDisponible->id, $disponiblesIds);
+        $this->assertNotContains($conductorSinAsistencia->id, $disponiblesIds);
+        $this->assertNotContains($conductorOcupado->id, $disponiblesIds);
     }
 
     public function test_dashboard_cambiar_personal_replaces_conductor_and_logs_audit(): void
     {
         $hoy = Carbon::today()->format('Y-m-d');
-        $zonaId = DB::table('zonas')->insertGetId(['nombre' => 'Zona Este']);
+        $zonaId = $this->crearZona('Zona Este');
         $vehiculo = $this->crearVehiculo('CLO-010');
         $conductorActual = $this->crearPersonal($this->tipoConductor, 'Pedro', 'Picapiedra');
         $nuevoConductor = $this->crearPersonal($this->tipoConductor, 'Pablo', 'Marmol');
+
+        Asistencia::create([
+            'personal_id' => $nuevoConductor->id,
+            'fecha' => $hoy,
+            'hora' => '07:30:00',
+            'turno' => 'Mañana',
+            'tipo' => 'Entrada',
+            'estado' => 'Presente',
+        ]);
 
         $programacion = Programacion::create([
             'fecha_inicio' => $hoy,
@@ -310,6 +371,85 @@ class DashboardControllerTest extends TestCase
         ]);
     }
 
+    public function test_dashboard_cambiar_personal_fails_if_no_attendance_or_already_scheduled(): void
+    {
+        $hoy = Carbon::today()->format('Y-m-d');
+        $zonaId = $this->crearZona('Zona Centro');
+        $vehiculo = $this->crearVehiculo('CLO-020');
+        $conductorActual = $this->crearPersonal($this->tipoConductor, 'Homero', 'Simpson');
+        $conductorSinAsistencia = $this->crearPersonal($this->tipoConductor, 'Barney', 'Gomez');
+
+        $progCentro = Programacion::create([
+            'fecha_inicio' => $hoy,
+            'fecha_fin' => $hoy,
+            'grupo_nombre' => 'GRUPO CENTRO',
+            'turno' => 'Mañana',
+            'zona_id' => $zonaId,
+            'vehiculo_id' => $vehiculo->id,
+            'conductor_id' => $conductorActual->id,
+            'dias' => [1],
+            'estado' => 'Programada',
+        ]);
+
+        $detalle = ProgramacionDetalle::create([
+            'programacion_id' => $progCentro->id,
+            'fecha' => $hoy,
+            'turno' => 'Mañana',
+            'zona_id' => $zonaId,
+            'vehiculo_id' => $vehiculo->id,
+            'conductor_id' => $conductorActual->id,
+            'estado' => 'Programado',
+        ]);
+
+        // 1. Falla por no haber marcado asistencia
+        $resNoAsistencia = $this->actingAs($this->user)->postJson(route('dashboard.cambiar-personal', $detalle), [
+            'id_anterior' => $conductorActual->id,
+            'id_nuevo' => $conductorSinAsistencia->id,
+            'rol' => 'Conductor',
+            'motivo' => 'IMPREVISTOS',
+        ]);
+
+        $resNoAsistencia->assertStatus(422);
+        $resNoAsistencia->assertJson([
+            'success' => false,
+            'message' => "El colaborador {$conductorSinAsistencia->nombre_completo} no ha marcado su asistencia para la fecha y turno seleccionados.",
+        ]);
+
+        // 2. Falla por estar programado en otra zona
+        $conductorOcupado = $this->crearPersonal($this->tipoConductor, 'Ned', 'Flanders');
+        Asistencia::create([
+            'personal_id' => $conductorOcupado->id,
+            'fecha' => $hoy,
+            'hora' => '07:00:00',
+            'turno' => 'Mañana',
+            'tipo' => 'Entrada',
+            'estado' => 'Presente',
+        ]);
+
+        ProgramacionDetalle::create([
+            'programacion_id' => $progCentro->id,
+            'fecha' => $hoy,
+            'turno' => 'Mañana',
+            'zona_id' => $zonaId,
+            'vehiculo_id' => $vehiculo->id,
+            'conductor_id' => $conductorOcupado->id,
+            'estado' => 'Programado',
+        ]);
+
+        $resOcupado = $this->actingAs($this->user)->postJson(route('dashboard.cambiar-personal', $detalle), [
+            'id_anterior' => $conductorActual->id,
+            'id_nuevo' => $conductorOcupado->id,
+            'rol' => 'Conductor',
+            'motivo' => 'IMPREVISTOS',
+        ]);
+
+        $resOcupado->assertStatus(422);
+        $resOcupado->assertJson([
+            'success' => false,
+            'message' => "El colaborador {$conductorOcupado->nombre_completo} ya se encuentra programado en este turno para otra zona.",
+        ]);
+    }
+
     public function test_dashboard_metric_cards_act_as_filters_in_view(): void
     {
         $response = $this->actingAs($this->user)->get(route('dashboard'));
@@ -321,5 +461,138 @@ class DashboardControllerTest extends TestCase
         $response->assertSee('handleMetricCardClick(\'faltantes\')', false);
         $response->assertSee('dash-active-filter-bar');
         $response->assertSee('btn-clear-metric-filter');
+    }
+
+    public function test_dashboard_evaluates_attendance_strictly_by_shift_without_cross_contamination(): void
+    {
+        $hoy = Carbon::today()->format('Y-m-d');
+        $zonaId = $this->crearZona('Zona Oeste');
+        $vehiculo = $this->crearVehiculo('CLO-099');
+
+        $conductorA = $this->crearPersonal($this->tipoConductor, 'Victor', 'Castro');
+        $conductorB = $this->crearPersonal($this->tipoConductor, 'Jorge', 'Vega');
+
+        $prog = Programacion::create([
+            'fecha_inicio' => $hoy,
+            'fecha_fin' => $hoy,
+            'grupo_nombre' => 'GRUPO OESTE',
+            'turno' => 'Mañana',
+            'zona_id' => $zonaId,
+            'vehiculo_id' => $vehiculo->id,
+            'conductor_id' => $conductorA->id,
+            'dias' => [1],
+            'estado' => 'Programada',
+        ]);
+
+        // Caso 1: Conductor A tiene turno Mañana y Tarde. Marca en la Tarde pero NO en la Mañana.
+        $detalleMananaA = ProgramacionDetalle::create([
+            'programacion_id' => $prog->id,
+            'fecha' => $hoy,
+            'turno' => 'Mañana',
+            'zona_id' => $zonaId,
+            'vehiculo_id' => $vehiculo->id,
+            'conductor_id' => $conductorA->id,
+            'estado' => 'Programado',
+        ]);
+
+        $detalleTardeA = ProgramacionDetalle::create([
+            'programacion_id' => $prog->id,
+            'fecha' => $hoy,
+            'turno' => 'Tarde',
+            'zona_id' => $zonaId,
+            'vehiculo_id' => $vehiculo->id,
+            'conductor_id' => $conductorA->id,
+            'estado' => 'Programado',
+        ]);
+
+        Asistencia::create([
+            'personal_id' => $conductorA->id,
+            'fecha' => $hoy,
+            'hora' => '14:05:00',
+            'turno' => 'Tarde',
+            'tipo' => 'Entrada',
+            'estado' => 'Presente',
+        ]);
+
+        // En turno Mañana debe figurar Faltante (presente = false)
+        $resMananaA = $this->actingAs($this->user)->getJson(route('dashboard.detalle', $detalleMananaA));
+        $resMananaA->assertStatus(200);
+        $this->assertFalse($resMananaA->json('data.conductor.presente'));
+        $this->assertFalse($resMananaA->json('data.es_completo'));
+
+        // En turno Tarde debe figurar Presente (presente = true)
+        $resTardeA = $this->actingAs($this->user)->getJson(route('dashboard.detalle', $detalleTardeA));
+        $resTardeA->assertStatus(200);
+        $this->assertTrue($resTardeA->json('data.conductor.presente'));
+        $this->assertTrue($resTardeA->json('data.es_completo'));
+
+        // Caso 2: Conductor B tiene turno Mañana y Noche. Marca en la Mañana pero aún NO en la Noche.
+        $detalleMananaB = ProgramacionDetalle::create([
+            'programacion_id' => $prog->id,
+            'fecha' => $hoy,
+            'turno' => 'Mañana',
+            'zona_id' => $zonaId,
+            'vehiculo_id' => $vehiculo->id,
+            'conductor_id' => $conductorB->id,
+            'estado' => 'Programado',
+        ]);
+
+        $detalleNocheB = ProgramacionDetalle::create([
+            'programacion_id' => $prog->id,
+            'fecha' => $hoy,
+            'turno' => 'Noche',
+            'zona_id' => $zonaId,
+            'vehiculo_id' => $vehiculo->id,
+            'conductor_id' => $conductorB->id,
+            'estado' => 'Programado',
+        ]);
+
+        Asistencia::create([
+            'personal_id' => $conductorB->id,
+            'fecha' => $hoy,
+            'hora' => '06:10:00',
+            'turno' => 'Mañana',
+            'tipo' => 'Entrada',
+            'estado' => 'Presente',
+        ]);
+
+        // En turno Mañana debe figurar Presente
+        $resMananaB = $this->actingAs($this->user)->getJson(route('dashboard.detalle', $detalleMananaB));
+        $resMananaB->assertStatus(200);
+        $this->assertTrue($resMananaB->json('data.conductor.presente'));
+
+        // En tarjeta de Noche debe figurar Faltante (no ha llegado al turno Noche)
+        $resNocheB = $this->actingAs($this->user)->getJson(route('dashboard.detalle', $detalleNocheB));
+        $resNocheB->assertStatus(200);
+        $this->assertFalse($resNocheB->json('data.conductor.presente'));
+        $this->assertFalse($resNocheB->json('data.es_completo'));
+
+        // Si en la Noche primero marca una Salida arrastrada de la mañana, aún no cuenta como Presente en Noche
+        Asistencia::create([
+            'personal_id' => $conductorB->id,
+            'fecha' => $hoy,
+            'hora' => '22:01:00',
+            'turno' => 'Noche',
+            'tipo' => 'Salida',
+            'estado' => 'Presente',
+        ]);
+
+        $resNocheSoloSalida = $this->actingAs($this->user)->getJson(route('dashboard.detalle', $detalleNocheB));
+        $resNocheSoloSalida->assertStatus(200);
+        $this->assertFalse($resNocheSoloSalida->json('data.conductor.presente'));
+
+        // Recién al marcar su Entrada en Noche cuenta como Presente en Noche
+        Asistencia::create([
+            'personal_id' => $conductorB->id,
+            'fecha' => $hoy,
+            'hora' => '22:02:00',
+            'turno' => 'Noche',
+            'tipo' => 'Entrada',
+            'estado' => 'Presente',
+        ]);
+
+        $resNocheConEntrada = $this->actingAs($this->user)->getJson(route('dashboard.detalle', $detalleNocheB));
+        $resNocheConEntrada->assertStatus(200);
+        $this->assertTrue($resNocheConEntrada->json('data.conductor.presente'));
     }
 }

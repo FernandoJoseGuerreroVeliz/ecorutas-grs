@@ -902,6 +902,9 @@
                             <option value="">Seleccione un colaborador disponible...</option>
                         </select>
                         <span class="form-error-text" id="err_rp_nuevo" style="display: none; color: #DC2626; font-size: 0.8rem; margin-top: 0.2rem;"></span>
+                        <small style="color: #7A7A5C; font-size: 0.78rem; font-weight: 600; margin-top: 0.35rem; display: block;">
+                            <i class="fa-solid fa-circle-check" style="color: #16A34A;"></i> Solo se muestra personal que marcó asistencia y no tiene otra programación.
+                        </small>
                     </div>
 
                     <div class="form-group-custom">
@@ -1288,7 +1291,7 @@
                     selectNuevo.append(`<option value="${item.id}">${item.label}</option>`);
                 });
             } else {
-                selectNuevo.append('<option value="" disabled>No hay colaboradores disponibles en este turno</option>');
+                selectNuevo.append('<option value="" disabled>No hay colaboradores disponibles que hayan marcado asistencia y no tengan otra programación</option>');
             }
 
             $('#modalReemplazar').addClass('active');

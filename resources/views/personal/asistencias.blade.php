@@ -365,9 +365,12 @@
                 const siguiente = res.siguiente_tipo;
                 let textoAlerta;
 
-                if (res.registros_count === 0) {
+                if (res.registros_count === 0 && !res.esta_dentro) {
                     $('#cardRegistrosText').text(`No hay registros previos para el turno ${res.turno_default || ''}.`);
                     textoAlerta = 'Inicio de turno: se sugiere ENTRADA';
+                } else if (res.esta_dentro && res.registros_count === 0) {
+                    $('#cardRegistrosText').text(res.estado_mensaje || 'Entrada pendiente de cerrar de un turno anterior.');
+                    textoAlerta = 'Salida pendiente arrastrada: se sugiere SALIDA';
                 } else if (res.esta_dentro) {
                     $('#cardRegistrosText').text(`En servicio activo (${res.registros_count} marcación/es en el turno).`);
                     textoAlerta = 'Entrada activa detectada: se sugiere SALIDA';

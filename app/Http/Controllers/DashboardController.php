@@ -126,8 +126,10 @@ class DashboardController extends Controller
         $fechaStr = $detalle->fecha->format('Y-m-d');
         $turnoStr = $detalle->turno;
 
-        $disponiblesConductores = $this->obtenerPersonalDisponible('Conductor', $fechaStr, $turnoStr, $detalle->conductor_id);
-        $disponiblesAyudantes = $this->obtenerPersonalDisponible('Ayudante', $fechaStr, $turnoStr, $detalle->ayudantes->pluck('id')->all());
+        $tripulacionActual = array_values(array_filter(array_merge([$detalle->conductor_id], $detalle->ayudantes->pluck('id')->all())));
+
+        $disponiblesConductores = $this->obtenerPersonalDisponible('Conductor', $fechaStr, $turnoStr, $tripulacionActual, $detalle->id);
+        $disponiblesAyudantes = $this->obtenerPersonalDisponible('Ayudante', $fechaStr, $turnoStr, $tripulacionActual, $detalle->id);
         $motivos = $this->obtenerMotivosCatalogo();
 
         $grupoNombre = '—';
@@ -211,10 +213,22 @@ class DashboardController extends Controller
             ], 422);
         }
 
-        // Validar cruce con otra programación en el mismo turno
+        // Validar que haya marcado asistencia en la fecha y turno
+        if (! $this->tieneAsistenciaEnTurno($idNuevo, $fechaStr, $turnoStr)) {
+            return response()->json([
+                'success' => false,
+                'message' => "El colaborador {$nuevoPersonal->nombre_completo} no ha marcado su asistencia para la fecha y turno seleccionados.",
+            ], 422);
+        }
+
+        // Validar cruce con otra programacion en el mismo turno
         $cruce = ProgramacionDetalle::where('id', '!=', $detalle->id)
             ->whereDate('fecha', $fechaStr)
-            ->where('turno', $turnoStr)
+            ->where(function ($q) use ($turnoStr) {
+                $q->where('turno', $turnoStr)
+                    ->orWhereRaw('LOWER(turno) = ?', [mb_strtolower($turnoStr)]);
+            })
+            ->whereIn('estado', ['Programado', 'Reprogramado', 'En Curso', 'Finalizado'])
             ->where(function ($q) use ($idNuevo) {
                 $q->where('conductor_id', $idNuevo)
                     ->orWhereHas('ayudantes', fn ($sub) => $sub->where('personals.id', $idNuevo));
@@ -276,10 +290,7 @@ class DashboardController extends Controller
 
         if ($detalle->conductor) {
             $c = $detalle->conductor;
-            $esPresente = Asistencia::where('personal_id', $c->id)
-                ->whereDate('fecha', $fecha)
-                ->where('estado', 'Presente')
-                ->exists();
+            $esPresente = $this->tieneAsistenciaEnTurno($c->id, $fecha, $turno);
 
             if ($esPresente) {
                 $presentesCount++;
@@ -300,10 +311,7 @@ class DashboardController extends Controller
 
         $ayudantesList = [];
         foreach ($detalle->ayudantes as $ayudante) {
-            $esPresente = Asistencia::where('personal_id', $ayudante->id)
-                ->whereDate('fecha', $fecha)
-                ->where('estado', 'Presente')
-                ->exists();
+            $esPresente = $this->tieneAsistenciaEnTurno($ayudante->id, $fecha, $turno);
 
             if ($esPresente) {
                 $presentesCount++;
@@ -333,24 +341,80 @@ class DashboardController extends Controller
         ];
     }
 
-    private function obtenerPersonalDisponible(string $tipo, string $fecha, string $turno, array|int $excluirIds): array
+    private function aplicarFiltroTurnoAsistencia($query, ?string $turno): void
     {
-        $excluirArray = is_array($excluirIds) ? $excluirIds : [$excluirIds];
+        if (empty($turno) || $turno === 'Todos') {
+            return;
+        }
+
+        $turnoLimpio = trim($turno);
+        $turnoPrefijo = explode(' ', $turnoLimpio)[0];
+
+        $query->where(function ($q) use ($turnoLimpio, $turnoPrefijo) {
+            $q->where('turno', $turnoLimpio)
+                ->orWhere('turno', 'like', $turnoPrefijo . '%')
+                ->orWhereRaw('LOWER(turno) = ?', [mb_strtolower($turnoLimpio)])
+                ->orWhereRaw('LOWER(turno) LIKE ?', [mb_strtolower($turnoPrefijo) . '%']);
+        });
+    }
+
+    private function tieneAsistenciaEnTurno(int $personalId, string $fecha, ?string $turno): bool
+    {
+        $query = Asistencia::where('personal_id', $personalId)
+            ->whereDate('fecha', $fecha)
+            ->where('tipo', 'Entrada')
+            ->where('estado', 'Presente');
+
+        $this->aplicarFiltroTurnoAsistencia($query, $turno);
+
+        return $query->exists();
+    }
+
+    private function obtenerPersonalDisponible(string $tipo, string $fecha, string $turno, array|int $excluirIds, ?int $detalleId = null): array
+    {
+        $excluirArray = array_values(array_filter(is_array($excluirIds) ? $excluirIds : [$excluirIds]));
 
         $candidatos = Personal::where('estado', 'Activo')
             ->whereHas('tipoPersonal', fn ($q) => $q->where('nombre', $tipo))
             ->whereNotIn('id', $excluirArray)
             ->get();
 
-        $vacacionadosIds = Vacacion::where('estado', 'Aprobado')
-            ->whereIn('personal_id', $candidatos->pluck('id'))
-            ->whereDate('fecha_inicio', '<=', $fecha)
-            ->whereDate('fecha_fin', '>=', $fecha)
-            ->pluck('personal_id')
-            ->all();
+        if ($candidatos->isEmpty()) {
+            return [];
+        }
 
-        $programadosIds = ProgramacionDetalle::whereDate('fecha', $fecha)
-            ->where('turno', $turno)
+        $candidatosIds = $candidatos->pluck('id')->all();
+
+        // 1. Filtrar personal que haya marcado su asistencia de Entrada en la fecha y turno
+        $asistentesQuery = Asistencia::whereIn('personal_id', $candidatosIds)
+            ->whereDate('fecha', $fecha)
+            ->where('tipo', 'Entrada')
+            ->where('estado', 'Presente');
+
+        $this->aplicarFiltroTurnoAsistencia($asistentesQuery, $turno);
+
+        $asistentesIds = $asistentesQuery->pluck('personal_id')->unique()->all();
+
+        if (empty($asistentesIds)) {
+            return [];
+        }
+
+        // 2. Filtrar personal que este en otra programacion
+        $programadosQuery = ProgramacionDetalle::whereDate('fecha', $fecha)
+            ->whereIn('estado', ['Programado', 'Reprogramado', 'En Curso', 'Finalizado']);
+
+        if ($detalleId) {
+            $programadosQuery->where('id', '!=', $detalleId);
+        }
+
+        if (!empty($turno) && $turno !== 'Todos') {
+            $programadosQuery->where(function ($q) use ($turno) {
+                $q->where('turno', $turno)
+                    ->orWhereRaw('LOWER(turno) = ?', [mb_strtolower($turno)]);
+            });
+        }
+
+        $programadosIds = $programadosQuery->with('ayudantes:id')
             ->get()
             ->flatMap(function (ProgramacionDetalle $p) {
                 return array_merge([$p->conductor_id], $p->ayudantes->pluck('id')->all());
@@ -359,9 +423,18 @@ class DashboardController extends Controller
             ->unique()
             ->all();
 
-        $ocupados = array_unique(array_merge($vacacionadosIds, $programadosIds));
+        // 3. Filtrar vacaciones aprobadas
+        $vacacionadosIds = Vacacion::where('estado', 'Aprobado')
+            ->whereIn('personal_id', $asistentesIds)
+            ->whereDate('fecha_inicio', '<=', $fecha)
+            ->whereDate('fecha_fin', '>=', $fecha)
+            ->pluck('personal_id')
+            ->all();
 
-        return $candidatos->reject(fn ($c) => in_array($c->id, $ocupados, true))
+        $ocupados = array_unique(array_merge($vacacionadosIds, $programadosIds, $excluirArray));
+
+        return $candidatos->whereIn('id', $asistentesIds)
+            ->reject(fn ($c) => in_array($c->id, $ocupados, true))
             ->map(fn ($c) => [
                 'id' => $c->id,
                 'dni' => $c->dni,

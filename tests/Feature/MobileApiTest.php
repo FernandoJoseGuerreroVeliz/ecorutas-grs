@@ -287,4 +287,90 @@ class MobileApiTest extends TestCase
 
         Carbon::setTestNow(null);
     }
+
+    public function test_worker_forgotten_salida_carries_over_across_shifts_and_days(): void
+    {
+        $tipo = TipoPersonal::create(['nombre' => 'Conductor', 'es_protegido' => true]);
+
+        $worker = Personal::create([
+            'dni' => '77665544',
+            'tipo_personal_id' => $tipo->id,
+            'nombres' => 'Marcos',
+            'apellidos' => 'Olvidadizo',
+            'fecha_nacimiento' => '1991-04-04',
+            'email' => 'marcos.olvidadizo@ecorutas.pe',
+            'estado' => 'Activo',
+            'password' => Hash::make('password123'),
+            'direccion' => 'Jr. Los Olivos 456',
+        ]);
+
+        Contrato::create([
+            'personal_id' => $worker->id,
+            'tipo_contrato' => 'Permanente',
+            'fecha_inicio' => Carbon::parse('2026-01-01'),
+            'fecha_fin' => Carbon::parse('2026-12-31'),
+            'salario' => 1500,
+            'activo' => true,
+        ]);
+
+        $token = $worker->createToken('test-token-carryover')->plainTextToken;
+
+        // 1. Marca Entrada en Turno Mañana a las 07:30 AM del 29/10 y olvida marcar Salida
+        Carbon::setTestNow(Carbon::parse('2026-10-29 07:30:00'));
+
+        $respEntradaManana = $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->postJson('/api/v1/trabajador/asistencia/marcar');
+
+        $respEntradaManana->assertStatus(200)
+            ->assertJsonPath('asistencia.tipo', 'Entrada')
+            ->assertJsonPath('asistencia.turno', 'Mañana')
+            ->assertJsonPath('siguiente_tipo', 'Salida');
+
+        // 2. Pasa al Turno Tarde (15:00 PM del 29/10): la Entrada abierta se arrastra, siguiente_tipo debe seguir siendo Salida
+        Carbon::setTestNow(Carbon::parse('2026-10-29 15:00:00'));
+
+        $respEstadoTarde = $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->getJson('/api/v1/trabajador/asistencia/estado-hoy');
+
+        $respEstadoTarde->assertStatus(200)
+            ->assertJsonPath('turno_actual', 'Tarde')
+            ->assertJsonPath('siguiente_tipo', 'Salida')
+            ->assertJsonPath('esta_dentro', true)
+            ->assertJsonPath('estado_jornada', 'Salida Pendiente (Turno Anterior)');
+
+        // 3. Si intenta forzar Entrada en Tarde sin haber cerrado su Salida anterior, falla con 422
+        $respForzarEntrada = $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->postJson('/api/v1/trabajador/asistencia/marcar', ['tipo' => 'Entrada']);
+
+        $respForzarEntrada->assertStatus(422)
+            ->assertJsonPath('success', false);
+
+        // 4. Pasa incluso al día siguiente (30/10 a las 08:00 AM): sigue arrastrando la Salida pendiente
+        Carbon::setTestNow(Carbon::parse('2026-10-30 08:00:00'));
+
+        $respEstadoDiaSiguiente = $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->getJson('/api/v1/trabajador/asistencia/estado-hoy');
+
+        $respEstadoDiaSiguiente->assertStatus(200)
+            ->assertJsonPath('siguiente_tipo', 'Salida')
+            ->assertJsonPath('esta_dentro', true);
+
+        // 5. Marca primero la Salida pendiente para cerrar el ciclo abierto
+        $respCerrarSalida = $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->postJson('/api/v1/trabajador/asistencia/marcar');
+
+        $respCerrarSalida->assertStatus(200)
+            ->assertJsonPath('asistencia.tipo', 'Salida')
+            ->assertJsonPath('siguiente_tipo', 'Entrada');
+
+        // 6. En su siguiente marcación ya puede marcar Entrada para el nuevo turno
+        $respNuevaEntrada = $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->postJson('/api/v1/trabajador/asistencia/marcar');
+
+        $respNuevaEntrada->assertStatus(200)
+            ->assertJsonPath('asistencia.tipo', 'Entrada')
+            ->assertJsonPath('siguiente_tipo', 'Salida');
+
+        Carbon::setTestNow(null);
+    }
 }
