@@ -26,21 +26,30 @@
 
         .dash-metric-card {
             border-radius: 14px;
-            padding: 1.25rem 1.4rem;
+            padding: 1.15rem 1.35rem;
             color: #ffffff !important;
             position: relative;
             overflow: hidden;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            min-height: 105px;
+            min-height: 108px;
             box-shadow: 0 2px 8px rgba(46, 59, 35, 0.08);
-            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            cursor: pointer;
+            user-select: none;
+            border: 2px solid transparent;
+            outline: none;
+            transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease, border-color 0.2s ease;
         }
 
         .dash-metric-card:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 6px 16px rgba(46, 59, 35, 0.12);
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(46, 59, 35, 0.16);
+        }
+
+        .dash-metric-card:focus-visible {
+            outline: 3px solid #6B8F47;
+            outline-offset: 3px;
         }
 
         .dash-metric-card.blue {
@@ -59,6 +68,14 @@
             background: linear-gradient(135deg, #D97706 0%, #B45309 100%);
         }
 
+        .dash-metric-top-row {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            position: relative;
+            z-index: 1;
+        }
+
         .dash-metric-val {
             font-size: 2.2rem;
             font-weight: 800;
@@ -73,6 +90,8 @@
             opacity: 0.95;
             letter-spacing: 0.01em;
             color: #ffffff !important;
+            position: relative;
+            z-index: 1;
         }
 
         .dash-metric-watermark {
@@ -84,6 +103,89 @@
             opacity: 0.22;
             pointer-events: none;
             color: #ffffff !important;
+            z-index: 0;
+        }
+
+        /* Pill de filtro interactivo dentro de tarjeta */
+        .dash-metric-filter-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            font-size: 0.72rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            padding: 0.22rem 0.55rem;
+            border-radius: 9999px;
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            transition: all 0.2s ease;
+            opacity: 0;
+        }
+
+        .dash-metric-card:hover .dash-metric-filter-pill {
+            opacity: 0.85;
+        }
+
+        .dash-metric-card.active .dash-metric-filter-pill {
+            opacity: 1 !important;
+            background: #ffffff !important;
+        }
+
+        .dash-metric-card.blue.active .dash-metric-filter-pill {
+            color: #1E40AF !important;
+            border-color: #ffffff !important;
+        }
+
+        .dash-metric-card.green.active .dash-metric-filter-pill {
+            color: #166534 !important;
+            border-color: #ffffff !important;
+        }
+
+        .dash-metric-card.red.active .dash-metric-filter-pill {
+            color: #991B1B !important;
+            border-color: #ffffff !important;
+        }
+
+        .dash-metric-card.amber.active .dash-metric-filter-pill {
+            color: #B45309 !important;
+            border-color: #ffffff !important;
+        }
+
+        /* Atenuar las demás tarjetas cuando un filtro específico está activo */
+        .dash-metrics-grid.has-active-filter .dash-metric-card:not(.active) {
+            opacity: 0.52;
+            filter: grayscale(12%);
+        }
+
+        .dash-metrics-grid.has-active-filter .dash-metric-card:not(.active):hover {
+            opacity: 0.9;
+            filter: grayscale(0%);
+            transform: translateY(-2px);
+        }
+
+        .dash-metric-card.active {
+            opacity: 1 !important;
+            border-color: #ffffff;
+            transform: translateY(-3px);
+        }
+
+        .dash-metric-card.blue.active {
+            box-shadow: 0 0 0 3px #FAF7EE, 0 0 0 5.5px #1D4ED8, 0 10px 22px rgba(29, 78, 216, 0.32);
+        }
+
+        .dash-metric-card.green.active {
+            box-shadow: 0 0 0 3px #FAF7EE, 0 0 0 5.5px #15803D, 0 10px 22px rgba(21, 128, 61, 0.32);
+        }
+
+        .dash-metric-card.red.active {
+            box-shadow: 0 0 0 3px #FAF7EE, 0 0 0 5.5px #B91C1C, 0 10px 22px rgba(185, 28, 28, 0.32);
+        }
+
+        .dash-metric-card.amber.active {
+            box-shadow: 0 0 0 3px #FAF7EE, 0 0 0 5.5px #D97706, 0 10px 22px rgba(217, 119, 6, 0.32);
         }
 
         /* Barra de Filtros con Estilo EcoRutas */
@@ -163,6 +265,98 @@
             transform: translateY(-1px);
         }
 
+        /* Barra Informativa de Filtro Activo por Métrica */
+        .dash-active-filter-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+            background: #ffffff !important;
+            border: 1.5px solid #EDEBE1 !important;
+            border-radius: 12px;
+            padding: 0.75rem 1.25rem;
+            margin-bottom: 1.35rem;
+            box-shadow: 0 2px 6px rgba(46, 59, 35, 0.04);
+            animation: fadeInCard 0.2s ease-out;
+        }
+
+        .dash-active-filter-info {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.65rem;
+            font-size: 0.9rem;
+            color: #2E3B23;
+            font-weight: 600;
+        }
+
+        .dash-active-filter-pill-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.28rem 0.85rem;
+            border-radius: 9999px;
+            font-weight: 800;
+            font-size: 0.82rem;
+        }
+
+        .dash-active-filter-pill-label.blue {
+            background-color: #DBEAFE !important;
+            color: #1E40AF !important;
+            border: 1px solid #93C5FD !important;
+        }
+
+        .dash-active-filter-pill-label.green {
+            background-color: #DCFCE7 !important;
+            color: #166534 !important;
+            border: 1px solid #86EFAC !important;
+        }
+
+        .dash-active-filter-pill-label.red {
+            background-color: #FEE2E2 !important;
+            color: #991B1B !important;
+            border: 1px solid #FCA5A5 !important;
+        }
+
+        .dash-active-filter-pill-label.amber {
+            background-color: #FEF3C7 !important;
+            color: #B45309 !important;
+            border: 1px solid #FCD34D !important;
+        }
+
+        .btn-clear-metric-filter {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            background-color: #FAF7EE !important;
+            border: 1.5px solid #EDEBE1 !important;
+            color: #7A7A5C !important;
+            font-size: 0.82rem;
+            font-weight: 700;
+            padding: 0.35rem 0.85rem;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .btn-clear-metric-filter:hover {
+            background-color: #EDEBE1 !important;
+            color: #2E3B23 !important;
+            transform: translateY(-1px);
+        }
+
+        @keyframes fadeInCard {
+            from {
+                opacity: 0;
+                transform: translateY(6px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
         /* Grilla de Zonas / Programaciones */
         .dash-zones-grid {
             display: grid;
@@ -179,6 +373,7 @@
             display: flex;
             flex-direction: column;
             transition: transform 0.2s ease, box-shadow 0.2s ease;
+            animation: fadeInCard 0.25s ease-out;
         }
 
         .zone-dash-card:hover {
@@ -437,47 +632,75 @@
         </div>
     </div>
 
-    <!-- 4 Tarjetas de Métricas -->
-    <div class="dash-metrics-grid">
+    <!-- 4 Tarjetas de Métricas (Filtros Interactivos) -->
+    <div class="dash-metrics-grid" id="dashMetricsGrid">
         <!-- 1. Total Programaciones -->
-        <div class="dash-metric-card blue">
-            <div>
+        <div class="dash-metric-card blue active" id="cardMetric_todos"
+             role="button" tabindex="0"
+             onclick="handleMetricCardClick('todos')"
+             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleMetricCardClick('todos');}"
+             title="Clic para ver todas las programaciones">
+            <div class="dash-metric-top-row">
                 <div class="dash-metric-val" id="metricTotal">{{ $stats['total'] }}</div>
-                <div class="dash-metric-label">Total Programaciones</div>
+                <span class="dash-metric-filter-pill" id="pill_todos">
+                    <i class="fa-solid fa-list-ul"></i> <span class="pill-text">Todos</span>
+                </span>
             </div>
+            <div class="dash-metric-label">Total Programaciones</div>
             <div class="dash-metric-watermark">
                 <i class="fa-solid fa-calendar-check"></i>
             </div>
         </div>
 
         <!-- 2. Programaciones Completas -->
-        <div class="dash-metric-card green">
-            <div>
+        <div class="dash-metric-card green" id="cardMetric_completas"
+             role="button" tabindex="0"
+             onclick="handleMetricCardClick('completas')"
+             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleMetricCardClick('completas');}"
+             title="Clic para filtrar solo programaciones completas">
+            <div class="dash-metric-top-row">
                 <div class="dash-metric-val" id="metricCompletas">{{ $stats['completas'] }}</div>
-                <div class="dash-metric-label">Programaciones Completas</div>
+                <span class="dash-metric-filter-pill" id="pill_completas">
+                    <i class="fa-solid fa-filter"></i> <span class="pill-text">Filtrar</span>
+                </span>
             </div>
+            <div class="dash-metric-label">Programaciones Completas</div>
             <div class="dash-metric-watermark">
                 <i class="fa-solid fa-circle-check"></i>
             </div>
         </div>
 
         <!-- 3. Programaciones Incompletas -->
-        <div class="dash-metric-card red">
-            <div>
+        <div class="dash-metric-card red" id="cardMetric_incompletas"
+             role="button" tabindex="0"
+             onclick="handleMetricCardClick('incompletas')"
+             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleMetricCardClick('incompletas');}"
+             title="Clic para filtrar solo programaciones incompletas">
+            <div class="dash-metric-top-row">
                 <div class="dash-metric-val" id="metricIncompletas">{{ $stats['incompletas'] }}</div>
-                <div class="dash-metric-label">Programaciones Incompletas</div>
+                <span class="dash-metric-filter-pill" id="pill_incompletas">
+                    <i class="fa-solid fa-filter"></i> <span class="pill-text">Filtrar</span>
+                </span>
             </div>
+            <div class="dash-metric-label">Programaciones Incompletas</div>
             <div class="dash-metric-watermark">
                 <i class="fa-solid fa-triangle-exclamation"></i>
             </div>
         </div>
 
         <!-- 4. Personal Faltante -->
-        <div class="dash-metric-card amber">
-            <div>
+        <div class="dash-metric-card amber" id="cardMetric_faltantes"
+             role="button" tabindex="0"
+             onclick="handleMetricCardClick('faltantes')"
+             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleMetricCardClick('faltantes');}"
+             title="Clic para filtrar programaciones con personal faltante">
+            <div class="dash-metric-top-row">
                 <div class="dash-metric-val" id="metricFaltantes">{{ $stats['faltantes'] }}</div>
-                <div class="dash-metric-label">Personal Faltante</div>
+                <span class="dash-metric-filter-pill" id="pill_faltantes">
+                    <i class="fa-solid fa-filter"></i> <span class="pill-text">Filtrar</span>
+                </span>
             </div>
+            <div class="dash-metric-label">Personal Faltante</div>
             <div class="dash-metric-watermark">
                 <i class="fa-solid fa-user-clock"></i>
             </div>
@@ -513,6 +736,20 @@
                 <span>Buscar</span>
             </button>
         </form>
+    </div>
+
+    <!-- Barra Informativa de Filtro Activo por Métrica -->
+    <div class="dash-active-filter-bar" id="activeFilterBar" style="display: none;">
+        <div class="dash-active-filter-info">
+            <i class="fa-solid fa-filter" style="color: #6B8F47;"></i>
+            <span>Filtro activo:</span>
+            <span id="activeFilterBadge" class="dash-active-filter-pill-label"></span>
+            <span style="color: #7A7A5C; font-size: 0.85rem;">— Mostrando <strong id="activeFilterCount" style="color: #2E3B23;">0</strong> de <strong id="activeFilterTotal" style="color: #2E3B23;">0</strong> programaciones</span>
+        </div>
+        <button type="button" class="btn-clear-metric-filter" onclick="handleMetricCardClick('todos')">
+            <i class="fa-solid fa-xmark"></i>
+            <span>Quitar filtro</span>
+        </button>
     </div>
 
     <!-- Grilla de Tarjetas por Zona -->
@@ -701,6 +938,88 @@
 @push('scripts')
     <script>
         let currentDetalleData = null;
+        let allCards = @json($cards);
+        let currentFilter = 'todos';
+
+        function handleMetricCardClick(filterType) {
+            if (currentFilter === filterType && filterType !== 'todos') {
+                setMetricFilter('todos');
+            } else {
+                setMetricFilter(filterType);
+            }
+        }
+
+        function setMetricFilter(filterType) {
+            currentFilter = filterType;
+            updateMetricCardsUI();
+            updateActiveFilterBar();
+            renderFilteredCards();
+        }
+
+        function getFilteredCards() {
+            if (!allCards || !Array.isArray(allCards)) return [];
+            switch (currentFilter) {
+                case 'completas':
+                    return allCards.filter(card => !!card.es_completo);
+                case 'incompletas':
+                    return allCards.filter(card => !card.es_completo);
+                case 'faltantes':
+                    return allCards.filter(card => (card.faltantes_count || 0) > 0);
+                case 'todos':
+                default:
+                    return allCards;
+            }
+        }
+
+        function updateMetricCardsUI() {
+            const grid = $('#dashMetricsGrid');
+            $('.dash-metric-card').removeClass('active');
+
+            $('#pill_todos .pill-text').text('Todos');
+            $('#pill_completas .pill-text').text('Filtrar');
+            $('#pill_incompletas .pill-text').text('Filtrar');
+            $('#pill_faltantes .pill-text').text('Filtrar');
+
+            if (currentFilter === 'todos') {
+                grid.removeClass('has-active-filter');
+                $('#cardMetric_todos').addClass('active');
+                $('#pill_todos .pill-text').text('Activo');
+            } else {
+                grid.addClass('has-active-filter');
+                $(`#cardMetric_${currentFilter}`).addClass('active');
+                $(`#pill_${currentFilter} .pill-text`).text('Activo');
+            }
+        }
+
+        function updateActiveFilterBar() {
+            const bar = $('#activeFilterBar');
+            if (currentFilter === 'todos') {
+                bar.slideUp(150);
+                return;
+            }
+
+            const badge = $('#activeFilterBadge');
+            badge.removeClass('blue green red amber');
+
+            if (currentFilter === 'completas') {
+                badge.addClass('green').html('<i class="fa-solid fa-circle-check"></i> Programaciones Completas');
+            } else if (currentFilter === 'incompletas') {
+                badge.addClass('red').html('<i class="fa-solid fa-triangle-exclamation"></i> Programaciones Incompletas');
+            } else if (currentFilter === 'faltantes') {
+                badge.addClass('amber').html('<i class="fa-solid fa-user-clock"></i> Personal Faltante');
+            }
+
+            const filtered = getFilteredCards();
+            $('#activeFilterCount').text(filtered.length);
+            $('#activeFilterTotal').text(allCards ? allCards.length : 0);
+
+            bar.slideDown(150);
+        }
+
+        function renderFilteredCards() {
+            const filtered = getFilteredCards();
+            renderCards(filtered, currentFilter);
+        }
 
         function aplicarFiltro() {
             const fecha = $('#filtroFecha').val();
@@ -722,7 +1041,10 @@
                         $('#metricIncompletas').text(res.stats.incompletas);
                         $('#metricFaltantes').text(res.stats.faltantes);
 
-                        renderCards(res.cards);
+                        allCards = res.cards || [];
+                        updateMetricCardsUI();
+                        updateActiveFilterBar();
+                        renderFilteredCards();
                     }
                 },
                 error: function(xhr) {
@@ -732,18 +1054,55 @@
             });
         }
 
-        function renderCards(cards) {
+        function renderCards(cards, activeFilter = 'todos') {
             const container = $('#zonesGridContainer');
             container.empty();
 
             if (!cards || cards.length === 0) {
-                container.html(`
-                    <div class="empty-dash-state" id="emptyStateMsg">
-                        <i class="fa-regular fa-calendar-xmark" style="font-size: 2.5rem; color: #7A7A5C; margin-bottom: 0.75rem;"></i>
-                        <h3 style="font-size: 1.15rem; font-weight: 800; color: #2E3B23; margin: 0 0 0.5rem 0;">No se encontraron programaciones</h3>
-                        <p style="font-size: 0.88rem; color: #7A7A5C; margin: 0;">No existen rutas programadas para la fecha y turno seleccionados.</p>
-                    </div>
-                `);
+                let emptyHtml = '';
+                if (activeFilter === 'completas') {
+                    emptyHtml = `
+                        <div class="empty-dash-state" id="emptyStateMsg">
+                            <i class="fa-regular fa-circle-xmark" style="font-size: 2.5rem; color: #7A7A5C; margin-bottom: 0.75rem;"></i>
+                            <h3 style="font-size: 1.15rem; font-weight: 800; color: #2E3B23; margin: 0 0 0.5rem 0;">No hay programaciones completas</h3>
+                            <p style="font-size: 0.88rem; color: #7A7A5C; margin: 0 0 1.15rem 0;">Ninguna programación cuenta con toda su tripulación presente para la fecha y turno seleccionados.</p>
+                            <button type="button" class="btn-clear-metric-filter" onclick="handleMetricCardClick('todos')">
+                                <i class="fa-solid fa-arrows-rotate"></i> Mostrar todas las programaciones
+                            </button>
+                        </div>
+                    `;
+                } else if (activeFilter === 'incompletas') {
+                    emptyHtml = `
+                        <div class="empty-dash-state" id="emptyStateMsg">
+                            <i class="fa-solid fa-circle-check" style="font-size: 2.5rem; color: #16A34A; margin-bottom: 0.75rem;"></i>
+                            <h3 style="font-size: 1.15rem; font-weight: 800; color: #2E3B23; margin: 0 0 0.5rem 0;">¡Excelente! No hay programaciones incompletas</h3>
+                            <p style="font-size: 0.88rem; color: #7A7A5C; margin: 0 0 1.15rem 0;">Todas las programaciones de este turno tienen su personal completo y presente.</p>
+                            <button type="button" class="btn-clear-metric-filter" onclick="handleMetricCardClick('todos')">
+                                <i class="fa-solid fa-arrows-rotate"></i> Mostrar todas las programaciones
+                            </button>
+                        </div>
+                    `;
+                } else if (activeFilter === 'faltantes') {
+                    emptyHtml = `
+                        <div class="empty-dash-state" id="emptyStateMsg">
+                            <i class="fa-solid fa-user-check" style="font-size: 2.5rem; color: #16A34A; margin-bottom: 0.75rem;"></i>
+                            <h3 style="font-size: 1.15rem; font-weight: 800; color: #2E3B23; margin: 0 0 0.5rem 0;">No se registra personal faltante</h3>
+                            <p style="font-size: 0.88rem; color: #7A7A5C; margin: 0 0 1.15rem 0;">No existen ausencias en las cuadrillas de la fecha y turno seleccionados.</p>
+                            <button type="button" class="btn-clear-metric-filter" onclick="handleMetricCardClick('todos')">
+                                <i class="fa-solid fa-arrows-rotate"></i> Mostrar todas las programaciones
+                            </button>
+                        </div>
+                    `;
+                } else {
+                    emptyHtml = `
+                        <div class="empty-dash-state" id="emptyStateMsg">
+                            <i class="fa-regular fa-calendar-xmark" style="font-size: 2.5rem; color: #7A7A5C; margin-bottom: 0.75rem;"></i>
+                            <h3 style="font-size: 1.15rem; font-weight: 800; color: #2E3B23; margin: 0 0 0.5rem 0;">No se encontraron programaciones</h3>
+                            <p style="font-size: 0.88rem; color: #7A7A5C; margin: 0;">No existen rutas programadas para la fecha y turno seleccionados.</p>
+                        </div>
+                    `;
+                }
+                container.html(emptyHtml);
                 return;
             }
 
@@ -758,24 +1117,24 @@
                     <div class="zone-dash-card" id="card_detalle_${card.detalle_id}">
                         <div class="zone-card-topbar ${topbarClass}">
                             <i class="fa-solid fa-location-dot"></i>
-                            <span>Zona ${card.zona_nombre}</span>
+                            <span>Zona ${escapeHtml(card.zona_nombre)}</span>
                         </div>
                         <div class="zone-card-body">
                             <div class="zone-cols-row">
                                 <div class="zone-col-item">
                                     <i class="fa-regular fa-clock zone-col-icon"></i>
                                     <span class="zone-col-label">Turno</span>
-                                    <span class="zone-col-value">${card.turno}</span>
+                                    <span class="zone-col-value">${escapeHtml(card.turno)}</span>
                                 </div>
                                 <div class="zone-col-item">
                                     <i class="fa-solid fa-users zone-col-icon"></i>
                                     <span class="zone-col-label">Grupo</span>
-                                    <span class="zone-col-value">${card.grupo_nombre}</span>
+                                    <span class="zone-col-value">${escapeHtml(card.grupo_nombre)}</span>
                                 </div>
                                 <div class="zone-col-item">
                                     <i class="fa-solid fa-truck zone-col-icon"></i>
                                     <span class="zone-col-label">Vehículo</span>
-                                    <span class="zone-col-value">${card.vehiculo_placa}</span>
+                                    <span class="zone-col-value">${escapeHtml(card.vehiculo_placa)}</span>
                                 </div>
                             </div>
 
@@ -1004,5 +1363,9 @@
                 .replace(/"/g, "&quot;")
                 .replace(/'/g, "&#039;");
         }
+
+        $(document).ready(function() {
+            updateMetricCardsUI();
+        });
     </script>
 @endpush

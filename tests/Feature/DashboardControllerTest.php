@@ -116,6 +116,11 @@ class DashboardControllerTest extends TestCase
         $response->assertSee('Programaciones Completas');
         $response->assertSee('Programaciones Incompletas');
         $response->assertSee('Personal Faltante');
+        $response->assertSee('cardMetric_todos');
+        $response->assertSee('cardMetric_completas');
+        $response->assertSee('cardMetric_incompletas');
+        $response->assertSee('cardMetric_faltantes');
+        $response->assertSee('activeFilterBar');
     }
 
     public function test_dashboard_renders_cards_and_calculates_attendance(): void
@@ -303,5 +308,18 @@ class DashboardControllerTest extends TestCase
             'origen' => 'dashboard',
             'valor_nuevo' => $nuevoConductor->nombre_completo,
         ]);
+    }
+
+    public function test_dashboard_metric_cards_act_as_filters_in_view(): void
+    {
+        $response = $this->actingAs($this->user)->get(route('dashboard'));
+
+        $response->assertStatus(200);
+        $response->assertSee('handleMetricCardClick(\'todos\')', false);
+        $response->assertSee('handleMetricCardClick(\'completas\')', false);
+        $response->assertSee('handleMetricCardClick(\'incompletas\')', false);
+        $response->assertSee('handleMetricCardClick(\'faltantes\')', false);
+        $response->assertSee('dash-active-filter-bar');
+        $response->assertSee('btn-clear-metric-filter');
     }
 }
