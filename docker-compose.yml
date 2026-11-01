@@ -1,0 +1,53 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ecorutas_app
+    restart: unless-stopped
+    ports:
+      - "8000:80"
+    environment:
+      APP_NAME: "ECORUTAS"
+      APP_ENV: local
+      APP_KEY: "base64:Pdrv3iajVGZbwjbD1JAc8ggjaD8QPTZVK7tP+o452lI="
+      APP_DEBUG: "true"
+      APP_URL: "http://localhost:8000"
+      DB_CONNECTION: pgsql
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_DATABASE: ecorutas_db
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      SESSION_DRIVER: database
+      QUEUE_CONNECTION: database
+      CACHE_STORE: database
+      FILESYSTEM_DISK: local
+      GOOGLE_MAPS_API_KEY: "AIzaSyCEejGjwxH3k7AivlHpPGY4Pui8nBla9BE"
+      GOOGLE_MAPS_MAP_ID: "895826d563e9feafd3c86426"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./storage/app/public:/var/www/html/storage/app/public
+
+  db:
+    image: postgis/postgis:16-3.4-alpine
+    container_name: ecorutas_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ecorutas_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ecorutas_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:
