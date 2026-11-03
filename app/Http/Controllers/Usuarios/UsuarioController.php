@@ -142,6 +142,9 @@ class UsuarioController extends Controller
 
         $tipoObj = TipoUsuario::findOrFail($validated['tipo_usuario_id']);
         $esAdmin = mb_strtoupper(trim($tipoObj->nombre)) === 'ADMINISTRADOR';
+        $permisosIniciales = is_array($tipoObj->permisos)
+            ? $tipoObj->permisos
+            : ($esAdmin ? PermissionCatalog::allKeys() : ['dashboard.menu', 'dashboard.view']);
 
         $usuario = User::create([
             'name' => trim($validated['name']),
@@ -156,7 +159,7 @@ class UsuarioController extends Controller
             'direccion' => trim($validated['direccion']),
             'password' => Hash::make($validated['password']),
             'estado' => $validated['estado'],
-            'permisos' => $esAdmin ? PermissionCatalog::allKeys() : ['dashboard.view'],
+            'permisos' => $permisosIniciales,
         ]);
 
         if ($request->hasFile('foto')) {
@@ -213,6 +216,10 @@ class UsuarioController extends Controller
             'estado' => $validated['estado'],
         ];
 
+        if ((int) $usuario->tipo_usuario_id !== (int) $tipoObj->id && is_array($tipoObj->permisos)) {
+            $datos['permisos'] = $tipoObj->permisos;
+        }
+
         if (! empty($validated['password'])) {
             $datos['password'] = Hash::make($validated['password']);
         }
@@ -258,6 +265,107 @@ class UsuarioController extends Controller
     }
 
     /**
+     * Normaliza un arreglo de permisos asegurando compatibilidad con las claves `.menu`.
+     *
+     * @param  array<int, string>  $permisos
+     * @return array<int, string>
+     */
+    private function normalizarPermisosLista(array $permisos): array
+    {
+        $hasAnyMenuKey = false;
+        foreach ($permisos as $k) {
+            if (is_string($k) && str_ends_with($k, '.menu')) {
+                $hasAnyMenuKey = true;
+                break;
+            }
+        }
+
+        if (! $hasAnyMenuKey) {
+            foreach ($permisos as $k) {
+                if (is_string($k) && str_ends_with($k, '.view')) {
+                    $prefix = substr($k, 0, -5);
+                    $permisos[] = "{$prefix}.menu";
+                }
+            }
+        }
+
+        return array_values(array_unique($permisos));
+    }
+
+    /**
+     * Construye los mapas de usuarios y tipos para cambio instantáneo sin recargar la página.
+     *
+     * @param  array<int, string>  $allKeys
+     * @return array{tiposUsuario: \Illuminate\Support\Collection, todosUsuarios: \Illuminate\Support\Collection, usuariosJsMap: array<int, array<string, mixed>>, tiposJsMap: array<int, array<string, mixed>>}
+     */
+    private function construirDatosPermisosVista(array $allKeys): array
+    {
+        $tiposUsuario = TipoUsuario::orderByDesc('es_defecto')->orderBy('nombre')->get();
+        $todosUsuarios = User::orderBy('name')->get([
+            'id',
+            'name',
+            'apellidos',
+            'email',
+            'tipo_usuario',
+            'tipo_usuario_id',
+            'profile_photo_path',
+            'permisos',
+        ]);
+
+        $usuariosJsMap = [];
+        foreach ($todosUsuarios as $u) {
+            $rawPerms = is_array($u->permisos)
+                ? $u->permisos
+                : ($u->hasPermission('users.manage') ? $allKeys : []);
+
+            $usuariosJsMap[$u->id] = [
+                'id' => $u->id,
+                'nombre_completo' => $u->nombre_completo,
+                'email' => $u->email,
+                'foto_url' => $u->foto_url,
+                'tipo_usuario' => $u->tipo_usuario ?: 'ADMINISTRADOR',
+                'tipo_usuario_id' => $u->tipo_usuario_id,
+                'permisos' => $this->normalizarPermisosLista($rawPerms),
+                'view_url' => route('usuarios.permisos', $u->id),
+                'update_url' => route('usuarios.permisos.update', $u->id),
+            ];
+        }
+
+        $tiposJsMap = [];
+        foreach ($tiposUsuario as $t) {
+            $esAdmin = mb_strtoupper(trim($t->nombre)) === 'ADMINISTRADOR';
+            if (is_array($t->permisos)) {
+                $rawTipoPerms = $t->permisos;
+            } elseif ($esAdmin) {
+                $rawTipoPerms = $allKeys;
+            } else {
+                $ejemplo = $todosUsuarios->first(function (User $u) use ($t) {
+                    return (int) $u->tipo_usuario_id === (int) $t->id
+                        || mb_strtoupper(trim((string) $u->tipo_usuario)) === mb_strtoupper(trim($t->nombre));
+                });
+                $rawTipoPerms = ($ejemplo && is_array($ejemplo->permisos))
+                    ? $ejemplo->permisos
+                    : ['dashboard.menu', 'dashboard.view'];
+            }
+
+            $tiposJsMap[$t->id] = [
+                'id' => $t->id,
+                'nombre' => $t->nombre,
+                'permisos' => $this->normalizarPermisosLista($rawTipoPerms),
+                'view_url' => route('usuarios.tipos.permisos', $t->id),
+                'update_url' => route('usuarios.tipos.permisos.update', $t->id),
+            ];
+        }
+
+        return [
+            'tiposUsuario' => $tiposUsuario,
+            'todosUsuarios' => $todosUsuarios,
+            'usuariosJsMap' => $usuariosJsMap,
+            'tiposJsMap' => $tiposJsMap,
+        ];
+    }
+
+    /**
      * Vista de configuración de permisos de acceso de un usuario.
      */
     public function permisos(Request $request, int $usuario): View
@@ -269,36 +377,87 @@ class UsuarioController extends Controller
 
         $modules = PermissionCatalog::modules();
         $allKeys = PermissionCatalog::allKeys();
+        $datosVista = $this->construirDatosPermisosVista($allKeys);
 
-        // Si el usuario aún tiene permisos null y es Administrador, pre-marcar todos
-        $userPermissions = is_array($usuarioModel->permisos)
-            ? $usuarioModel->permisos
-            : ($usuarioModel->hasPermission('users.manage') ? $allKeys : []);
-
-        // Compatibilidad retroactiva: si las claves `.menu` aún no estaban guardadas,
-        // activar `{submodulo}.menu` para cada submódulo donde tenía `{submodulo}.view`
-        $hasAnyMenuKey = false;
-        foreach ($userPermissions as $k) {
-            if (is_string($k) && str_ends_with($k, '.menu')) {
-                $hasAnyMenuKey = true;
-                break;
-            }
-        }
-        if (! $hasAnyMenuKey) {
-            foreach ($userPermissions as $k) {
-                if (is_string($k) && str_ends_with($k, '.view')) {
-                    $prefix = substr($k, 0, -5);
-                    $userPermissions[] = "{$prefix}.menu";
-                }
-            }
-            $userPermissions = array_values(array_unique($userPermissions));
-        }
+        $userPermissions = $datosVista['usuariosJsMap'][$usuarioModel->id]['permisos'] ?? [];
+        $primerTipo = $datosVista['tiposUsuario']->firstWhere('nombre', $usuarioModel->tipo_usuario ?? '')
+            ?? $datosVista['tiposUsuario']->first();
 
         return view('usuarios.permisos', [
+            'modo' => 'usuario',
             'usuario' => $usuarioModel,
+            'tipoActual' => $primerTipo,
+            'tiposUsuario' => $datosVista['tiposUsuario'],
+            'todosUsuarios' => $datosVista['todosUsuarios'],
+            'usuariosJsMap' => $datosVista['usuariosJsMap'],
+            'tiposJsMap' => $datosVista['tiposJsMap'],
             'modules' => $modules,
             'userPermissions' => $userPermissions,
             'allKeys' => $allKeys,
+        ]);
+    }
+
+    /**
+     * Vista de configuración de permisos por Tipo de Usuario (ej. AYUDANTE, CONDUCTOR, OPERADOR, etc.).
+     */
+    public function permisosTipo(Request $request, TipoUsuario $tipo): View
+    {
+        $modules = PermissionCatalog::modules();
+        $allKeys = PermissionCatalog::allKeys();
+        $datosVista = $this->construirDatosPermisosVista($allKeys);
+
+        $userPermissions = $datosVista['tiposJsMap'][$tipo->id]['permisos'] ?? [];
+        $authUser = $request->user() ?? $datosVista['todosUsuarios']->first();
+
+        return view('usuarios.permisos', [
+            'modo' => 'tipo',
+            'usuario' => $authUser,
+            'tipoActual' => $tipo,
+            'tiposUsuario' => $datosVista['tiposUsuario'],
+            'todosUsuarios' => $datosVista['todosUsuarios'],
+            'usuariosJsMap' => $datosVista['usuariosJsMap'],
+            'tiposJsMap' => $datosVista['tiposJsMap'],
+            'modules' => $modules,
+            'userPermissions' => $userPermissions,
+            'allKeys' => $allKeys,
+        ]);
+    }
+
+    /**
+     * Guarda los permisos de un Tipo de Usuario y los aplica automáticamente en tiempo real
+     * a todos los usuarios que pertenezcan a ese Tipo de Usuario.
+     */
+    public function updatePermisosTipo(Request $request, TipoUsuario $tipo): JsonResponse
+    {
+        $validKeys = PermissionCatalog::allKeys();
+
+        $validated = $request->validate([
+            'permisos' => 'nullable|array',
+            'permisos.*' => ['string', Rule::in($validKeys)],
+        ]);
+
+        $nuevosPermisos = array_values(array_unique($validated['permisos'] ?? []));
+
+        $tipo->update([
+            'permisos' => $nuevosPermisos,
+        ]);
+
+        $usuariosDelTipo = User::where('tipo_usuario_id', $tipo->id)
+            ->orWhereRaw('UPPER(TRIM(tipo_usuario)) = ?', [mb_strtoupper(trim($tipo->nombre))])
+            ->get();
+
+        $snapshots = [];
+        foreach ($usuariosDelTipo as $u) {
+            $u->update(['permisos' => $nuevosPermisos]);
+            $snapshots[] = $u->syncPermissionSnapshot();
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Permisos del tipo "'.$tipo->nombre.'" guardados y aplicados a '.$usuariosDelTipo->count().' usuario(s) en tiempo real.',
+            'total_asignados' => count($nuevosPermisos),
+            'usuarios_afectados' => $usuariosDelTipo->count(),
+            'snapshots' => $snapshots,
         ]);
     }
 

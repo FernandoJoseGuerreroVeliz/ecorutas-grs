@@ -148,6 +148,14 @@
             </div>
         </div>
         <div class="page-header-actions">
+            @php
+                $primerTipo = $tiposUsuario->firstWhere('nombre', 'AYUDANTE') ?? $tiposUsuario->first();
+            @endphp
+            @if ($primerTipo)
+                <a href="{{ route('usuarios.tipos.permisos', $primerTipo->id) }}" class="btn-page-accent btn-action-permisos" style="text-decoration: none; display: inline-flex; align-items: center; gap: 0.45rem;">
+                    <i class="fa-solid fa-user-shield"></i><span>Permisos por Tipo</span>
+                </a>
+            @endif
             <button type="button" class="btn-page-primary" id="btnOpenCreateUsuario">
                 <i class="fa-solid fa-plus"></i><span>Nuevo Usuario</span>
             </button>
@@ -406,6 +414,9 @@
                                     @endif
                                 </div>
                                 <div style="display: flex; gap: 0.3rem;">
+                                    <a href="{{ route('usuarios.tipos.permisos', $t->id) }}" class="btn-action-permisos" title="Configurar permisos para todos los {{ $t->nombre }}" style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 7px; background: #2563eb; color: #ffffff; text-decoration: none;">
+                                        <i class="fa-solid fa-key" style="font-size: 0.72rem;"></i>
+                                    </a>
                                     @if (!$esAdminPrincipal)
                                         <button type="button" class="btn-action-edit" title="Editar" onclick="prepararEdicionMiniTipo({{ $t->id }}, '{{ addslashes($t->nombre) }}')" style="width: 28px; height: 28px;">
                                             <i class="fa-solid fa-pen" style="font-size: 0.75rem;"></i>
@@ -663,6 +674,9 @@
                                     <span style="font-weight: 700; font-size: 0.85rem; color: #1e293b;" class="mini-tipo-name">${tipo.nombre}</span>
                                 </div>
                                 <div style="display: flex; gap: 0.3rem;">
+                                    <a href="{{ url('usuarios/tipos') }}/${tipo.id}/permisos" class="btn-action-permisos" title="Configurar permisos para todos los ${tipo.nombre}" style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 7px; background: #2563eb; color: #ffffff; text-decoration: none;">
+                                        <i class="fa-solid fa-key" style="font-size: 0.72rem;"></i>
+                                    </a>
                                     <button type="button" class="btn-action-edit" title="Editar" onclick="prepararEdicionMiniTipo(${tipo.id}, '${tipo.nombre.replace(/'/g, "\\'")}')" style="width: 28px; height: 28px;">
                                         <i class="fa-solid fa-pen" style="font-size: 0.75rem;"></i>
                                     </button>

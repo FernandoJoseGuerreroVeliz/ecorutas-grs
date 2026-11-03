@@ -14,8 +14,10 @@ Route::prefix('usuarios')->name('usuarios.')->group(function () {
     Route::get('/data', [UsuarioController::class, 'datatable'])->name('data');
     Route::post('/', [UsuarioController::class, 'store'])->name('store');
 
-    // Mini-CRUD de Tipos de Usuario
+    // Mini-CRUD de Tipos de Usuario y Permisos por Tipo
     Route::post('/tipos', [UsuarioController::class, 'storeTipo'])->name('tipos.store');
+    Route::get('/tipos/{tipo}/permisos', [UsuarioController::class, 'permisosTipo'])->name('tipos.permisos');
+    Route::put('/tipos/{tipo}/permisos', [UsuarioController::class, 'updatePermisosTipo'])->name('tipos.permisos.update');
     Route::put('/tipos/{tipo}', [UsuarioController::class, 'updateTipo'])->name('tipos.update');
     Route::delete('/tipos/{tipo}', [UsuarioController::class, 'destroyTipo'])->name('tipos.destroy');
 

@@ -439,8 +439,13 @@ class PermissionCatalog
             return [];
         }
 
-        // Rutas exclusivas de gestión de permisos de usuario
-        if (in_array($routeName, ['usuarios.permisos', 'usuarios.permisos.update'], true)) {
+        // Rutas exclusivas de gestión de permisos de usuario o por tipo de usuario
+        if (in_array($routeName, [
+            'usuarios.permisos',
+            'usuarios.permisos.update',
+            'usuarios.tipos.permisos',
+            'usuarios.tipos.permisos.update',
+        ], true)) {
             return ['users.manage'];
         }
 

@@ -353,22 +353,111 @@
             color: #ffffff;
             box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
         }
+        .permisos-scope-switcher {
+            background: #ffffff;
+            border: 1px solid #d5e0cd;
+            border-radius: 14px;
+            padding: 0.9rem 1.25rem;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 1rem;
+            box-shadow: 0 2px 6px rgba(46, 59, 35, 0.04);
+        }
+        .scope-tabs {
+            display: inline-flex;
+            background: #f3f7ee;
+            padding: 0.3rem;
+            border-radius: 10px;
+            border: 1px solid #d5e0cd;
+            gap: 0.3rem;
+        }
+        .scope-tab-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            padding: 0.45rem 0.95rem;
+            border-radius: 8px;
+            font-size: 0.82rem;
+            font-weight: 700;
+            text-decoration: none;
+            color: #475569;
+            transition: all 0.15s ease;
+        }
+        .scope-tab-btn.active {
+            background: #2E3B23;
+            color: #F6D998;
+            box-shadow: 0 2px 6px rgba(46, 59, 35, 0.18);
+        }
+        .scope-selector-group {
+            display: flex;
+            align-items: center;
+            gap: 0.55rem;
+            flex-wrap: wrap;
+        }
+        .scope-tipo-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            padding: 0.38rem 0.85rem;
+            border-radius: 999px;
+            font-size: 0.76rem;
+            font-weight: 700;
+            text-decoration: none;
+            border: 1px solid #d5e0cd;
+            background: #f9fbf7;
+            color: #2E3B23;
+            transition: all 0.15s ease;
+        }
+        .scope-tipo-pill:hover {
+            border-color: #6B8F47;
+            background: #edf5e4;
+        }
+        .scope-tipo-pill.active {
+            background: #6B8F47;
+            color: #ffffff;
+            border-color: #6B8F47;
+        }
     </style>
 @endpush
 
 @section('content')
+    @php
+        $esModoTipo = ($modo ?? 'usuario') === 'tipo' && isset($tipoActual) && $tipoActual;
+        $tipoInicial = $tipoActual ?? (isset($tiposUsuario) && $tiposUsuario->isNotEmpty()
+            ? ($tiposUsuario->firstWhere('nombre', $usuario->tipo_usuario ?? '') ?? $tiposUsuario->first())
+            : null);
+    @endphp
+
     <!-- Encabezado -->
-    <div class="page-header" style="margin-bottom: 1rem;">
+    <div class="page-header" style="margin-bottom: 0.85rem;">
         <div>
             <div class="page-title-row">
-                <h1 class="page-title">Permisos de Usuario</h1>
+                <h1 class="page-title" id="permPageTitle">
+                    {{ $esModoTipo ? 'Permisos por Tipo de Usuario' : 'Permisos de Usuario' }}
+                </h1>
             </div>
-            <div class="permisos-user-pill">
-                <img src="{{ $usuario->foto_url }}" alt="{{ $usuario->nombre_completo }}" style="width: 26px; height: 26px; border-radius: 50%; object-fit: cover; border: 1px solid #6B8F47;">
-                <strong style="color: #1e293b;">{{ $usuario->nombre_completo }}</strong>
+
+            <!-- Info cuando está en modo Tipo de Usuario -->
+            <div class="permisos-user-pill" id="pillInfoModoTipo" style="{{ $esModoTipo ? '' : 'display: none;' }}">
+                <span style="width: 26px; height: 26px; border-radius: 50%; background: #2E3B23; color: #F6D998; display: inline-flex; align-items: center; justify-content: center; font-size: 0.78rem;">
+                    <i class="fa-solid fa-user-tag"></i>
+                </span>
+                <span>Tipo seleccionado:</span>
+                <span id="lblTipoSeleccionadoBadge" style="background: #dcfce7; color: #166534; border: 1px solid #86efac; padding: 2px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 800; text-transform: uppercase;">
+                    {{ $tipoInicial->nombre ?? 'ADMINISTRADOR' }}
+                </span>
+            </div>
+
+            <!-- Info cuando está en modo Usuario Individual -->
+            <div class="permisos-user-pill" id="pillInfoModoUsuario" style="{{ !$esModoTipo ? '' : 'display: none;' }}">
+                <img id="imgUsuarioSeleccionado" src="{{ $usuario->foto_url }}" alt="{{ $usuario->nombre_completo }}" style="width: 26px; height: 26px; border-radius: 50%; object-fit: cover; border: 1px solid #6B8F47;">
+                <strong id="lblUsuarioNombre" style="color: #1e293b;">{{ $usuario->nombre_completo }}</strong>
                 <span>•</span>
-                <span>{{ $usuario->email }}</span>
-                <span style="background: #dcfce7; color: #166534; border: 1px solid #86efac; padding: 1px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase;">
+                <span id="lblUsuarioEmail">{{ $usuario->email }}</span>
+                <span id="lblUsuarioRolBadge" style="background: #dcfce7; color: #166534; border: 1px solid #86efac; padding: 1px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase;">
                     {{ $usuario->tipo_usuario ?: 'ADMINISTRADOR' }}
                 </span>
             </div>
@@ -381,8 +470,52 @@
             </a>
             <button type="button" class="btn-page-primary" id="btnGuardarPermisosTop">
                 <i class="fa-solid fa-floppy-disk"></i>
-                <span>Guardar Permisos</span>
+                <span id="lblBtnGuardarTop">{{ $esModoTipo ? 'Guardar Permisos del Tipo' : 'Guardar Permisos' }}</span>
             </button>
+        </div>
+    </div>
+
+    <!-- Selector Rápido sin recargar página: Por Usuario Individual vs Por Tipo de Usuario (Rol) -->
+    <div class="permisos-scope-switcher">
+        <div class="scope-tabs">
+            <button type="button" id="btnTabModoUsuario" class="scope-tab-btn {{ !$esModoTipo ? 'active' : '' }}" style="border: none; background: {{ !$esModoTipo ? '#2E3B23' : 'transparent' }}; cursor: pointer;">
+                <i class="fa-solid fa-user"></i>
+                <span>Por Usuario Individual</span>
+            </button>
+            @if ($tipoInicial)
+                <button type="button" id="btnTabModoTipo" class="scope-tab-btn {{ $esModoTipo ? 'active' : '' }}" style="border: none; background: {{ $esModoTipo ? '#2E3B23' : 'transparent' }}; cursor: pointer;">
+                    <i class="fa-solid fa-users-gear"></i>
+                    <span>Por Tipo de Usuario (Rol)</span>
+                </button>
+            @endif
+        </div>
+
+        <!-- Selector de Tipos (ComboBox) -->
+        <div class="scope-selector-group" id="selectorGrupoTipo" style="{{ $esModoTipo ? '' : 'display: none;' }}">
+            @if (isset($tiposUsuario))
+                <label for="selectCambiarTipoPermisos" style="font-size: 0.8rem; font-weight: 700; color: #475569;">Seleccionar Tipo:</label>
+                <select id="selectCambiarTipoPermisos" class="toolbar-select" style="min-width: 240px; height: 36px; border-radius: 8px; border: 1px solid #d5e0cd; padding: 0 0.65rem; font-size: 0.83rem; font-weight: 600;">
+                    @foreach ($tiposUsuario as $tItem)
+                        <option value="{{ $tItem->id }}" {{ ($tipoInicial && $tipoInicial->id === $tItem->id) ? 'selected' : '' }}>
+                            {{ $tItem->nombre }}
+                        </option>
+                    @endforeach
+                </select>
+            @endif
+        </div>
+
+        <!-- Selector de Usuario Individual (Dropdown) -->
+        <div class="scope-selector-group" id="selectorGrupoUsuario" style="{{ !$esModoTipo ? '' : 'display: none;' }}">
+            @if (isset($todosUsuarios))
+                <label for="selectCambiarUsuarioPermisos" style="font-size: 0.8rem; font-weight: 700; color: #475569;">Usuario:</label>
+                <select id="selectCambiarUsuarioPermisos" class="toolbar-select" style="min-width: 240px; height: 36px; border-radius: 8px; border: 1px solid #d5e0cd; padding: 0 0.65rem; font-size: 0.83rem; font-weight: 600;">
+                    @foreach ($todosUsuarios as $uItem)
+                        <option value="{{ $uItem->id }}" {{ $uItem->id === $usuario->id ? 'selected' : '' }}>
+                            {{ trim($uItem->name.' '.$uItem->apellidos) }} ({{ $uItem->tipo_usuario ?: 'ADMIN' }})
+                        </option>
+                    @endforeach
+                </select>
+            @endif
         </div>
     </div>
 
@@ -521,7 +654,13 @@
         <div class="permisos-floating-bar">
             <div style="display: flex; align-items: center; gap: 0.65rem;">
                 <i class="fa-solid fa-circle-check" style="color: #F6D998;"></i>
-                <span style="font-size: 0.88rem;">Configurando accesos para <strong>{{ $usuario->nombre_completo }}</strong></span>
+                <span id="lblFloatingBarInfo" style="font-size: 0.88rem;">
+                    @if ($esModoTipo)
+                        Configurando accesos para todos los usuarios de tipo <strong>{{ $tipoInicial->nombre ?? '' }}</strong>
+                    @else
+                        Configurando accesos para <strong>{{ $usuario->nombre_completo }}</strong>
+                    @endif
+                </span>
             </div>
             <div style="display: flex; gap: 0.65rem;">
                 <a href="{{ route('usuarios.index') }}" class="btn-modal-cancel" style="background: rgba(255,255,255,0.14); color: #ffffff; border: 1px solid rgba(255,255,255,0.25); text-decoration: none; display: inline-flex; align-items: center;">
@@ -529,7 +668,7 @@
                 </a>
                 <button type="submit" class="btn-modal-submit" id="btnGuardarPermisosBottom" style="background: #6B8F47;">
                     <i class="fa-solid fa-floppy-disk"></i>
-                    <span>Guardar Cambios</span>
+                    <span id="lblBtnGuardarBottom">{{ $esModoTipo ? 'Guardar y Aplicar al Tipo' : 'Guardar Cambios' }}</span>
                 </button>
             </div>
         </div>
@@ -544,6 +683,16 @@
             const globalToggle = document.getElementById('chkSelectAllGlobal');
             const globalCounter = document.getElementById('globalPermCounter');
             const totalPerms = allCheckboxes.length;
+
+            // Estado en memoria para cambiar entre Usuario Individual y Tipo de Usuario sin recargar la página
+            const usuariosMap = @json($usuariosJsMap ?? []);
+            const tiposMap = @json($tiposJsMap ?? []);
+            let currentModo = @json($esModoTipo ? 'tipo' : 'usuario');
+            let currentUsuarioId = {{ (int) $usuario->id }};
+            let currentTipoId = {{ (int) ($tipoInicial->id ?? 0) }};
+            let currentUpdateUrl = currentModo === 'tipo'
+                ? (tiposMap[currentTipoId]?.update_url || '')
+                : (usuariosMap[currentUsuarioId]?.update_url || '');
 
             function syncUIState() {
                 let totalChecked = 0;
@@ -577,6 +726,156 @@
                 });
             }
 
+            function cargarPermisosEnChecks(permisosArray) {
+                const permSet = new Set(Array.isArray(permisosArray) ? permisosArray : []);
+                allCheckboxes.forEach(chk => {
+                    chk.checked = permSet.has(chk.value);
+                });
+                syncUIState();
+            }
+
+            function cambiarContextoPermisos(nuevoModo, nuevoId) {
+                currentModo = nuevoModo;
+
+                const btnTabUsuario = document.getElementById('btnTabModoUsuario');
+                const btnTabTipo = document.getElementById('btnTabModoTipo');
+                const pillTipo = document.getElementById('pillInfoModoTipo');
+                const pillUsuario = document.getElementById('pillInfoModoUsuario');
+                const grupoTipo = document.getElementById('selectorGrupoTipo');
+                const grupoUsuario = document.getElementById('selectorGrupoUsuario');
+                const pageTitle = document.getElementById('permPageTitle');
+                const lblTop = document.getElementById('lblBtnGuardarTop');
+                const lblBottom = document.getElementById('lblBtnGuardarBottom');
+                const lblFloating = document.getElementById('lblFloatingBarInfo');
+
+                if (nuevoModo === 'tipo') {
+                    if (nuevoId && tiposMap[nuevoId]) {
+                        currentTipoId = Number(nuevoId);
+                    }
+                    const tipoData = tiposMap[currentTipoId];
+                    if (!tipoData) return;
+
+                    currentUpdateUrl = tipoData.update_url;
+
+                    if (btnTabTipo) {
+                        btnTabTipo.classList.add('active');
+                        btnTabTipo.style.background = '#2E3B23';
+                    }
+                    if (btnTabUsuario) {
+                        btnTabUsuario.classList.remove('active');
+                        btnTabUsuario.style.background = 'transparent';
+                    }
+
+                    if (pillTipo) pillTipo.style.display = '';
+                    if (pillUsuario) pillUsuario.style.display = 'none';
+                    if (grupoTipo) grupoTipo.style.display = '';
+                    if (grupoUsuario) grupoUsuario.style.display = 'none';
+
+                    if (pageTitle) pageTitle.textContent = 'Permisos por Tipo de Usuario';
+                    if (lblTop) lblTop.textContent = 'Guardar Permisos del Tipo';
+                    if (lblBottom) lblBottom.textContent = 'Guardar y Aplicar al Tipo';
+
+                    const badge = document.getElementById('lblTipoSeleccionadoBadge');
+                    const selTipo = document.getElementById('selectCambiarTipoPermisos');
+                    if (badge) badge.textContent = tipoData.nombre;
+                    if (selTipo) selTipo.value = String(currentTipoId);
+                    if (lblFloating) {
+                        lblFloating.innerHTML = `Configurando accesos para todos los usuarios de tipo <strong>${tipoData.nombre}</strong>`;
+                    }
+
+                    cargarPermisosEnChecks(tipoData.permisos);
+
+                    if (tipoData.view_url && window.history && window.history.replaceState) {
+                        window.history.replaceState({}, '', tipoData.view_url);
+                    }
+                } else {
+                    if (nuevoId && usuariosMap[nuevoId]) {
+                        currentUsuarioId = Number(nuevoId);
+                    }
+                    const userData = usuariosMap[currentUsuarioId];
+                    if (!userData) return;
+
+                    currentUpdateUrl = userData.update_url;
+
+                    if (btnTabUsuario) {
+                        btnTabUsuario.classList.add('active');
+                        btnTabUsuario.style.background = '#2E3B23';
+                    }
+                    if (btnTabTipo) {
+                        btnTabTipo.classList.remove('active');
+                        btnTabTipo.style.background = 'transparent';
+                    }
+
+                    if (pillTipo) pillTipo.style.display = 'none';
+                    if (pillUsuario) pillUsuario.style.display = '';
+                    if (grupoTipo) grupoTipo.style.display = 'none';
+                    if (grupoUsuario) grupoUsuario.style.display = '';
+
+                    if (pageTitle) pageTitle.textContent = 'Permisos de Usuario';
+                    if (lblTop) lblTop.textContent = 'Guardar Permisos';
+                    if (lblBottom) lblBottom.textContent = 'Guardar Cambios';
+
+                    const img = document.getElementById('imgUsuarioSeleccionado');
+                    const nameEl = document.getElementById('lblUsuarioNombre');
+                    const emailEl = document.getElementById('lblUsuarioEmail');
+                    const rolEl = document.getElementById('lblUsuarioRolBadge');
+                    const selUser = document.getElementById('selectCambiarUsuarioPermisos');
+
+                    if (img) {
+                        img.src = userData.foto_url;
+                        img.alt = userData.nombre_completo;
+                    }
+                    if (nameEl) nameEl.textContent = userData.nombre_completo;
+                    if (emailEl) emailEl.textContent = userData.email;
+                    if (rolEl) rolEl.textContent = userData.tipo_usuario;
+                    if (selUser) selUser.value = String(currentUsuarioId);
+                    if (lblFloating) {
+                        lblFloating.innerHTML = `Configurando accesos para <strong>${userData.nombre_completo}</strong>`;
+                    }
+
+                    cargarPermisosEnChecks(userData.permisos);
+
+                    if (userData.view_url && window.history && window.history.replaceState) {
+                        window.history.replaceState({}, '', userData.view_url);
+                    }
+                }
+            }
+
+            // Eventos para cambiar de pestaña y de usuario/tipo sin recargar la página
+            const btnTabUsuarioEl = document.getElementById('btnTabModoUsuario');
+            if (btnTabUsuarioEl) {
+                btnTabUsuarioEl.addEventListener('click', function () {
+                    cambiarContextoPermisos('usuario', currentUsuarioId);
+                });
+            }
+
+            const btnTabTipoEl = document.getElementById('btnTabModoTipo');
+            if (btnTabTipoEl) {
+                btnTabTipoEl.addEventListener('click', function () {
+                    cambiarContextoPermisos('tipo', currentTipoId);
+                });
+            }
+
+            const selectTipoEl = document.getElementById('selectCambiarTipoPermisos');
+            if (selectTipoEl) {
+                selectTipoEl.addEventListener('change', function () {
+                    const tid = Number(this.value);
+                    if (tid) {
+                        cambiarContextoPermisos('tipo', tid);
+                    }
+                });
+            }
+
+            const selectUsuarioEl = document.getElementById('selectCambiarUsuarioPermisos');
+            if (selectUsuarioEl) {
+                selectUsuarioEl.addEventListener('change', function () {
+                    const uid = Number(this.value);
+                    if (uid) {
+                        cambiarContextoPermisos('usuario', uid);
+                    }
+                });
+            }
+
             // Lógica independiente entre "Mostrar en Menú" (data-type="menu") y los botones de acción (Ver, Crear, Editar, Eliminar)
             allCheckboxes.forEach(chk => {
                 chk.addEventListener('change', function () {
@@ -584,8 +883,6 @@
                     const type = this.getAttribute('data-type');
 
                     if (type === 'menu') {
-                        // Si desmarca "Mostrar en Menú", se apagan las acciones de ese submódulo.
-                        // Si marca "Mostrar en Menú" y no había ninguna acción marcada, activa sus acciones por comodidad.
                         const actionBoxes = allCheckboxes.filter(
                             c => c.getAttribute('data-group') === groupKey && c.getAttribute('data-type') !== 'menu'
                         );
@@ -595,8 +892,6 @@
                             actionBoxes.forEach(c => { c.checked = true; });
                         }
                     } else {
-                        // Si marca cualquier acción (Ver, Crear, Editar, Eliminar), asegurar que "Mostrar en Menú" esté activo.
-                        // Si desmarca "Ver" (o cualquier otra acción), "Mostrar en Menú" SE MANTIENE activo para no ocultar el submenú.
                         if (this.checked) {
                             const menuChk = allCheckboxes.find(
                                 c => c.getAttribute('data-group') === groupKey && c.getAttribute('data-type') === 'menu'
@@ -646,7 +941,7 @@
                 btnBottom.disabled = true;
 
                 $.ajax({
-                    url: '{{ route("usuarios.permisos.update", $usuario->id) }}',
+                    url: currentUpdateUrl,
                     method: 'PUT',
                     data: {
                         _token: document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
@@ -656,10 +951,29 @@
                     success: function (res) {
                         btnTop.disabled = false;
                         btnBottom.disabled = false;
-                        if (res.snapshot && typeof BroadcastChannel !== 'undefined') {
+
+                        // Actualizar el estado en memoria para que al cambiar de pestaña sin recargar se mantenga actualizado
+                        if (currentModo === 'tipo' && tiposMap[currentTipoId]) {
+                            tiposMap[currentTipoId].permisos = selected;
+                            const nombreTipoUpper = String(tiposMap[currentTipoId].nombre || '').trim().toUpperCase();
+                            Object.values(usuariosMap).forEach(u => {
+                                if (Number(u.tipo_usuario_id) === currentTipoId || String(u.tipo_usuario || '').trim().toUpperCase() === nombreTipoUpper) {
+                                    u.permisos = selected;
+                                }
+                            });
+                        } else if (currentModo === 'usuario' && usuariosMap[currentUsuarioId]) {
+                            usuariosMap[currentUsuarioId].permisos = selected;
+                        }
+
+                        if (typeof BroadcastChannel !== 'undefined') {
                             try {
                                 const bc = new BroadcastChannel('ecorutas_perms_channel');
-                                bc.postMessage({ snapshot: res.snapshot });
+                                if (res.snapshot) {
+                                    bc.postMessage({ snapshot: res.snapshot });
+                                }
+                                if (Array.isArray(res.snapshots)) {
+                                    res.snapshots.forEach(snap => bc.postMessage({ snapshot: snap }));
+                                }
                                 bc.close();
                             } catch (e) {}
                         }
@@ -699,4 +1013,3 @@
         });
     </script>
 @endpush
-

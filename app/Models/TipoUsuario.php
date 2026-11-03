@@ -13,10 +13,12 @@ class TipoUsuario extends Model
         'nombre',
         'descripcion',
         'es_defecto',
+        'permisos',
     ];
 
     protected $casts = [
         'es_defecto' => 'boolean',
+        'permisos' => 'array',
     ];
 
     public function usuarios(): HasMany
@@ -24,4 +26,3 @@ class TipoUsuario extends Model
         return $this->hasMany(User::class, 'tipo_usuario_id');
     }
 }
-
