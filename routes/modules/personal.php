@@ -40,6 +40,7 @@ Route::prefix('personal')->name('personal.')->group(function () {
 
     // 4. Asistencias
     Route::get('/asistencias/index', [AsistenciaController::class, 'index'])->name('asistencias');
+    Route::get('/asistencias/marcacion', [AsistenciaController::class, 'vistaMarcacion'])->name('asistencias.marcacion.vista');
     Route::get('/asistencias/data', [AsistenciaController::class, 'datatable'])->name('asistencias.data');
     Route::post('/asistencias', [AsistenciaController::class, 'store'])->name('asistencias.store');
     Route::put('/asistencias/{asistencia}', [AsistenciaController::class, 'update'])->name('asistencias.update');

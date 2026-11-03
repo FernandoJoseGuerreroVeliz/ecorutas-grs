@@ -28,6 +28,14 @@ class AsistenciaController extends Controller
         return view('personal.asistencias', compact('personales'));
     }
 
+    /**
+     * Vista dedicada en página aparte para Marcación Diaria (DNI + Clave).
+     */
+    public function vistaMarcacion(): View
+    {
+        return view('personal.marcacion');
+    }
+
     public function datatable(Request $request): JsonResponse
     {
         $query = Asistencia::with(['personal.tipoPersonal'])->select('asistencias.*');

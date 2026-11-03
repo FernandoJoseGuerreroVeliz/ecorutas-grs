@@ -45,6 +45,9 @@
 
     <style>
         /* Estilos EcoRutas para Yajra DataTables */
+        .swal2-container {
+            z-index: 30000 !important;
+        }
         .dataTables_wrapper {
             font-family: inherit;
             color: var(--text-primary, #1f2937);
@@ -187,6 +190,23 @@
             background-color: #2d3b23 !important;
             color: #ffffff !important;
         }
+        /* Ajuste de ancho de Sidebar para que los textos largos no choquen con el scrollbar */
+        :root,
+        [data-theme="light"],
+        [data-theme="dark"],
+        .dark {
+            --sidebar-width: 274px !important;
+        }
+        .app-sidebar {
+            padding-right: 0.85rem !important;
+        }
+        .app-sidebar::-webkit-scrollbar {
+            width: 5px;
+        }
+        .app-sidebar::-webkit-scrollbar-thumb {
+            background: rgba(122, 122, 92, 0.35);
+            border-radius: 6px;
+        }
         .swal2-cancel {
             border-radius: 8px !important;
             font-weight: 600 !important;
@@ -195,6 +215,79 @@
 
     <!-- Estilos adicionales por página -->
     @stack('styles')
+
+    @php
+        $currentRouteName = Route::currentRouteName();
+        $authUserObj = auth()->user();
+        $routePrefixes = \App\Support\PermissionCatalog::prefixesForRoute($currentRouteName);
+        $uiPerms = $authUserObj ? $authUserObj->uiFlagsForRoute($currentRouteName) : [
+            'view' => true, 'create' => true, 'edit' => true, 'delete' => true, 'detail' => true,
+            'manage' => true, 'manage_images' => true, 'map_view' => true, 'catalogs' => [],
+        ];
+        $syncUid = $authUserObj ? (int) $authUserObj->id : 0;
+        $syncSig = $syncUid > 0 ? hash_hmac('sha256', (string) $syncUid, (string) config('app.key')) : '';
+        $initialSnapshot = $authUserObj
+            ? (\App\Models\User::readPermissionSnapshot($syncUid) ?? $authUserObj->syncPermissionSnapshot())
+            : null;
+    @endphp
+    <script>
+        window.ECORUTAS_PERMS = @json($uiPerms);
+        window.ECORUTAS_ROUTE_NAME = @json($currentRouteName);
+        window.ECORUTAS_ROUTE_PREFIXES = @json($routePrefixes);
+        window.ECORUTAS_SYNC_UID = @json($syncUid);
+        window.ECORUTAS_SYNC_SIG = @json($syncSig);
+        window.ECORUTAS_LAST_SYNC_MS = @json($initialSnapshot['updated_at_ms'] ?? 0);
+    </script>
+    <style id="ecorutasDynamicPermsStyle">
+        @if (!$uiPerms['create'] && $currentRouteName !== 'vehiculos.catalogos' && $currentRouteName !== 'usuarios.permisos')
+            .page-header-actions .btn-page-primary,
+            [id^="btnOpenCreate"],
+            [id^="btnNuevo"],
+            [id^="btnCreate"] {
+                display: none !important;
+            }
+        @endif
+        @if (!$uiPerms['edit'] && $currentRouteName !== 'vehiculos.catalogos')
+            .btn-action-edit,
+            .btn-action-approve,
+            .btn-action-reject,
+            .btn-edit-personal,
+            button[onclick^="editar"],
+            button[onclick^="aprobar"],
+            button[onclick^="rechazar"],
+            button[onclick^="toggle"] {
+                display: none !important;
+            }
+        @endif
+        @if (!$uiPerms['delete'] && $currentRouteName !== 'vehiculos.catalogos')
+            .btn-action-delete,
+            .btn-delete-personal,
+            button[onclick^="eliminar"] {
+                display: none !important;
+            }
+        @endif
+        @if (!($uiPerms['detail'] ?? true))
+            .btn-action-view,
+            .btn-view-vehiculo,
+            .btn-ver-detalle-lote,
+            .btn-ver-dias-lote,
+            .btn-historial-programacion,
+            .btn-ver-detalle-dia {
+                display: none !important;
+            }
+        @endif
+        @if (!($uiPerms['manage_images'] ?? true))
+            .btn-action-images,
+            .btn-images-vehiculo {
+                display: none !important;
+            }
+        @endif
+        @if (!$uiPerms['manage'])
+            .btn-action-permisos {
+                display: none !important;
+            }
+        @endif
+    </style>
 </head>
 <body class="layout-body font-sans antialiased">
     <x-banner />
@@ -367,6 +460,205 @@
         @if (session('error'))
             AppAlert.error(@json(session('error')));
         @endif
+
+        window.abrirMarcacion = function () {
+            window.open('{{ route("personal.asistencias.marcacion.vista") }}', '_blank');
+        };
+
+        // Sincronización en tiempo real de permisos y accesos sin necesidad de recargar la página
+        (function() {
+            const uid = window.ECORUTAS_SYNC_UID || 0;
+            const sig = window.ECORUTAS_SYNC_SIG || '';
+            if (!uid || !sig) return;
+
+            const syncUrl = `{{ route('usuarios.sync-check') }}?uid=${encodeURIComponent(uid)}&sig=${encodeURIComponent(sig)}`;
+
+            function hasSnapshotPerm(snapshot, permKey) {
+                if (!snapshot) return true;
+                if (snapshot.is_full_admin) return true;
+                const list = Array.isArray(snapshot.permisos) ? snapshot.permisos : [];
+                if (list.includes('*') || list.includes(permKey)) return true;
+
+                if (permKey.endsWith('.menu')) {
+                    const hasAnyMenuKey = list.some(k => typeof k === 'string' && k.endsWith('.menu'));
+                    if (!hasAnyMenuKey) {
+                        const prefix = permKey.slice(0, -5);
+                        return list.includes(`${prefix}.view`);
+                    }
+                }
+                return false;
+            }
+
+            function hasAnySnapshotPerm(snapshot, permKeys) {
+                return permKeys.some(k => hasSnapshotPerm(snapshot, k.trim()));
+            }
+
+            function applyRealtimeSnapshot(snapshot) {
+                if (!snapshot || Number(snapshot.user_id) !== Number(uid)) return;
+
+                if (snapshot.estado && snapshot.estado !== 'Activo') {
+                    window.location.href = '{{ url("/login") }}';
+                    return;
+                }
+
+                // 1. Actualizar ítems individuales del menú lateral (Sidebar)
+                document.querySelectorAll('#appSidebar [data-perm-any]').forEach(el => {
+                    const rawKeys = (el.getAttribute('data-perm-any') || '').split(',').filter(Boolean);
+                    const allowed = hasAnySnapshotPerm(snapshot, rawKeys);
+                    if (allowed) {
+                        el.style.removeProperty('display');
+                        if (el.querySelector('svg') && el.classList.contains('nav-submenu-item')) {
+                            el.style.display = 'flex';
+                        }
+                    } else {
+                        el.style.setProperty('display', 'none', 'important');
+                    }
+                });
+
+                // 2. Ocultar o mostrar grupos desplegables del Sidebar según si tienen al menos un sub-ítem visible
+                document.querySelectorAll('#appSidebar [data-perm-group]').forEach(group => {
+                    const subItems = Array.from(group.querySelectorAll('.nav-submenu [data-perm-any]'));
+                    const anyVisible = subItems.some(item => item.style.display !== 'none');
+                    if (anyVisible) {
+                        group.style.removeProperty('display');
+                    } else {
+                        group.style.setProperty('display', 'none', 'important');
+                    }
+                });
+
+                // 3. Evaluar permisos sobre la vista actual
+                const prefixes = Array.isArray(window.ECORUTAS_ROUTE_PREFIXES) ? window.ECORUTAS_ROUTE_PREFIXES : [];
+                const routeName = window.ECORUTAS_ROUTE_NAME || '';
+
+                let canView = prefixes.length === 0;
+                let canCreate = prefixes.length === 0;
+                let canEdit = prefixes.length === 0;
+                let canDelete = prefixes.length === 0;
+                let canDetail = prefixes.length === 0;
+
+                prefixes.forEach(prefix => {
+                    if (prefix === 'dashboard') {
+                        canView = canView || hasAnySnapshotPerm(snapshot, ['dashboard.menu', 'dashboard.view']);
+                        canDetail = canDetail || hasSnapshotPerm(snapshot, 'dashboard.view');
+                        canCreate = canCreate || hasAnySnapshotPerm(snapshot, ['scheduling-changes.create', 'scheduling.edit']);
+                        canEdit = canEdit || hasAnySnapshotPerm(snapshot, ['scheduling-changes.create', 'scheduling.edit']);
+                    } else {
+                        canView = canView || hasAnySnapshotPerm(snapshot, [`${prefix}.menu`, `${prefix}.view`]);
+                        canDetail = canDetail || hasSnapshotPerm(snapshot, `${prefix}.view`);
+                        canCreate = canCreate || hasSnapshotPerm(snapshot, `${prefix}.create`);
+                        canEdit = canEdit || hasSnapshotPerm(snapshot, `${prefix}.edit`);
+                        canDelete = canDelete || hasSnapshotPerm(snapshot, `${prefix}.delete`);
+                    }
+                });
+
+                const canManage = hasSnapshotPerm(snapshot, 'users.manage');
+                const canManageImages = hasSnapshotPerm(snapshot, 'vehicles.manage-images');
+
+                // Si perdió el permiso de ver el módulo en el que está parado actualmente, redirigir automáticamente
+                if (prefixes.length > 0 && !canView) {
+                    const fallback = snapshot.first_accessible_url || '{{ route("profile.show") }}';
+                    if (window.location.href !== fallback) {
+                        window.location.href = fallback;
+                        return;
+                    }
+                }
+
+                // 4. Actualizar dinámicamente los botones de acción (Crear, Editar, Eliminar, Permisos) en la pantalla actual
+                let dynamicCss = '';
+                if (!canCreate && routeName !== 'vehiculos.catalogos' && routeName !== 'usuarios.permisos') {
+                    dynamicCss += `
+                        .page-header-actions .btn-page-primary,
+                        [id^="btnOpenCreate"],
+                        [id^="btnNuevo"],
+                        [id^="btnCreate"] { display: none !important; }
+                    `;
+                }
+                if (!canEdit && routeName !== 'vehiculos.catalogos') {
+                    dynamicCss += `
+                        .btn-action-edit,
+                        .btn-action-approve,
+                        .btn-action-reject,
+                        .btn-edit-personal,
+                        button[onclick^="editar"],
+                        button[onclick^="aprobar"],
+                        button[onclick^="rechazar"],
+                        button[onclick^="toggle"] { display: none !important; }
+                    `;
+                }
+                if (!canDelete && routeName !== 'vehiculos.catalogos') {
+                    dynamicCss += `
+                        .btn-action-delete,
+                        .btn-delete-personal,
+                        button[onclick^="eliminar"] { display: none !important; }
+                    `;
+                }
+                if (!canDetail) {
+                    dynamicCss += `
+                        .btn-action-view,
+                        .btn-view-vehiculo,
+                        .btn-ver-detalle-lote,
+                        .btn-ver-dias-lote,
+                        .btn-historial-programacion,
+                        .btn-ver-detalle-dia { display: none !important; }
+                    `;
+                }
+                if (!canManageImages) {
+                    dynamicCss += `
+                        .btn-action-images,
+                        .btn-images-vehiculo { display: none !important; }
+                    `;
+                }
+                if (!canManage) {
+                    dynamicCss += `.btn-action-permisos { display: none !important; }`;
+                }
+
+                const styleEl = document.getElementById('ecorutasDynamicPermsStyle');
+                if (styleEl) {
+                    styleEl.textContent = dynamicCss;
+                }
+            }
+
+            let isPolling = false;
+            function pollPermissions() {
+                if (isPolling || document.hidden) return;
+                isPolling = true;
+
+                fetch(`${syncUrl}&_=${Date.now()}`, {
+                    method: 'GET',
+                    headers: { 'Accept': 'application/json' },
+                    cache: 'no-store'
+                })
+                .then(r => r.ok ? r.json() : null)
+                .then(data => {
+                    isPolling = false;
+                    if (data && data.ok && data.snapshot) {
+                        const newMs = Number(data.snapshot.updated_at_ms || 0);
+                        if (newMs > 0 && newMs !== Number(window.ECORUTAS_LAST_SYNC_MS || 0)) {
+                            window.ECORUTAS_LAST_SYNC_MS = newMs;
+                            applyRealtimeSnapshot(data.snapshot);
+                        }
+                    }
+                })
+                .catch(() => {
+                    isPolling = false;
+                });
+            }
+
+            setInterval(pollPermissions, 2000);
+            document.addEventListener('visibilitychange', function() {
+                if (!document.hidden) pollPermissions();
+            });
+
+            if (typeof BroadcastChannel !== 'undefined') {
+                const bc = new BroadcastChannel('ecorutas_perms_channel');
+                bc.onmessage = function(ev) {
+                    if (ev.data && ev.data.snapshot && Number(ev.data.snapshot.user_id) === Number(uid)) {
+                        window.ECORUTAS_LAST_SYNC_MS = Number(ev.data.snapshot.updated_at_ms || Date.now());
+                        applyRealtimeSnapshot(ev.data.snapshot);
+                    }
+                };
+            }
+        })();
     </script>
 
     <!-- Livewire Scripts -->

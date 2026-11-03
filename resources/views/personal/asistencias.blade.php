@@ -118,9 +118,9 @@
             </div>
         </div>
         <div class="page-header-actions">
-            <button type="button" class="btn-page-accent" onclick="window.abrirMarcacion()">
+            <a href="{{ route('personal.asistencias.marcacion.vista') }}" target="_blank" rel="noopener" class="btn-page-accent" style="text-decoration: none;">
                 <i class="fa-regular fa-clock"></i><span>Marcación (DNI + Clave)</span>
-            </button>
+            </a>
             <button type="button" class="btn-page-primary" id="btnOpenCreateAsistencia">
                 <i class="fa-solid fa-plus"></i><span>Asistencia</span>
             </button>
@@ -623,6 +623,15 @@
                 }
             });
         });
+
+        if (typeof BroadcastChannel !== 'undefined') {
+            const bcAsistencia = new BroadcastChannel('ecorutas_asistencias_channel');
+            bcAsistencia.onmessage = function (ev) {
+                if (ev.data && ev.data.type === 'marcacion:registrada') {
+                    asistenciasTable.ajax.reload(null, false);
+                }
+            };
+        }
     });
 </script>
 @endpush

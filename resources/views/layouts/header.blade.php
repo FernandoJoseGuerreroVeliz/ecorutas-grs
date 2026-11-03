@@ -44,13 +44,13 @@
             </button>
         </form>
 
-        <!-- Botón Marcación Diaria -->
-        <button type="button" class="btn-marcacion" id="btnMarcacionDiaria">
+        <!-- Botón Marcación Diaria (abre en nueva pestaña sin menú) -->
+        <a href="{{ route('personal.asistencias.marcacion.vista') }}" target="_blank" rel="noopener" class="btn-marcacion" id="btnMarcacionDiariaLink" style="text-decoration: none;">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
             <span>Marcación Diaria</span>
-        </button>
+        </a>
 
         {{-- Botón de cambio de tema: oculto por ahora. Se reactiva cuando se definan los tonos del modo oscuro.
         <button type="button" id="themeToggleBtn" class="header-theme-btn" aria-label="Cambiar tema" title="Alternar tema">
