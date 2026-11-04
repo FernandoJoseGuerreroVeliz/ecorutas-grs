@@ -2,11 +2,7 @@
     $authUser = auth()->user();
     $canDashboard = !$authUser || $authUser->hasPermission('dashboard.menu');
 
-    $canVehiculosCatalogos = !$authUser
-        || ($authUser->hasPermission('brands.menu') && $authUser->hasAnyPermission(['brands.view', 'brands.create']))
-        || ($authUser->hasPermission('brandmodels.menu') && $authUser->hasAnyPermission(['brandmodels.view', 'brandmodels.create']))
-        || ($authUser->hasPermission('colors.menu') && $authUser->hasAnyPermission(['colors.view', 'colors.create']))
-        || ($authUser->hasPermission('vehicletypes.menu') && $authUser->hasAnyPermission(['vehicletypes.view', 'vehicletypes.create']));
+    $canVehiculosCatalogos = !$authUser || $authUser->hasAnyPermission(['brands.menu', 'brandmodels.menu', 'colors.menu', 'vehicletypes.menu']);
     $canVehiculosIndex = !$authUser || $authUser->hasPermission('vehicles.menu');
     $canMenuVehiculos = $canVehiculosCatalogos || $canVehiculosIndex;
 

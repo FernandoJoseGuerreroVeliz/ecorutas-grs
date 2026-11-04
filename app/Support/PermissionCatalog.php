@@ -27,7 +27,6 @@ class PermissionCatalog
                         'title' => 'Usuarios',
                         'icon' => 'fa-solid fa-user-shield',
                         'permissions' => [
-                            ['key' => 'users.view', 'label' => 'Ver Usuarios', 'type' => 'view'],
                             ['key' => 'users.create', 'label' => 'Crear Usuarios', 'type' => 'create'],
                             ['key' => 'users.edit', 'label' => 'Editar Usuarios', 'type' => 'edit'],
                             ['key' => 'users.delete', 'label' => 'Eliminar Usuarios', 'type' => 'delete'],
@@ -47,7 +46,6 @@ class PermissionCatalog
                         'title' => 'Tipos de Personal',
                         'icon' => 'fa-solid fa-user-tag',
                         'permissions' => [
-                            ['key' => 'employeetypes.view', 'label' => 'Ver Tipos de Personal', 'type' => 'view'],
                             ['key' => 'employeetypes.create', 'label' => 'Crear Tipos de Personal', 'type' => 'create'],
                             ['key' => 'employeetypes.edit', 'label' => 'Editar Tipos de Personal', 'type' => 'edit'],
                             ['key' => 'employeetypes.delete', 'label' => 'Eliminar Tipos de Personal', 'type' => 'delete'],
@@ -58,7 +56,6 @@ class PermissionCatalog
                         'title' => 'Personal',
                         'icon' => 'fa-solid fa-user-group',
                         'permissions' => [
-                            ['key' => 'employees.view', 'label' => 'Ver Personal', 'type' => 'view'],
                             ['key' => 'employees.create', 'label' => 'Crear Personal', 'type' => 'create'],
                             ['key' => 'employees.edit', 'label' => 'Editar Personal', 'type' => 'edit'],
                             ['key' => 'employees.delete', 'label' => 'Eliminar Personal', 'type' => 'delete'],
@@ -69,7 +66,6 @@ class PermissionCatalog
                         'title' => 'Contratos',
                         'icon' => 'fa-solid fa-file-contract',
                         'permissions' => [
-                            ['key' => 'contracts.view', 'label' => 'Ver Contratos', 'type' => 'view'],
                             ['key' => 'contracts.create', 'label' => 'Crear Contratos', 'type' => 'create'],
                             ['key' => 'contracts.edit', 'label' => 'Editar Contratos', 'type' => 'edit'],
                             ['key' => 'contracts.delete', 'label' => 'Eliminar Contratos', 'type' => 'delete'],
@@ -80,7 +76,6 @@ class PermissionCatalog
                         'title' => 'Asistencia',
                         'icon' => 'fa-solid fa-clipboard-check',
                         'permissions' => [
-                            ['key' => 'attendances.view', 'label' => 'Ver Asistencia', 'type' => 'view'],
                             ['key' => 'attendances.create', 'label' => 'Registrar Asistencia', 'type' => 'create'],
                             ['key' => 'attendances.edit', 'label' => 'Editar Asistencia', 'type' => 'edit'],
                             ['key' => 'attendances.delete', 'label' => 'Eliminar Asistencia', 'type' => 'delete'],
@@ -92,7 +87,6 @@ class PermissionCatalog
                         'title' => 'Vacaciones',
                         'icon' => 'fa-solid fa-umbrella-beach',
                         'permissions' => [
-                            ['key' => 'vacations.view', 'label' => 'Ver Vacaciones', 'type' => 'view'],
                             ['key' => 'vacations.create', 'label' => 'Crear Vacaciones', 'type' => 'create'],
                             ['key' => 'vacations.edit', 'label' => 'Editar Vacaciones', 'type' => 'edit'],
                             ['key' => 'vacations.delete', 'label' => 'Eliminar Vacaciones', 'type' => 'delete'],
@@ -111,7 +105,6 @@ class PermissionCatalog
                         'title' => 'Motivos',
                         'icon' => 'fa-solid fa-list-check',
                         'permissions' => [
-                            ['key' => 'reasons.view', 'label' => 'Ver Motivos', 'type' => 'view'],
                             ['key' => 'reasons.create', 'label' => 'Crear Motivos', 'type' => 'create'],
                             ['key' => 'reasons.edit', 'label' => 'Editar Motivos', 'type' => 'edit'],
                             ['key' => 'reasons.delete', 'label' => 'Eliminar Motivos', 'type' => 'delete'],
@@ -122,10 +115,7 @@ class PermissionCatalog
                         'title' => 'Cambios de Programación',
                         'icon' => 'fa-solid fa-right-left',
                         'permissions' => [
-                            ['key' => 'scheduling-changes.view', 'label' => 'Ver Cambios', 'type' => 'view'],
-                            ['key' => 'scheduling-changes.create', 'label' => 'Crear Cambios', 'type' => 'create'],
-                            ['key' => 'scheduling-changes.edit', 'label' => 'Editar Cambios', 'type' => 'edit'],
-                            ['key' => 'scheduling-changes.delete', 'label' => 'Eliminar Cambios', 'type' => 'delete'],
+                            ['key' => 'scheduling-changes.create', 'label' => 'Registrar Cambios', 'type' => 'create', 'full_width' => true],
                         ],
                     ],
                 ],
@@ -141,7 +131,6 @@ class PermissionCatalog
                         'title' => 'Colores',
                         'icon' => 'fa-solid fa-palette',
                         'permissions' => [
-                            ['key' => 'colors.view', 'label' => 'Ver Colores', 'type' => 'view'],
                             ['key' => 'colors.create', 'label' => 'Crear Colores', 'type' => 'create'],
                             ['key' => 'colors.edit', 'label' => 'Editar Colores', 'type' => 'edit'],
                             ['key' => 'colors.delete', 'label' => 'Eliminar Colores', 'type' => 'delete'],
@@ -152,7 +141,6 @@ class PermissionCatalog
                         'title' => 'Marcas',
                         'icon' => 'fa-solid fa-tags',
                         'permissions' => [
-                            ['key' => 'brands.view', 'label' => 'Ver Marcas', 'type' => 'view'],
                             ['key' => 'brands.create', 'label' => 'Crear Marcas', 'type' => 'create'],
                             ['key' => 'brands.edit', 'label' => 'Editar Marcas', 'type' => 'edit'],
                             ['key' => 'brands.delete', 'label' => 'Eliminar Marcas', 'type' => 'delete'],
@@ -163,7 +151,6 @@ class PermissionCatalog
                         'title' => 'Modelos',
                         'icon' => 'fa-solid fa-car-side',
                         'permissions' => [
-                            ['key' => 'brandmodels.view', 'label' => 'Ver Modelos', 'type' => 'view'],
                             ['key' => 'brandmodels.create', 'label' => 'Crear Modelos', 'type' => 'create'],
                             ['key' => 'brandmodels.edit', 'label' => 'Editar Modelos', 'type' => 'edit'],
                             ['key' => 'brandmodels.delete', 'label' => 'Eliminar Modelos', 'type' => 'delete'],
@@ -174,7 +161,6 @@ class PermissionCatalog
                         'title' => 'Tipos de Vehículos',
                         'icon' => 'fa-solid fa-truck-pickup',
                         'permissions' => [
-                            ['key' => 'vehicletypes.view', 'label' => 'Ver Tipos de Vehículos', 'type' => 'view'],
                             ['key' => 'vehicletypes.create', 'label' => 'Crear Tipos de Vehículos', 'type' => 'create'],
                             ['key' => 'vehicletypes.edit', 'label' => 'Editar Tipos de Vehículos', 'type' => 'edit'],
                             ['key' => 'vehicletypes.delete', 'label' => 'Eliminar Tipos de Vehículos', 'type' => 'delete'],
@@ -192,17 +178,6 @@ class PermissionCatalog
                             ['key' => 'vehicles.manage-images', 'label' => 'Gestionar Imágenes de Vehículos', 'type' => 'special', 'icon' => 'fa-solid fa-images'],
                         ],
                     ],
-                    [
-                        'key' => 'maintenances',
-                        'title' => 'Mantenimientos',
-                        'icon' => 'fa-solid fa-screwdriver-wrench',
-                        'permissions' => [
-                            ['key' => 'maintenances.view', 'label' => 'Ver Mantenimientos', 'type' => 'view'],
-                            ['key' => 'maintenances.create', 'label' => 'Crear Mantenimientos', 'type' => 'create'],
-                            ['key' => 'maintenances.edit', 'label' => 'Editar Mantenimientos', 'type' => 'edit'],
-                            ['key' => 'maintenances.delete', 'label' => 'Eliminar Mantenimientos', 'type' => 'delete'],
-                        ],
-                    ],
                 ],
             ],
             [
@@ -216,7 +191,6 @@ class PermissionCatalog
                         'title' => 'Turnos',
                         'icon' => 'fa-solid fa-clock',
                         'permissions' => [
-                            ['key' => 'shifts.view', 'label' => 'Ver Turnos', 'type' => 'view'],
                             ['key' => 'shifts.create', 'label' => 'Crear Turnos', 'type' => 'create'],
                             ['key' => 'shifts.edit', 'label' => 'Editar Turnos', 'type' => 'edit'],
                             ['key' => 'shifts.delete', 'label' => 'Eliminar Turnos', 'type' => 'delete'],
@@ -227,7 +201,6 @@ class PermissionCatalog
                         'title' => 'Zonas',
                         'icon' => 'fa-solid fa-map-location-dot',
                         'permissions' => [
-                            ['key' => 'zones.view', 'label' => 'Ver Zonas', 'type' => 'view'],
                             ['key' => 'zones.create', 'label' => 'Crear Zonas', 'type' => 'create'],
                             ['key' => 'zones.edit', 'label' => 'Editar Zonas', 'type' => 'edit'],
                             ['key' => 'zones.delete', 'label' => 'Eliminar Zonas', 'type' => 'delete'],
@@ -235,22 +208,10 @@ class PermissionCatalog
                         ],
                     ],
                     [
-                        'key' => 'ubigeo',
-                        'title' => 'Ubigeo',
-                        'icon' => 'fa-solid fa-earth-americas',
-                        'permissions' => [
-                            ['key' => 'ubigeo.view', 'label' => 'Ver Ubigeo', 'type' => 'view'],
-                            ['key' => 'ubigeo.create', 'label' => 'Crear Ubigeo', 'type' => 'create'],
-                            ['key' => 'ubigeo.edit', 'label' => 'Editar Ubigeo', 'type' => 'edit'],
-                            ['key' => 'ubigeo.delete', 'label' => 'Eliminar Ubigeo', 'type' => 'delete'],
-                        ],
-                    ],
-                    [
                         'key' => 'holidays',
                         'title' => 'Feriados',
                         'icon' => 'fa-solid fa-calendar-day',
                         'permissions' => [
-                            ['key' => 'holidays.view', 'label' => 'Ver Feriados', 'type' => 'view'],
                             ['key' => 'holidays.create', 'label' => 'Crear Feriados', 'type' => 'create'],
                             ['key' => 'holidays.edit', 'label' => 'Editar Feriados', 'type' => 'edit'],
                             ['key' => 'holidays.delete', 'label' => 'Eliminar Feriados', 'type' => 'delete'],
@@ -261,7 +222,6 @@ class PermissionCatalog
                         'title' => 'Grupos de Personal',
                         'icon' => 'fa-solid fa-people-group',
                         'permissions' => [
-                            ['key' => 'employeegroups.view', 'label' => 'Ver Grupos de Personal', 'type' => 'view'],
                             ['key' => 'employeegroups.create', 'label' => 'Crear Grupos', 'type' => 'create'],
                             ['key' => 'employeegroups.edit', 'label' => 'Editar Grupos', 'type' => 'edit'],
                             ['key' => 'employeegroups.delete', 'label' => 'Eliminar Grupos', 'type' => 'delete'],
@@ -283,7 +243,7 @@ class PermissionCatalog
                         'title' => 'Dashboard',
                         'icon' => 'fa-solid fa-gauge-high',
                         'permissions' => [
-                            ['key' => 'dashboard.view', 'label' => 'Ver Dashboard', 'type' => 'view', 'full_width' => true],
+                            ['key' => 'dashboard.view', 'label' => 'Ver Detalle en Dashboard', 'type' => 'view', 'full_width' => true],
                         ],
                     ],
                 ],
@@ -544,13 +504,7 @@ class PermissionCatalog
         }
 
         if ($routeName === 'vehiculos.catalogos') {
-            foreach (['brands', 'brandmodels', 'colors', 'vehicletypes'] as $catPrefix) {
-                if ($user->hasPermission("{$catPrefix}.menu") && $user->hasAnyPermission(["{$catPrefix}.view", "{$catPrefix}.create"])) {
-                    return true;
-                }
-            }
-
-            return false;
+            return $user->hasAnyPermission(['brands.menu', 'brandmodels.menu', 'colors.menu', 'vehicletypes.menu']);
         }
 
         $prefixes = self::prefixesForRoute($routeName);
@@ -575,15 +529,6 @@ class PermissionCatalog
                 continue;
             }
 
-            // En los 4 sub-catálogos de vehículos (marcas, modelos, colores, tipos), tanto el menú como la acción deben estar activos
-            if (in_array($prefix, ['brands', 'brandmodels', 'colors', 'vehicletypes'], true)) {
-                if ($user->hasPermission("{$prefix}.menu") && $user->hasPermission("{$prefix}.{$action}")) {
-                    return true;
-                }
-
-                continue;
-            }
-
             $hasMenu = $user->hasPermission("{$prefix}.menu")
                 || ($prefix === 'zones' && $action === 'view' && $user->hasPermission('zones.map-view'))
                 || ($prefix === 'users' && $action === 'view' && $user->hasPermission('users.manage'));
@@ -593,15 +538,6 @@ class PermissionCatalog
             }
 
             if ($action === 'view') {
-                // Si es un endpoint AJAX de listado (.data), exigir además el permiso .view
-                if (str_ends_with($routeName, '.data')) {
-                    if ($user->hasPermission("{$prefix}.view")) {
-                        return true;
-                    }
-
-                    continue;
-                }
-
                 return true;
             }
 

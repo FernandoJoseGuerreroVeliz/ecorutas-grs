@@ -624,7 +624,6 @@
                                                             </span>
                                                             <div class="perm-item-texts">
                                                                 <span class="perm-item-label">{{ $perm['label'] }}</span>
-                                                                <span class="perm-item-code">{{ $perm['key'] }}</span>
                                                             </div>
                                                         </div>
                                                         <input

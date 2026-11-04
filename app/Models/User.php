@@ -227,25 +227,25 @@ class User extends Authenticatable
             'daily_clock' => $this->hasPermission('attendances.daily-clock'),
             'catalogs' => [
                 'marcas' => [
-                    'view' => $this->hasPermission('brands.menu') && $this->hasPermission('brands.view'),
+                    'view' => $this->hasPermission('brands.menu'),
                     'create' => $this->hasPermission('brands.menu') && $this->hasPermission('brands.create'),
                     'edit' => $this->hasPermission('brands.menu') && $this->hasPermission('brands.edit'),
                     'delete' => $this->hasPermission('brands.menu') && $this->hasPermission('brands.delete'),
                 ],
                 'modelos' => [
-                    'view' => $this->hasPermission('brandmodels.menu') && $this->hasPermission('brandmodels.view'),
+                    'view' => $this->hasPermission('brandmodels.menu'),
                     'create' => $this->hasPermission('brandmodels.menu') && $this->hasPermission('brandmodels.create'),
                     'edit' => $this->hasPermission('brandmodels.menu') && $this->hasPermission('brandmodels.edit'),
                     'delete' => $this->hasPermission('brandmodels.menu') && $this->hasPermission('brandmodels.delete'),
                 ],
                 'colores' => [
-                    'view' => $this->hasPermission('colors.menu') && $this->hasPermission('colors.view'),
+                    'view' => $this->hasPermission('colors.menu'),
                     'create' => $this->hasPermission('colors.menu') && $this->hasPermission('colors.create'),
                     'edit' => $this->hasPermission('colors.menu') && $this->hasPermission('colors.edit'),
                     'delete' => $this->hasPermission('colors.menu') && $this->hasPermission('colors.delete'),
                 ],
                 'tipos' => [
-                    'view' => $this->hasPermission('vehicletypes.menu') && $this->hasPermission('vehicletypes.view'),
+                    'view' => $this->hasPermission('vehicletypes.menu'),
                     'create' => $this->hasPermission('vehicletypes.menu') && $this->hasPermission('vehicletypes.create'),
                     'edit' => $this->hasPermission('vehicletypes.menu') && $this->hasPermission('vehicletypes.edit'),
                     'delete' => $this->hasPermission('vehicletypes.menu') && $this->hasPermission('vehicletypes.delete'),
@@ -260,42 +260,30 @@ class User extends Authenticatable
     public function firstAccessibleRouteName(): string
     {
         $map = [
-            'dashboard.view' => 'dashboard',
-            'vehicles.view' => 'vehiculos.index',
-            'brands.view' => 'vehiculos.catalogos',
-            'brandmodels.view' => 'vehiculos.catalogos',
-            'colors.view' => 'vehiculos.catalogos',
-            'vehicletypes.view' => 'vehiculos.catalogos',
-            'employeetypes.view' => 'personal.tipos.index',
-            'employees.view' => 'personal.index',
-            'contracts.view' => 'personal.contratos.index',
-            'attendances.view' => 'personal.asistencias',
-            'vacations.view' => 'personal.vacaciones.index',
-            'zones.view' => 'zonas.index',
-            'shifts.view' => 'programacion.turnos',
-            'scheduling.view' => 'programacion.index',
-            'holidays.view' => 'programacion.feriados.index',
-            'employeegroups.view' => 'programacion.grupos.index',
-            'reasons.view' => 'motivos.index',
-            'scheduling-changes.view' => 'cambios.index',
-            'users.view' => 'usuarios.index',
+            'dashboard.menu' => 'dashboard',
+            'vehicles.menu' => 'vehiculos.index',
+            'brands.menu' => 'vehiculos.catalogos',
+            'brandmodels.menu' => 'vehiculos.catalogos',
+            'colors.menu' => 'vehiculos.catalogos',
+            'vehicletypes.menu' => 'vehiculos.catalogos',
+            'employeetypes.menu' => 'personal.tipos.index',
+            'employees.menu' => 'personal.index',
+            'contracts.menu' => 'personal.contratos.index',
+            'attendances.menu' => 'personal.asistencias',
+            'vacations.menu' => 'personal.vacaciones.index',
+            'zones.menu' => 'zonas.index',
+            'shifts.menu' => 'programacion.turnos',
+            'scheduling.menu' => 'programacion.index',
+            'holidays.menu' => 'programacion.feriados.index',
+            'employeegroups.menu' => 'programacion.grupos.index',
+            'reasons.menu' => 'motivos.index',
+            'scheduling-changes.menu' => 'cambios.index',
+            'users.menu' => 'usuarios.index',
             'attendances.daily-clock' => 'personal.asistencias.marcacion.vista',
         ];
 
         foreach ($map as $perm => $routeName) {
-            if ($perm === 'attendances.daily-clock') {
-                if ($this->hasPermission('attendances.daily-clock')) {
-                    return $routeName;
-                }
-
-                continue;
-            }
-            $prefix = explode('.', $perm)[0];
-            if (in_array($prefix, ['brands', 'brandmodels', 'colors', 'vehicletypes'], true)) {
-                if ($this->hasPermission("{$prefix}.menu") && $this->hasPermission($perm)) {
-                    return $routeName;
-                }
-            } elseif ($this->hasPermission("{$prefix}.menu")) {
+            if ($this->hasPermission($perm)) {
                 return $routeName;
             }
         }

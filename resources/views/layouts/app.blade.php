@@ -307,11 +307,7 @@
             .btn-ver-detalle-lote,
             .btn-ver-dias-lote,
             .btn-historial-programacion,
-            .btn-ver-detalle-dia,
-            .content-container > .app-card,
-            #tiposCardsGrid,
-            .zonas-list-panel,
-            .dashboard-main-grid {
+            .btn-ver-detalle-dia {
                 display: none !important;
             }
         @endif
@@ -745,11 +741,7 @@
                         .btn-ver-detalle-lote,
                         .btn-ver-dias-lote,
                         .btn-historial-programacion,
-                        .btn-ver-detalle-dia,
-                        .content-container > .app-card,
-                        #tiposCardsGrid,
-                        .zonas-list-panel,
-                        .dashboard-main-grid { display: none !important; }
+                        .btn-ver-detalle-dia { display: none !important; }
                     `;
                 }
                 if (!canManageImages) {
@@ -780,7 +772,7 @@
 
                     catMap.forEach(cat => {
                         const hasMenu = hasSnapshotPerm(snapshot, `${cat.prefix}.menu`);
-                        const hasCatView = hasMenu && hasSnapshotPerm(snapshot, `${cat.prefix}.view`);
+                        const hasCatView = hasMenu;
                         const hasCatCreate = hasMenu && hasSnapshotPerm(snapshot, `${cat.prefix}.create`);
                         const hasCatEdit = hasMenu && hasSnapshotPerm(snapshot, `${cat.prefix}.edit`);
                         const hasCatDelete = hasMenu && hasSnapshotPerm(snapshot, `${cat.prefix}.delete`);
