@@ -84,6 +84,7 @@ class PermissionCatalog
                             ['key' => 'attendances.create', 'label' => 'Registrar Asistencia', 'type' => 'create'],
                             ['key' => 'attendances.edit', 'label' => 'Editar Asistencia', 'type' => 'edit'],
                             ['key' => 'attendances.delete', 'label' => 'Eliminar Asistencia', 'type' => 'delete'],
+                            ['key' => 'attendances.daily-clock', 'label' => 'Marcación Diaria (DNI + Clave)', 'type' => 'special', 'icon' => 'fa-solid fa-clock'],
                         ],
                     ],
                     [
@@ -429,14 +430,14 @@ class PermissionCatalog
             return [];
         }
 
-        // La marcación rápida por DNI + Clave es de uso general para el personal contratado
+        // La marcación rápida por DNI + Clave está controlada por el permiso único attendances.daily-clock
         if (in_array($routeName, [
             'personal.asistencias.marcacion.vista',
             'personal.asistencias.marcacion',
             'personal.asistencias.marcacion_rapida',
             'personal.asistencias.registros_dia',
         ], true)) {
-            return [];
+            return ['attendances.daily-clock'];
         }
 
         // Rutas exclusivas de gestión de permisos de usuario o por tipo de usuario
@@ -488,15 +489,128 @@ class PermissionCatalog
                 $required[] = 'dashboard.menu';
                 $required[] = 'dashboard.view';
             } elseif ($action === 'view') {
-                // Para entrar a la vista/tabla del submódulo basta con tener el Submódulo activo en el menú (.menu) o el permiso .view
                 $required[] = "{$prefix}.menu";
-                $required[] = "{$prefix}.view";
             } else {
                 $required[] = "{$prefix}.{$action}";
             }
         }
 
         return array_values(array_unique($required));
+    }
+
+    /**
+     * Evalúa de forma estricta si un usuario puede ejecutar la petición sobre la ruta y método indicados.
+     */
+    public static function userCanAccessRequest(\App\Models\User $user, ?string $routeName, string $method = 'GET'): bool
+    {
+        if (! $routeName) {
+            return true;
+        }
+
+        if (in_array($routeName, [
+            'personal.asistencias.marcacion.vista',
+            'personal.asistencias.marcacion',
+            'personal.asistencias.marcacion_rapida',
+            'personal.asistencias.registros_dia',
+        ], true)) {
+            return $user->hasPermission('attendances.daily-clock');
+        }
+
+        if (in_array($routeName, [
+            'usuarios.permisos',
+            'usuarios.permisos.update',
+            'usuarios.tipos.permisos',
+            'usuarios.tipos.permisos.update',
+        ], true)) {
+            return $user->hasPermission('users.manage');
+        }
+
+        if (str_starts_with($routeName, 'vehiculos.imagenes.')) {
+            return $user->hasPermission('vehicles.menu')
+                && $user->hasAnyPermission(['vehicles.manage-images', 'vehicles.edit']);
+        }
+
+        if ($routeName === 'dashboard.cambiar-personal') {
+            return $user->hasAnyPermission(['scheduling-changes.create', 'scheduling.edit']);
+        }
+
+        if (in_array($routeName, [
+            'programacion.validar',
+            'programacion.masiva.validar',
+            'programacion.dias.validar-cambio',
+            'programacion.dias.masiva.validar-cambio',
+        ], true)) {
+            return $user->hasAnyPermission(['scheduling.create', 'scheduling.edit', 'scheduling-changes.create']);
+        }
+
+        if ($routeName === 'vehiculos.catalogos') {
+            foreach (['brands', 'brandmodels', 'colors', 'vehicletypes'] as $catPrefix) {
+                if ($user->hasPermission("{$catPrefix}.menu") && $user->hasAnyPermission(["{$catPrefix}.view", "{$catPrefix}.create"])) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        $prefixes = self::prefixesForRoute($routeName);
+        if (empty($prefixes)) {
+            return true;
+        }
+
+        $httpMethod = strtoupper($method);
+        $action = match ($httpMethod) {
+            'POST' => 'create',
+            'PUT', 'PATCH' => 'edit',
+            'DELETE' => 'delete',
+            default => 'view',
+        };
+
+        foreach ($prefixes as $prefix) {
+            if ($prefix === 'dashboard') {
+                if ($user->hasAnyPermission(['dashboard.menu', 'dashboard.view'])) {
+                    return true;
+                }
+
+                continue;
+            }
+
+            // En los 4 sub-catálogos de vehículos (marcas, modelos, colores, tipos), tanto el menú como la acción deben estar activos
+            if (in_array($prefix, ['brands', 'brandmodels', 'colors', 'vehicletypes'], true)) {
+                if ($user->hasPermission("{$prefix}.menu") && $user->hasPermission("{$prefix}.{$action}")) {
+                    return true;
+                }
+
+                continue;
+            }
+
+            $hasMenu = $user->hasPermission("{$prefix}.menu")
+                || ($prefix === 'zones' && $action === 'view' && $user->hasPermission('zones.map-view'))
+                || ($prefix === 'users' && $action === 'view' && $user->hasPermission('users.manage'));
+
+            if (! $hasMenu) {
+                continue;
+            }
+
+            if ($action === 'view') {
+                // Si es un endpoint AJAX de listado (.data), exigir además el permiso .view
+                if (str_ends_with($routeName, '.data')) {
+                    if ($user->hasPermission("{$prefix}.view")) {
+                        return true;
+                    }
+
+                    continue;
+                }
+
+                return true;
+            }
+
+            if ($user->hasPermission("{$prefix}.{$action}")) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
 

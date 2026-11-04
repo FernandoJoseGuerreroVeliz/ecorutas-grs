@@ -442,13 +442,29 @@ class UsuarioController extends Controller
             'permisos' => $nuevosPermisos,
         ]);
 
-        $usuariosDelTipo = User::where('tipo_usuario_id', $tipo->id)
-            ->orWhereRaw('UPPER(TRIM(tipo_usuario)) = ?', [mb_strtoupper(trim($tipo->nombre))])
-            ->get();
+        $nombreTipoUpper = mb_strtoupper(trim($tipo->nombre));
+        $usuariosDelTipo = User::where(function ($q) use ($tipo, $nombreTipoUpper) {
+            $q->where('tipo_usuario_id', $tipo->id)
+                ->orWhereRaw('UPPER(TRIM(tipo_usuario)) = ?', [$nombreTipoUpper]);
+
+            if ($nombreTipoUpper === 'ADMINISTRADOR') {
+                $q->orWhere(function ($sub) {
+                    $sub->whereNull('tipo_usuario_id')
+                        ->where(function ($s) {
+                            $s->whereNull('tipo_usuario')
+                                ->orWhereRaw("TRIM(tipo_usuario) = ''");
+                        });
+                });
+            }
+        })->get();
 
         $snapshots = [];
         foreach ($usuariosDelTipo as $u) {
-            $u->update(['permisos' => $nuevosPermisos]);
+            $u->update([
+                'tipo_usuario_id' => $u->tipo_usuario_id ?: $tipo->id,
+                'tipo_usuario' => $u->tipo_usuario ?: $tipo->nombre,
+                'permisos' => $nuevosPermisos,
+            ]);
             $snapshots[] = $u->syncPermissionSnapshot();
         }
 
@@ -508,6 +524,12 @@ class UsuarioController extends Controller
         }
 
         $snapshot = User::readPermissionSnapshot($uid);
+        if (! $snapshot) {
+            $u = User::find($uid);
+            if ($u) {
+                $snapshot = $u->syncPermissionSnapshot();
+            }
+        }
 
         return response()->json([
             'ok' => true,

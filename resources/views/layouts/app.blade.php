@@ -222,7 +222,7 @@
         $routePrefixes = \App\Support\PermissionCatalog::prefixesForRoute($currentRouteName);
         $uiPerms = $authUserObj ? $authUserObj->uiFlagsForRoute($currentRouteName) : [
             'view' => true, 'create' => true, 'edit' => true, 'delete' => true, 'detail' => true,
-            'manage' => true, 'manage_images' => true, 'map_view' => true, 'catalogs' => [],
+            'manage' => true, 'manage_images' => true, 'map_view' => true, 'daily_clock' => true, 'catalogs' => [],
         ];
         $syncUid = $authUserObj ? (int) $authUserObj->id : 0;
         $syncSig = $syncUid > 0 ? hash_hmac('sha256', (string) $syncUid, (string) config('app.key')) : '';
@@ -239,19 +239,45 @@
         window.ECORUTAS_LAST_SYNC_MS = @json($initialSnapshot['updated_at_ms'] ?? 0);
     </script>
     <style id="ecorutasDynamicPermsStyle">
-        @if (!$uiPerms['create'] && $currentRouteName !== 'vehiculos.catalogos' && $currentRouteName !== 'usuarios.permisos')
+        @if (!$uiPerms['create'] && $currentRouteName !== 'vehiculos.catalogos' && $currentRouteName !== 'usuarios.permisos' && $currentRouteName !== 'usuarios.tipos.permisos')
             .page-header-actions .btn-page-primary,
+            .page-header-actions .btn-page-secondary:not([href]),
             [id^="btnOpenCreate"],
             [id^="btnNuevo"],
-            [id^="btnCreate"] {
+            [id^="btnNueva"],
+            [id^="btnCreate"],
+            #btnOpenMasiva,
+            #btnAddTramoExtra,
+            #btnCargarFeriadosPeru,
+            #btnAbrirMiniTipoUsuario,
+            a[href*="&nueva=1"] {
                 display: none !important;
             }
         @endif
-        @if (!$uiPerms['edit'] && $currentRouteName !== 'vehiculos.catalogos')
+        @if (!$uiPerms['edit'] && $currentRouteName !== 'vehiculos.catalogos' && $currentRouteName !== 'usuarios.permisos' && $currentRouteName !== 'usuarios.tipos.permisos')
             .btn-action-edit,
             .btn-action-approve,
             .btn-action-reject,
+            .btn-vac-approve,
+            .btn-vac-reject,
             .btn-edit-personal,
+            .btn-edit-tipo,
+            .btn-editar-turno,
+            .btn-toggle-turno,
+            .btn-editar-feriado,
+            .btn-toggle-feriado,
+            .btn-editar-grupo,
+            .btn-editar-vacacion,
+            .btn-aprobar-vacacion,
+            .btn-rechazar-vacacion,
+            .btn-editar-programacion,
+            .btn-modificar-dia,
+            .btn-finalizar-dia-btn,
+            #btnGuardarEdicionProg,
+            #btnReprogramacionMasivaDias,
+            .btn-cambiar-personal,
+            [data-accion="editar"],
+            [data-accion="asignar"],
             button[onclick^="editar"],
             button[onclick^="aprobar"],
             button[onclick^="rechazar"],
@@ -259,20 +285,33 @@
                 display: none !important;
             }
         @endif
-        @if (!$uiPerms['delete'] && $currentRouteName !== 'vehiculos.catalogos')
+        @if (!$uiPerms['delete'] && $currentRouteName !== 'vehiculos.catalogos' && $currentRouteName !== 'usuarios.permisos' && $currentRouteName !== 'usuarios.tipos.permisos')
             .btn-action-delete,
             .btn-delete-personal,
+            .btn-delete-tipo,
+            .btn-eliminar-turno,
+            .btn-eliminar-feriado,
+            .btn-eliminar-grupo,
+            .btn-eliminar-vacacion,
+            .btn-eliminar-programacion,
+            .btn-cancelar-dia-btn,
+            [data-accion="eliminar"],
             button[onclick^="eliminar"] {
                 display: none !important;
             }
         @endif
-        @if (!($uiPerms['detail'] ?? true))
+        @if (!($uiPerms['detail'] ?? true) && $currentRouteName !== 'vehiculos.catalogos' && $currentRouteName !== 'usuarios.permisos' && $currentRouteName !== 'usuarios.tipos.permisos')
             .btn-action-view,
             .btn-view-vehiculo,
+            .btn-ver-detalle,
             .btn-ver-detalle-lote,
             .btn-ver-dias-lote,
             .btn-historial-programacion,
-            .btn-ver-detalle-dia {
+            .btn-ver-detalle-dia,
+            .content-container > .app-card,
+            #tiposCardsGrid,
+            .zonas-list-panel,
+            .dashboard-main-grid {
                 display: none !important;
             }
         @endif
@@ -283,9 +322,76 @@
             }
         @endif
         @if (!$uiPerms['manage'])
-            .btn-action-permisos {
+            .btn-action-permisos,
+            a[href*="/permisos"] {
                 display: none !important;
             }
+        @endif
+        @if (!($uiPerms['map_view'] ?? true))
+            .zonas-map-card,
+            #mapaZonas,
+            #mapaRutas {
+                display: none !important;
+            }
+        @endif
+        @if (!($uiPerms['daily_clock'] ?? true))
+            #btnMarcacionDiariaLink,
+            #btnMarcacionDniClaveLink,
+            .btn-marcacion,
+            a[href*="asistencias/marcacion"] {
+                display: none !important;
+            }
+        @endif
+        @if ($currentRouteName === 'vehiculos.catalogos' && !empty($uiPerms['catalogs']))
+            @php $catPerms = $uiPerms['catalogs']; @endphp
+            @if (!($catPerms['marcas']['view'] ?? true))
+                #tabBtnMarcas, #tabContentMarcas { display: none !important; }
+            @endif
+            @if (!($catPerms['marcas']['create'] ?? true))
+                #btnOpenCreateMarca { display: none !important; }
+            @endif
+            @if (!($catPerms['marcas']['edit'] ?? true))
+                #tablaMarcas .btn-action-edit, #tablaMarcas button[onclick^="editar"] { display: none !important; }
+            @endif
+            @if (!($catPerms['marcas']['delete'] ?? true))
+                #tablaMarcas .btn-action-delete, #tablaMarcas button[onclick^="eliminar"] { display: none !important; }
+            @endif
+            @if (!($catPerms['modelos']['view'] ?? true))
+                #tabBtnModelos, #tabContentModelos { display: none !important; }
+            @endif
+            @if (!($catPerms['modelos']['create'] ?? true))
+                #btnOpenCreateModelo { display: none !important; }
+            @endif
+            @if (!($catPerms['modelos']['edit'] ?? true))
+                #tablaModelos .btn-action-edit, #tablaModelos button[onclick^="editar"] { display: none !important; }
+            @endif
+            @if (!($catPerms['modelos']['delete'] ?? true))
+                #tablaModelos .btn-action-delete, #tablaModelos button[onclick^="eliminar"] { display: none !important; }
+            @endif
+            @if (!($catPerms['tipos']['view'] ?? true))
+                #tabBtnTipos, #tabContentTipos { display: none !important; }
+            @endif
+            @if (!($catPerms['tipos']['create'] ?? true))
+                #btnOpenCreateTipo { display: none !important; }
+            @endif
+            @if (!($catPerms['tipos']['edit'] ?? true))
+                #tablaTipos .btn-action-edit, #tablaTipos button[onclick^="editar"] { display: none !important; }
+            @endif
+            @if (!($catPerms['tipos']['delete'] ?? true))
+                #tablaTipos .btn-action-delete, #tablaTipos button[onclick^="eliminar"] { display: none !important; }
+            @endif
+            @if (!($catPerms['colores']['view'] ?? true))
+                #tabBtnColores, #tabContentColores { display: none !important; }
+            @endif
+            @if (!($catPerms['colores']['create'] ?? true))
+                #btnOpenCreateColor { display: none !important; }
+            @endif
+            @if (!($catPerms['colores']['edit'] ?? true))
+                #tablaColores .btn-action-edit, #tablaColores button[onclick^="editar"] { display: none !important; }
+            @endif
+            @if (!($catPerms['colores']['delete'] ?? true))
+                #tablaColores .btn-action-delete, #tablaColores button[onclick^="eliminar"] { display: none !important; }
+            @endif
         @endif
     </style>
 </head>
@@ -543,19 +649,22 @@
                         canCreate = canCreate || hasAnySnapshotPerm(snapshot, ['scheduling-changes.create', 'scheduling.edit']);
                         canEdit = canEdit || hasAnySnapshotPerm(snapshot, ['scheduling-changes.create', 'scheduling.edit']);
                     } else {
-                        canView = canView || hasAnySnapshotPerm(snapshot, [`${prefix}.menu`, `${prefix}.view`]);
-                        canDetail = canDetail || hasSnapshotPerm(snapshot, `${prefix}.view`);
-                        canCreate = canCreate || hasSnapshotPerm(snapshot, `${prefix}.create`);
-                        canEdit = canEdit || hasSnapshotPerm(snapshot, `${prefix}.edit`);
-                        canDelete = canDelete || hasSnapshotPerm(snapshot, `${prefix}.delete`);
+                        const hasMenu = hasSnapshotPerm(snapshot, `${prefix}.menu`);
+                        canView = canView || hasMenu;
+                        canDetail = canDetail || (hasMenu && hasSnapshotPerm(snapshot, `${prefix}.view`));
+                        canCreate = canCreate || (hasMenu && hasSnapshotPerm(snapshot, `${prefix}.create`));
+                        canEdit = canEdit || (hasMenu && hasSnapshotPerm(snapshot, `${prefix}.edit`));
+                        canDelete = canDelete || (hasMenu && hasSnapshotPerm(snapshot, `${prefix}.delete`));
                     }
                 });
 
                 const canManage = hasSnapshotPerm(snapshot, 'users.manage');
                 const canManageImages = hasSnapshotPerm(snapshot, 'vehicles.manage-images');
+                const canMapView = hasSnapshotPerm(snapshot, 'zones.map-view');
+                const canDailyClock = hasSnapshotPerm(snapshot, 'attendances.daily-clock');
 
                 // Si perdió el permiso de ver el módulo en el que está parado actualmente, redirigir automáticamente
-                if (prefixes.length > 0 && !canView) {
+                if ((prefixes.length > 0 && !canView) || (routeName === 'personal.asistencias.marcacion.vista' && !canDailyClock)) {
                     const fallback = snapshot.first_accessible_url || '{{ route("profile.show") }}';
                     if (window.location.href !== fallback) {
                         window.location.href = fallback;
@@ -563,43 +672,84 @@
                     }
                 }
 
-                // 4. Actualizar dinámicamente los botones de acción (Crear, Editar, Eliminar, Permisos) en la pantalla actual
+                const isPermisosView = routeName === 'usuarios.permisos' || routeName === 'usuarios.tipos.permisos';
+
+                // 4. Actualizar dinámicamente los botones de acción (Crear, Editar, Eliminar, Ver, Permisos) en la pantalla actual
                 let dynamicCss = '';
-                if (!canCreate && routeName !== 'vehiculos.catalogos' && routeName !== 'usuarios.permisos') {
+                if (!canCreate && routeName !== 'vehiculos.catalogos' && !isPermisosView) {
                     dynamicCss += `
                         .page-header-actions .btn-page-primary,
+                        .page-header-actions .btn-page-secondary:not([href]),
                         [id^="btnOpenCreate"],
                         [id^="btnNuevo"],
-                        [id^="btnCreate"] { display: none !important; }
+                        [id^="btnNueva"],
+                        [id^="btnCreate"],
+                        #btnOpenMasiva,
+                        #btnAddTramoExtra,
+                        #btnCargarFeriadosPeru,
+                        #btnAbrirMiniTipoUsuario,
+                        a[href*="&nueva=1"] { display: none !important; }
                     `;
                 }
-                if (!canEdit && routeName !== 'vehiculos.catalogos') {
+                if (!canEdit && routeName !== 'vehiculos.catalogos' && !isPermisosView) {
                     dynamicCss += `
                         .btn-action-edit,
                         .btn-action-approve,
                         .btn-action-reject,
+                        .btn-vac-approve,
+                        .btn-vac-reject,
                         .btn-edit-personal,
+                        .btn-edit-tipo,
+                        .btn-editar-turno,
+                        .btn-toggle-turno,
+                        .btn-editar-feriado,
+                        .btn-toggle-feriado,
+                        .btn-editar-grupo,
+                        .btn-editar-vacacion,
+                        .btn-aprobar-vacacion,
+                        .btn-rechazar-vacacion,
+                        .btn-editar-programacion,
+                        .btn-modificar-dia,
+                        .btn-finalizar-dia-btn,
+                        #btnGuardarEdicionProg,
+                        #btnReprogramacionMasivaDias,
+                        .btn-cambiar-personal,
+                        [data-accion="editar"],
+                        [data-accion="asignar"],
                         button[onclick^="editar"],
                         button[onclick^="aprobar"],
                         button[onclick^="rechazar"],
                         button[onclick^="toggle"] { display: none !important; }
                     `;
                 }
-                if (!canDelete && routeName !== 'vehiculos.catalogos') {
+                if (!canDelete && routeName !== 'vehiculos.catalogos' && !isPermisosView) {
                     dynamicCss += `
                         .btn-action-delete,
                         .btn-delete-personal,
+                        .btn-delete-tipo,
+                        .btn-eliminar-turno,
+                        .btn-eliminar-feriado,
+                        .btn-eliminar-grupo,
+                        .btn-eliminar-vacacion,
+                        .btn-eliminar-programacion,
+                        .btn-cancelar-dia-btn,
+                        [data-accion="eliminar"],
                         button[onclick^="eliminar"] { display: none !important; }
                     `;
                 }
-                if (!canDetail) {
+                if (!canDetail && routeName !== 'vehiculos.catalogos' && !isPermisosView) {
                     dynamicCss += `
                         .btn-action-view,
                         .btn-view-vehiculo,
+                        .btn-ver-detalle,
                         .btn-ver-detalle-lote,
                         .btn-ver-dias-lote,
                         .btn-historial-programacion,
-                        .btn-ver-detalle-dia { display: none !important; }
+                        .btn-ver-detalle-dia,
+                        .content-container > .app-card,
+                        #tiposCardsGrid,
+                        .zonas-list-panel,
+                        .dashboard-main-grid { display: none !important; }
                     `;
                 }
                 if (!canManageImages) {
@@ -609,14 +759,83 @@
                     `;
                 }
                 if (!canManage) {
-                    dynamicCss += `.btn-action-permisos { display: none !important; }`;
+                    dynamicCss += `.btn-action-permisos, a[href*="/permisos"] { display: none !important; }`;
+                }
+                if (!canMapView) {
+                    dynamicCss += `.zonas-map-card, #mapaZonas, #mapaRutas { display: none !important; }`;
+                }
+                if (!canDailyClock) {
+                    dynamicCss += `#btnMarcacionDiariaLink, #btnMarcacionDniClaveLink, .btn-marcacion, a[href*="asistencias/marcacion"] { display: none !important; }`;
+                }
+
+                if (routeName === 'vehiculos.catalogos') {
+                    const catMap = [
+                        { key: 'marcas', prefix: 'brands', tab: '#tabBtnMarcas', cont: '#tabContentMarcas', createBtn: '#btnOpenCreateMarca', table: '#tablaMarcas' },
+                        { key: 'modelos', prefix: 'brandmodels', tab: '#tabBtnModelos', cont: '#tabContentModelos', createBtn: '#btnOpenCreateModelo', table: '#tablaModelos' },
+                        { key: 'tipos', prefix: 'vehicletypes', tab: '#tabBtnTipos', cont: '#tabContentTipos', createBtn: '#btnOpenCreateTipo', table: '#tablaTipos' },
+                        { key: 'colores', prefix: 'colors', tab: '#tabBtnColores', cont: '#tabContentColores', createBtn: '#btnOpenCreateColor', table: '#tablaColores' },
+                    ];
+                    if (!window.ECORUTAS_PERMS) window.ECORUTAS_PERMS = {};
+                    if (!window.ECORUTAS_PERMS.catalogs) window.ECORUTAS_PERMS.catalogs = {};
+
+                    catMap.forEach(cat => {
+                        const hasMenu = hasSnapshotPerm(snapshot, `${cat.prefix}.menu`);
+                        const hasCatView = hasMenu && hasSnapshotPerm(snapshot, `${cat.prefix}.view`);
+                        const hasCatCreate = hasMenu && hasSnapshotPerm(snapshot, `${cat.prefix}.create`);
+                        const hasCatEdit = hasMenu && hasSnapshotPerm(snapshot, `${cat.prefix}.edit`);
+                        const hasCatDelete = hasMenu && hasSnapshotPerm(snapshot, `${cat.prefix}.delete`);
+
+                        window.ECORUTAS_PERMS.catalogs[cat.key] = {
+                            view: hasCatView,
+                            create: hasCatCreate,
+                            edit: hasCatEdit,
+                            delete: hasCatDelete,
+                        };
+
+                        if (!hasCatView) {
+                            dynamicCss += `${cat.tab}, ${cat.cont} { display: none !important; }\n`;
+                        }
+                        if (!hasCatCreate) {
+                            dynamicCss += `${cat.createBtn} { display: none !important; }\n`;
+                        }
+                        if (!hasCatView || !hasCatEdit) {
+                            dynamicCss += `${cat.table} .btn-action-edit, ${cat.table} button[onclick^="editar"] { display: none !important; }\n`;
+                        }
+                        if (!hasCatView || !hasCatDelete) {
+                            dynamicCss += `${cat.table} .btn-action-delete, ${cat.table} button[onclick^="eliminar"] { display: none !important; }\n`;
+                        }
+                    });
                 }
 
                 const styleEl = document.getElementById('ecorutasDynamicPermsStyle');
                 if (styleEl) {
                     styleEl.textContent = dynamicCss;
                 }
+
+                if (routeName === 'vehiculos.catalogos') {
+                    ensureVisibleCatalogTab();
+                }
             }
+
+            function ensureVisibleCatalogTab() {
+                const activeBtn = document.querySelector('.catalogos-tab-card.active');
+                if (activeBtn && window.getComputedStyle(activeBtn).display === 'none') {
+                    const firstVisible = Array.from(document.querySelectorAll('.catalogos-tab-card'))
+                        .find(btn => window.getComputedStyle(btn).display !== 'none');
+                    if (firstVisible) {
+                        firstVisible.click();
+                    }
+                }
+            }
+
+            if (window.jQuery && $.fn && $.fn.dataTable) {
+                $.fn.dataTable.ext.errMode = 'none';
+            }
+            document.addEventListener('DOMContentLoaded', function () {
+                if ((window.ECORUTAS_ROUTE_NAME || '') === 'vehiculos.catalogos') {
+                    setTimeout(ensureVisibleCatalogTab, 50);
+                }
+            });
 
             let isPolling = false;
             function pollPermissions() {

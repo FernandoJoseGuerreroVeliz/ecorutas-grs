@@ -189,6 +189,7 @@ class User extends Authenticatable
                 'manage' => $this->hasPermission('users.manage'),
                 'manage_images' => $this->hasPermission('vehicles.manage-images'),
                 'map_view' => $this->hasPermission('zones.map-view'),
+                'daily_clock' => $this->hasPermission('attendances.daily-clock'),
                 'catalogs' => [],
             ];
         }
@@ -206,11 +207,11 @@ class User extends Authenticatable
                 $canCreate = $canCreate || $this->hasAnyPermission(['scheduling-changes.create', 'scheduling.edit']);
                 $canEdit = $canEdit || $this->hasAnyPermission(['scheduling-changes.create', 'scheduling.edit']);
             } else {
-                $canView = $canView || $this->hasAnyPermission(["{$prefix}.menu", "{$prefix}.view"]);
-                $canDetail = $canDetail || $this->hasPermission("{$prefix}.view");
-                $canCreate = $canCreate || $this->hasPermission("{$prefix}.create");
-                $canEdit = $canEdit || $this->hasPermission("{$prefix}.edit");
-                $canDelete = $canDelete || $this->hasPermission("{$prefix}.delete");
+                $canView = $canView || $this->hasPermission("{$prefix}.menu");
+                $canDetail = $canDetail || ($this->hasPermission("{$prefix}.menu") && $this->hasPermission("{$prefix}.view"));
+                $canCreate = $canCreate || ($this->hasPermission("{$prefix}.menu") && $this->hasPermission("{$prefix}.create"));
+                $canEdit = $canEdit || ($this->hasPermission("{$prefix}.menu") && $this->hasPermission("{$prefix}.edit"));
+                $canDelete = $canDelete || ($this->hasPermission("{$prefix}.menu") && $this->hasPermission("{$prefix}.delete"));
             }
         }
 
@@ -223,30 +224,31 @@ class User extends Authenticatable
             'manage' => $this->hasPermission('users.manage'),
             'manage_images' => $this->hasPermission('vehicles.manage-images'),
             'map_view' => $this->hasPermission('zones.map-view'),
+            'daily_clock' => $this->hasPermission('attendances.daily-clock'),
             'catalogs' => [
                 'marcas' => [
-                    'view' => $this->hasPermission('brands.view'),
-                    'create' => $this->hasPermission('brands.create'),
-                    'edit' => $this->hasPermission('brands.edit'),
-                    'delete' => $this->hasPermission('brands.delete'),
+                    'view' => $this->hasPermission('brands.menu') && $this->hasPermission('brands.view'),
+                    'create' => $this->hasPermission('brands.menu') && $this->hasPermission('brands.create'),
+                    'edit' => $this->hasPermission('brands.menu') && $this->hasPermission('brands.edit'),
+                    'delete' => $this->hasPermission('brands.menu') && $this->hasPermission('brands.delete'),
                 ],
                 'modelos' => [
-                    'view' => $this->hasPermission('brandmodels.view'),
-                    'create' => $this->hasPermission('brandmodels.create'),
-                    'edit' => $this->hasPermission('brandmodels.edit'),
-                    'delete' => $this->hasPermission('brandmodels.delete'),
+                    'view' => $this->hasPermission('brandmodels.menu') && $this->hasPermission('brandmodels.view'),
+                    'create' => $this->hasPermission('brandmodels.menu') && $this->hasPermission('brandmodels.create'),
+                    'edit' => $this->hasPermission('brandmodels.menu') && $this->hasPermission('brandmodels.edit'),
+                    'delete' => $this->hasPermission('brandmodels.menu') && $this->hasPermission('brandmodels.delete'),
                 ],
                 'colores' => [
-                    'view' => $this->hasPermission('colors.view'),
-                    'create' => $this->hasPermission('colors.create'),
-                    'edit' => $this->hasPermission('colors.edit'),
-                    'delete' => $this->hasPermission('colors.delete'),
+                    'view' => $this->hasPermission('colors.menu') && $this->hasPermission('colors.view'),
+                    'create' => $this->hasPermission('colors.menu') && $this->hasPermission('colors.create'),
+                    'edit' => $this->hasPermission('colors.menu') && $this->hasPermission('colors.edit'),
+                    'delete' => $this->hasPermission('colors.menu') && $this->hasPermission('colors.delete'),
                 ],
                 'tipos' => [
-                    'view' => $this->hasPermission('vehicletypes.view'),
-                    'create' => $this->hasPermission('vehicletypes.create'),
-                    'edit' => $this->hasPermission('vehicletypes.edit'),
-                    'delete' => $this->hasPermission('vehicletypes.delete'),
+                    'view' => $this->hasPermission('vehicletypes.menu') && $this->hasPermission('vehicletypes.view'),
+                    'create' => $this->hasPermission('vehicletypes.menu') && $this->hasPermission('vehicletypes.create'),
+                    'edit' => $this->hasPermission('vehicletypes.menu') && $this->hasPermission('vehicletypes.edit'),
+                    'delete' => $this->hasPermission('vehicletypes.menu') && $this->hasPermission('vehicletypes.delete'),
                 ],
             ],
         ];
@@ -277,11 +279,23 @@ class User extends Authenticatable
             'reasons.view' => 'motivos.index',
             'scheduling-changes.view' => 'cambios.index',
             'users.view' => 'usuarios.index',
+            'attendances.daily-clock' => 'personal.asistencias.marcacion.vista',
         ];
 
         foreach ($map as $perm => $routeName) {
+            if ($perm === 'attendances.daily-clock') {
+                if ($this->hasPermission('attendances.daily-clock')) {
+                    return $routeName;
+                }
+
+                continue;
+            }
             $prefix = explode('.', $perm)[0];
-            if ($this->hasAnyPermission(["{$prefix}.menu", $perm])) {
+            if (in_array($prefix, ['brands', 'brandmodels', 'colors', 'vehicletypes'], true)) {
+                if ($this->hasPermission("{$prefix}.menu") && $this->hasPermission($perm)) {
+                    return $routeName;
+                }
+            } elseif ($this->hasPermission("{$prefix}.menu")) {
                 return $routeName;
             }
         }

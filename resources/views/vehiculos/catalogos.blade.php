@@ -690,8 +690,18 @@
         }
     };
 
+    if (window.jQuery && $.fn && $.fn.dataTable) {
+        $.fn.dataTable.ext.errMode = 'none';
+    }
+
+    const catPermsInit = (window.ECORUTAS_PERMS && window.ECORUTAS_PERMS.catalogs) ? window.ECORUTAS_PERMS.catalogs : {};
+    const canInitMarcas = !catPermsInit.marcas || catPermsInit.marcas.view !== false;
+    const canInitModelos = !catPermsInit.modelos || catPermsInit.modelos.view !== false;
+    const canInitColores = !catPermsInit.colores || catPermsInit.colores.view !== false;
+    const canInitTipos = !catPermsInit.tipos || catPermsInit.tipos.view !== false;
+
     // 1. Inicialización de Yajra DataTables para Marcas
-    const dtMarcas = $('#tablaMarcas').DataTable({
+    const dtMarcas = canInitMarcas ? $('#tablaMarcas').DataTable({
         processing: true,
         serverSide: true,
         ajax: "{{ route('vehiculos.marcas.data') }}",
@@ -707,10 +717,10 @@
         language: dataTableSpanish,
         responsive: true,
         order: [[1, 'asc']]
-    });
+    }) : null;
 
     // 2. Inicialización de Yajra DataTables para Modelos
-    const dtModelos = $('#tablaModelos').DataTable({
+    const dtModelos = canInitModelos ? $('#tablaModelos').DataTable({
         processing: true,
         serverSide: true,
         ajax: "{{ route('vehiculos.modelos.data') }}",
@@ -725,10 +735,10 @@
         language: dataTableSpanish,
         responsive: true,
         order: [[0, 'asc']]
-    });
+    }) : null;
 
     // 3. Inicialización de Yajra DataTables para Colores
-    const dtColores = $('#tablaColores').DataTable({
+    const dtColores = canInitColores ? $('#tablaColores').DataTable({
         processing: true,
         serverSide: true,
         ajax: "{{ route('vehiculos.colores.data') }}",
@@ -742,10 +752,10 @@
         language: dataTableSpanish,
         responsive: true,
         order: [[0, 'asc']]
-    });
+    }) : null;
 
     // 4. Inicialización de Yajra DataTables para Tipos de Vehículo
-    const dtTipos = $('#tablaTipos').DataTable({
+    const dtTipos = canInitTipos ? $('#tablaTipos').DataTable({
         processing: true,
         serverSide: true,
         ajax: "{{ route('vehiculos.tipos.data') }}",
@@ -759,7 +769,7 @@
         language: dataTableSpanish,
         responsive: true,
         order: [[0, 'asc']]
-    });
+    }) : null;
 
     function switchCatalogTab(tab) {
         const btnMa = document.getElementById('tabBtnMarcas');
@@ -777,37 +787,58 @@
         if (tab === 'marcas') {
             btnMa?.classList.add('active');
             if (contMa) contMa.style.display = 'block';
-            setTimeout(() => dtMarcas.columns.adjust().responsive.recalc(), 50);
+            setTimeout(() => dtMarcas?.columns.adjust().responsive.recalc(), 50);
         } else if (tab === 'modelos') {
             btnM?.classList.add('active');
             if (contM) contM.style.display = 'block';
-            setTimeout(() => dtModelos.columns.adjust().responsive.recalc(), 50);
+            setTimeout(() => dtModelos?.columns.adjust().responsive.recalc(), 50);
         } else if (tab === 'colores') {
             btnC?.classList.add('active');
             if (contC) contC.style.display = 'block';
-            setTimeout(() => dtColores.columns.adjust().responsive.recalc(), 50);
+            setTimeout(() => dtColores?.columns.adjust().responsive.recalc(), 50);
         } else if (tab === 'tipos') {
             btnT?.classList.add('active');
             if (contT) contT.style.display = 'block';
-            setTimeout(() => dtTipos.columns.adjust().responsive.recalc(), 50);
+            setTimeout(() => dtTipos?.columns.adjust().responsive.recalc(), 50);
         }
     }
 
-    // Activar pestaña según parámetro de URL (?tab=...) o flash session
+    // Activar pestaña según permisos disponibles, parámetro de URL (?tab=...) o flash session
+    const allowedCatalogTabs = [];
+    if (canInitMarcas) allowedCatalogTabs.push('marcas');
+    if (canInitModelos) allowedCatalogTabs.push('modelos');
+    if (canInitTipos) allowedCatalogTabs.push('tipos');
+    if (canInitColores) allowedCatalogTabs.push('colores');
+
     const urlParams = new URLSearchParams(window.location.search);
     const tabParam = urlParams.get('tab');
-    if (tabParam && ['marcas', 'modelos', 'colores', 'tipos'].includes(tabParam)) {
-        switchCatalogTab(tabParam);
+    let initialTab = null;
+
+    if (tabParam && allowedCatalogTabs.includes(tabParam)) {
+        initialTab = tabParam;
     } else {
         @if (session('success_marca'))
-            switchCatalogTab('marcas');
+            if (allowedCatalogTabs.includes('marcas')) initialTab = 'marcas';
         @elseif (session('success_modelo'))
-            switchCatalogTab('modelos');
+            if (allowedCatalogTabs.includes('modelos')) initialTab = 'modelos';
         @elseif (session('success_color'))
-            switchCatalogTab('colores');
+            if (allowedCatalogTabs.includes('colores')) initialTab = 'colores';
         @elseif (session('success_tipo'))
-            switchCatalogTab('tipos');
+            if (allowedCatalogTabs.includes('tipos')) initialTab = 'tipos';
         @endif
+    }
+
+    if (!initialTab && allowedCatalogTabs.length > 0) {
+        initialTab = allowedCatalogTabs[0];
+    }
+
+    if (initialTab) {
+        switchCatalogTab(initialTab);
+    } else {
+        ['tabContentMarcas', 'tabContentModelos', 'tabContentColores', 'tabContentTipos'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.style.display = 'none';
+        });
     }
 
     function openModalDirect(id) {

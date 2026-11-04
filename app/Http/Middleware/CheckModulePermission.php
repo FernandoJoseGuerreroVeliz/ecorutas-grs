@@ -38,13 +38,23 @@ class CheckModulePermission
         }
 
         $routeName = $request->route()?->getName();
-        $required = PermissionCatalog::requiredPermissionsForRequest($routeName, $request->method());
 
-        if (empty($required) || $user->hasAnyPermission($required)) {
+        if (PermissionCatalog::userCanAccessRequest($user, $routeName, $request->method())) {
             return $next($request);
         }
 
         if ($request->expectsJson() || $request->ajax()) {
+            // Si es una consulta GET de Yajra DataTables sobre una sub-tabla sin permiso (ej. un tab de Catálogos Base),
+            // devolver tabla vacía sin lanzar error 403 en la consola del navegador.
+            if ($request->isMethod('GET') && $request->has('draw')) {
+                return response()->json([
+                    'draw' => (int) $request->input('draw', 1),
+                    'recordsTotal' => 0,
+                    'recordsFiltered' => 0,
+                    'data' => [],
+                ]);
+            }
+
             return response()->json([
                 'success' => false,
                 'message' => 'No cuenta con los permisos necesarios para realizar esta acción.',

@@ -118,7 +118,7 @@
             </div>
         </div>
         <div class="page-header-actions">
-            <a href="{{ route('personal.asistencias.marcacion.vista') }}" target="_blank" rel="noopener" class="btn-page-accent" style="text-decoration: none;">
+            <a href="{{ route('personal.asistencias.marcacion.vista') }}" target="_blank" rel="noopener" class="btn-page-accent" id="btnMarcacionDniClaveLink" style="text-decoration: none;">
                 <i class="fa-regular fa-clock"></i><span>Marcación (DNI + Clave)</span>
             </a>
             <button type="button" class="btn-page-primary" id="btnOpenCreateAsistencia">
