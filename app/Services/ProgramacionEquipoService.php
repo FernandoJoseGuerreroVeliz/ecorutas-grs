@@ -1,0 +1,107 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Asistencia;
+use App\Models\Personal;
+use App\Models\ProgramacionDetalle;
+use App\Models\Turno;
+use Carbon\Carbon;
+
+class ProgramacionEquipoService
+{
+    public function turno(ProgramacionDetalle $detalle): ?Turno
+    {
+        return Turno::where('nombre', $detalle->turno)->first();
+    }
+
+    public function esFechaOperativa(ProgramacionDetalle $detalle): bool
+    {
+        if ($detalle->fecha->isToday()) {
+            return true;
+        }
+
+        $turno = $this->turno($detalle);
+        if (! $turno?->cruza_medianoche || ! $detalle->fecha->isYesterday()) {
+            return false;
+        }
+
+        $fin = Carbon::parse($detalle->fecha->format('Y-m-d').' '.$turno->hora_fin)->addDay();
+
+        return now()->lte($fin);
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function equipo(ProgramacionDetalle $detalle): array
+    {
+        $detalle->loadMissing(['conductor', 'ayudantes']);
+        $personas = collect($detalle->ayudantes->all())->prepend($detalle->conductor)->filter()->unique('id');
+        $turno = $this->turno($detalle);
+        $inicio = $detalle->fecha->copy()->startOfDay();
+        $fin = $inicio->copy()->endOfDay();
+        if ($turno?->cruza_medianoche) {
+            $inicio = Carbon::parse($detalle->fecha->format('Y-m-d').' '.$turno->hora_inicio)->subHour();
+            $fin = Carbon::parse($detalle->fecha->format('Y-m-d').' '.$turno->hora_fin)->addDay();
+        }
+
+        $marcaciones = Asistencia::whereIn('personal_id', $personas->pluck('id'))
+            ->whereDate('fecha', '>=', $inicio->toDateString())
+            ->whereDate('fecha', '<=', $fin->toDateString())
+            ->orderByDesc('fecha')->orderByDesc('hora')->orderByDesc('id')
+            ->get()
+            ->filter(function (Asistencia $marca) use ($inicio, $fin): bool {
+                $fechaHora = Carbon::parse($marca->fecha->format('Y-m-d').' '.$marca->hora);
+
+                return $fechaHora->betweenIncluded($inicio, $fin) && $fechaHora->lte(now());
+            })
+            ->groupBy('personal_id');
+        $turnoNombre = $this->normalizarTurno($detalle->turno);
+
+        return $personas->map(function (Personal $persona) use ($detalle, $marcaciones, $turnoNombre): array {
+            $ultima = $marcaciones->get($persona->id)?->first();
+            $mismoTurno = $this->normalizarTurno((string) $ultima?->turno) === $turnoNombre;
+            $presente = $mismoTurno && $ultima?->tipo === 'Entrada' && $ultima?->estado === 'Presente';
+            $motivo = $presente ? null : ($mismoTurno && $ultima?->tipo === 'Salida'
+                ? 'Registró Salida; debe marcar su reingreso.'
+                : 'Falta registrar una Entrada vigente en este turno.');
+
+            return [
+                'id' => $persona->id,
+                'nombre' => $persona->nombre_completo,
+                'dni' => $persona->dni,
+                'rol' => (int) $persona->id === (int) $detalle->conductor_id ? 'Conductor' : 'Ayudante',
+                'presente' => $presente,
+                'motivo' => $motivo,
+                'ultima_marcacion' => $ultima?->tipo,
+                'hora_marcacion' => $ultima ? Carbon::parse($ultima->hora)->format('h:i A') : null,
+            ];
+        })->values()->all();
+    }
+
+    private function normalizarTurno(string $nombre): string
+    {
+        return mb_strtolower(trim(preg_replace('/\s*\([^)]*\)\s*$/u', '', $nombre)));
+    }
+
+    /** @param list<array<string, mixed>> $equipo
+     * @return list<string>
+     */
+    public function motivosBloqueo(ProgramacionDetalle $detalle, Personal $personal, array $equipo): array
+    {
+        $motivos = [];
+        if ((int) $detalle->conductor_id !== (int) $personal->id) {
+            $motivos[] = 'Solo el conductor asignado puede iniciar la programación.';
+        }
+        if (! $this->esFechaOperativa($detalle)) {
+            $motivos[] = 'La programación solo puede iniciarse en su fecha operativa.';
+        }
+        if (! in_array($detalle->estado, ['Programado', 'Reprogramado'], true)) {
+            $motivos[] = 'La programación está '.$detalle->estado.' y no puede iniciarse.';
+        }
+        if (collect($equipo)->contains('presente', false)) {
+            $motivos[] = 'El equipo asignado no está completo. Todos deben tener una Entrada vigente en este turno.';
+        }
+
+        return $motivos;
+    }
+}

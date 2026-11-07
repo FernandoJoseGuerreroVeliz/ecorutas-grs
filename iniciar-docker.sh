@@ -1,6 +1,12 @@
 #!/bin/bash
 set -e
 
+# Asegurar que exista el archivo .env en la maquina anfitriona
+if [ ! -f .env ]; then
+    echo "Creando archivo .env local a partir de .env.example..."
+    cp .env.example .env
+fi
+
 echo "Iniciando contenedores con Docker Compose..."
 docker compose up -d --build
 

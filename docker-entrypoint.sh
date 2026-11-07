@@ -1,6 +1,12 @@
 #!/bin/sh
 set -e
 
+# Asegurar archivo .env dentro del contenedor
+if [ ! -f /var/www/html/.env ] && [ -f /var/www/html/.env.example ]; then
+    cp /var/www/html/.env.example /var/www/html/.env
+    php artisan key:generate --force || true
+fi
+
 # Asegurar permisos de almacenamiento y cache
 chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
 chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache

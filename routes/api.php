@@ -48,6 +48,9 @@ Route::prefix('v1')->group(function () {
             Route::post('/finalizar', [TrabajadorTurnoApiController::class, 'finalizarTurno']);
         });
 
+        Route::get('/trabajador/programaciones', [TrabajadorTurnoApiController::class, 'programaciones']);
+        Route::get('/trabajador/programaciones/{detalleId}', [TrabajadorTurnoApiController::class, 'programacionDetalle'])->whereNumber('detalleId');
+
         // Módulo Conductor: GPS y Seguimiento de Ruta
         Route::prefix('conductor')->group(function () {
             Route::post('/ubicacion', [ConductorGpsApiController::class, 'actualizarUbicacion']);

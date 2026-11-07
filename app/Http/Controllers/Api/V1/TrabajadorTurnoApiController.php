@@ -3,52 +3,104 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Models\Asistencia;
 use App\Models\Personal;
 use App\Models\ProgramacionDetalle;
 use App\Models\ProgramacionDetalleTurnoPersonal;
-use App\Models\Turno;
-use Carbon\Carbon;
+use App\Models\Zona;
+use App\Services\ProgramacionEquipoService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class TrabajadorTurnoApiController extends Controller
 {
+    public function __construct(private ProgramacionEquipoService $equipoService) {}
+
+    private function trabajador(Request $request): Personal
+    {
+        abort_unless($request->user() instanceof Personal, 403, 'Acceso exclusivo para trabajadores.');
+
+        return $request->user();
+    }
+
+    private function programacionesAsignadas(Personal $personal): Builder
+    {
+        return ProgramacionDetalle::where(function (Builder $query) use ($personal): void {
+            $query->where('conductor_id', $personal->id)
+                ->orWhereHas('ayudantes', fn (Builder $ayudantes) => $ayudantes->where('personals.id', $personal->id));
+        })->with(['vehiculo', 'conductor', 'ayudantes', 'zona:id,nombre,codigo', 'programacion:id,codigo,grupo_nombre', 'turnosPersonal']);
+    }
+
+    public function programaciones(Request $request): JsonResponse
+    {
+        $personal = $this->trabajador($request);
+        $request->validate(['page' => 'sometimes|integer|min:1']);
+        $pagina = $this->programacionesAsignadas($personal)
+            ->orderByDesc('fecha')->orderByDesc('id')->paginate(20);
+
+        return response()->json([
+            'success' => true,
+            'data' => $pagina->getCollection()->map(fn (ProgramacionDetalle $detalle): array => $this->resumen($detalle, $personal)),
+            'current_page' => $pagina->currentPage(),
+            'last_page' => $pagina->lastPage(),
+            'total' => $pagina->total(),
+        ]);
+    }
+
+    public function programacionDetalle(Request $request, int $detalleId): JsonResponse
+    {
+        $personal = $this->trabajador($request);
+        $detalle = $this->programacionesAsignadas($personal)->findOrFail($detalleId);
+
+        return response()->json(['success' => true, ...$this->datosProgramacion($detalle, $personal)]);
+    }
+
     public function turnoHoy(Request $request): JsonResponse
     {
-        $personal = $request->user();
-        if (!$personal instanceof Personal) {
-            return response()->json(['success' => false, 'message' => 'Acceso exclusivo para trabajadores.'], 403);
-        }
+        $personal = $this->trabajador($request);
+        $detalles = $this->programacionesAsignadas($personal)
+            ->whereBetween('fecha', [today()->subDay()->toDateString(), today()->toDateString()])
+            ->orderByRaw("CASE WHEN estado = 'En Curso' THEN 0 ELSE 1 END")
+            ->orderBy('fecha')->orderBy('id')->get()
+            ->filter(fn (ProgramacionDetalle $detalle): bool => $this->equipoService->esFechaOperativa($detalle));
+        $programaciones = $detalles->map(fn (ProgramacionDetalle $detalle): array => $this->datosProgramacion($detalle, $personal))->values();
 
-        $hoy = Carbon::today()->format('Y-m-d');
-
-        // Buscar si el trabajador esta programado hoy como conductor o ayudante
-        $detalle = ProgramacionDetalle::whereDate('fecha', $hoy)
-            ->where(function ($q) use ($personal) {
-                $q->where('conductor_id', $personal->id)
-                    ->orWhereHas('ayudantes', function ($qa) use ($personal) {
-                        $qa->where('personal_id', $personal->id);
-                    });
-            })
-            ->with([
-                'vehiculo:id,placa,modelo,capacidad,capacidad_personas',
-                'conductor:id,nombres,apellidos,dni',
-                'ayudantes:id,nombres,apellidos,dni',
-            ])
-            ->first();
-
-        if (!$detalle) {
-            return response()->json([
-                'success' => true,
+        return response()->json([
+            'success' => true,
+            ...($programaciones->first() ?? [
                 'tiene_programacion' => false,
-                'message' => 'No tienes un turno operativo programado para el dia de hoy.',
-            ]);
-        }
+                'message' => 'No tienes programaciones para el día de hoy.',
+            ]),
+            'programaciones' => $programaciones,
+        ]);
+    }
 
+    /** @return array<string, mixed> */
+    private function resumen(ProgramacionDetalle $detalle, Personal $personal): array
+    {
+        return [
+            'tiene_programacion' => true,
+            'programacion_detalle_id' => $detalle->id,
+            'codigo' => $detalle->programacion?->codigo,
+            'grupo_nombre' => $detalle->programacion?->grupo_nombre,
+            'fecha' => $detalle->fecha->format('Y-m-d'),
+            'turno' => $detalle->turno,
+            'estado_camion' => $detalle->estado,
+            'es_conductor' => (int) $detalle->conductor_id === (int) $personal->id,
+            'rol_en_turno' => (int) $detalle->conductor_id === (int) $personal->id ? 'Conductor' : 'Ayudante',
+            'observaciones' => $detalle->observaciones,
+            'vehiculo' => $detalle->vehiculo ? ['id' => $detalle->vehiculo->id, 'placa' => $detalle->vehiculo->placa, 'modelo' => $detalle->vehiculo->modelo] : null,
+            'zona' => $detalle->zona ? ['id' => $detalle->zona->id, 'nombre' => $detalle->zona->nombre, 'codigo' => $detalle->zona->codigo] : null,
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function datosProgramacion(ProgramacionDetalle $detalle, Personal $personal): array
+    {
         $zona = null;
         if ($detalle->zona_id) {
-            $zona = \App\Models\Zona::conGeoJson()
+            $zona = Zona::conGeoJson()
                 ->with(['rutas' => function ($q) {
                     $q->where('estado', 'Activa')->with(['puntos' => function ($qp) {
                         $qp->conCoordenadas()->orderBy('orden');
@@ -58,64 +110,28 @@ class TrabajadorTurnoApiController extends Controller
         }
 
         $esConductor = (int) $detalle->conductor_id === (int) $personal->id;
-        $rolEnTurno = $esConductor ? 'Conductor' : 'Ayudante';
+        $equipo = $this->equipoService->equipo($detalle);
+        $faltantes = array_values(array_filter($equipo, fn (array $miembro): bool => ! $miembro['presente']));
+        $motivos = $this->equipoService->motivosBloqueo($detalle, $personal, $equipo);
+        $miembro = collect($equipo)->firstWhere('id', $personal->id);
+        $turnoPersonal = $detalle->turnosPersonal->firstWhere('personal_id', $personal->id);
+        $turnoCatalogo = $this->equipoService->turno($detalle);
 
-        // Obtener o inicializar registro individual de turno
-        $turnoPersonal = ProgramacionDetalleTurnoPersonal::firstOrCreate(
-            [
-                'programacion_detalle_id' => $detalle->id,
-                'personal_id' => $personal->id,
-            ],
-            [
-                'rol_en_turno' => $rolEnTurno,
-                'estado' => 'Pendiente',
-            ]
-        );
-
-        // Verificar asistencia de entrada del turno o fecha actual
-        $turnoLimpio = trim((string) $detalle->turno);
-        $turnoPrefijo = explode(' ', $turnoLimpio)[0];
-
-        $asistenciaEntrada = Asistencia::where('personal_id', $personal->id)
-            ->where('tipo', 'Entrada')
-            ->where(function ($q) use ($turnoLimpio, $turnoPrefijo) {
-                $q->where('turno', $turnoLimpio)
-                    ->orWhere('turno', 'like', $turnoPrefijo . '%')
-                    ->orWhereRaw('LOWER(turno) = ?', [mb_strtolower($turnoLimpio)])
-                    ->orWhereRaw('LOWER(turno) LIKE ?', [mb_strtolower($turnoPrefijo) . '%']);
-            })
-            ->where(function ($q) use ($detalle, $hoy) {
-                $q->whereDate('fecha', $hoy);
-                if ($detalle->fecha) {
-                    $q->orWhereDate('fecha', $detalle->fecha->format('Y-m-d'));
-                }
-            })
-            ->first();
-
-        $entradaMarcada = $asistenciaEntrada !== null;
-
-        // Horario y color del turno
-        $turnoCatalogo = Turno::where('nombre', $detalle->turno)->first();
-        $horarioTurno = $turnoCatalogo ? "{$turnoCatalogo->hora_inicio} - {$turnoCatalogo->hora_fin}" : '';
-        $colorTurno = $turnoCatalogo ? $turnoCatalogo->color : '#16a34a';
-
-        return response()->json([
-            'success' => true,
-            'tiene_programacion' => true,
-            'programacion_detalle_id' => $detalle->id,
-            'fecha' => $detalle->fecha->format('Y-m-d'),
-            'turno' => $detalle->turno,
-            'horario_turno' => $horarioTurno,
-            'color_turno' => $colorTurno,
-            'estado_camion' => $detalle->estado,
-            'rol_en_turno' => $rolEnTurno,
-            'es_conductor' => $esConductor,
-            'estado_turno_personal' => $turnoPersonal->estado,
-            'hora_inicio_personal' => $turnoPersonal->hora_inicio ? $turnoPersonal->hora_inicio->format('h:i A') : null,
-            'hora_fin_personal' => $turnoPersonal->hora_fin ? $turnoPersonal->hora_fin->format('h:i A') : null,
-            'asistencia_entrada_marcada' => $entradaMarcada,
-            'asistencia_entrada_hora' => $entradaMarcada ? Carbon::parse($asistenciaEntrada->hora)->format('h:i A') : null,
-            'puede_iniciar_turno' => $entradaMarcada && $turnoPersonal->estado === 'Pendiente',
+        return [
+            ...$this->resumen($detalle, $personal),
+            'horario_turno' => $turnoCatalogo?->horario ?? '',
+            'color_turno' => $turnoCatalogo?->color ?? '#16a34a',
+            'estado_turno_personal' => $turnoPersonal?->estado ?? 'Pendiente',
+            'hora_inicio_personal' => $turnoPersonal?->hora_inicio?->format('h:i A'),
+            'hora_fin_personal' => $turnoPersonal?->hora_fin?->format('h:i A'),
+            'hora_inicio_recorrido' => $detalle->hora_inicio_recorrido,
+            'hora_fin_recorrido' => $detalle->hora_fin_recorrido,
+            'asistencia_entrada_marcada' => $miembro['presente'] ?? false,
+            'asistencia_entrada_hora' => $miembro['presente'] ? $miembro['hora_marcacion'] : null,
+            'puede_iniciar_turno' => $motivos === [],
+            'motivos_bloqueo' => $motivos,
+            'equipo' => $equipo,
+            'integrantes_faltantes' => $faltantes,
             'vehiculo' => $detalle->vehiculo ? [
                 'id' => $detalle->vehiculo->id,
                 'placa' => $detalle->vehiculo->placa,
@@ -154,140 +170,88 @@ class TrabajadorTurnoApiController extends Controller
                     ]),
                 ]),
             ] : null,
-        ]);
+        ];
+    }
+
+    private function detalleParaAccion(Request $request, Personal $personal): ProgramacionDetalle
+    {
+        $validated = $request->validate(['programacion_detalle_id' => 'sometimes|required|integer|min:1']);
+        $query = $this->programacionesAsignadas($personal);
+        if (isset($validated['programacion_detalle_id'])) {
+            return $query->lockForUpdate()->findOrFail($validated['programacion_detalle_id']);
+        }
+
+        $detalles = $query->whereDate('fecha', today())->lockForUpdate()->get();
+        abort_if($detalles->count() > 1, 422, 'Selecciona la programación que deseas gestionar.');
+        abort_if($detalles->isEmpty(), 404, 'No tienes un turno asignado para hoy.');
+
+        return $detalles->first();
     }
 
     public function iniciarTurno(Request $request): JsonResponse
     {
-        $personal = $request->user();
-        if (!$personal instanceof Personal) {
-            return response()->json(['success' => false, 'message' => 'Acceso exclusivo para trabajadores.'], 403);
-        }
+        $personal = $this->trabajador($request);
 
-        $hoy = Carbon::today()->format('Y-m-d');
+        return DB::transaction(function () use ($request, $personal): JsonResponse {
+            $detalle = $this->detalleParaAccion($request, $personal);
+            abort_unless((int) $detalle->conductor_id === (int) $personal->id, 403, 'Solo el conductor asignado puede iniciar la programación.');
+            if ($detalle->estado === 'En Curso') {
+                return response()->json(['success' => true, 'message' => 'La programación ya está en curso.', 'estado' => 'En Curso', 'es_conductor' => true]);
+            }
+            $equipo = $this->equipoService->equipo($detalle);
+            $motivos = $this->equipoService->motivosBloqueo($detalle, $personal, $equipo);
+            if ($motivos !== []) {
+                return response()->json([
+                    'success' => false,
+                    'message' => implode(' ', $motivos),
+                    'motivos_bloqueo' => $motivos,
+                    'integrantes_faltantes' => array_values(array_filter($equipo, fn (array $miembro): bool => ! $miembro['presente'])),
+                ], 422);
+            }
 
-        $detalle = ProgramacionDetalle::whereDate('fecha', $hoy)
-            ->where(function ($q) use ($personal) {
-                $q->where('conductor_id', $personal->id)
-                    ->orWhereHas('ayudantes', function ($qa) use ($personal) {
-                        $qa->where('personal_id', $personal->id);
-                    });
-            })
-            ->first();
+            $ahora = now();
+            foreach ($equipo as $miembro) {
+                ProgramacionDetalleTurnoPersonal::updateOrCreate(
+                    ['programacion_detalle_id' => $detalle->id, 'personal_id' => $miembro['id']],
+                    ['rol_en_turno' => $miembro['rol'], 'estado' => 'En Curso', 'hora_inicio' => $ahora, 'hora_fin' => null]
+                );
+            }
+            $detalle->update(['estado' => 'En Curso', 'hora_inicio_recorrido' => $ahora]);
 
-        if (!$detalle) {
-            return response()->json(['success' => false, 'message' => 'No tienes un turno asignado para hoy.'], 404);
-        }
-
-        $turnoLimpio = trim((string) $detalle->turno);
-        $turnoPrefijo = explode(' ', $turnoLimpio)[0];
-
-        // Validar que haya marcado asistencia de entrada en este turno
-        $asistenciaEntrada = Asistencia::where('personal_id', $personal->id)
-            ->whereDate('fecha', $hoy)
-            ->where('tipo', 'Entrada')
-            ->where(function ($q) use ($turnoLimpio, $turnoPrefijo) {
-                $q->where('turno', $turnoLimpio)
-                    ->orWhere('turno', 'like', $turnoPrefijo . '%')
-                    ->orWhereRaw('LOWER(turno) = ?', [mb_strtolower($turnoLimpio)])
-                    ->orWhereRaw('LOWER(turno) LIKE ?', [mb_strtolower($turnoPrefijo) . '%']);
-            })
-            ->first();
-
-        if (!$asistenciaEntrada) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Primero debes registrar tu asistencia de Entrada antes de iniciar el turno.',
-            ], 422);
-        }
-
-        $esConductor = (int) $detalle->conductor_id === (int) $personal->id;
-        $rolEnTurno = $esConductor ? 'Conductor' : 'Ayudante';
-
-        $turnoPersonal = ProgramacionDetalleTurnoPersonal::firstOrCreate(
-            ['programacion_detalle_id' => $detalle->id, 'personal_id' => $personal->id],
-            ['rol_en_turno' => $rolEnTurno, 'estado' => 'Pendiente']
-        );
-
-        if ($turnoPersonal->estado === 'En Curso') {
             return response()->json([
                 'success' => true,
-                'message' => 'Tu turno ya se encuentra en curso.',
+                'message' => 'Programación iniciada con todo el equipo presente.',
                 'estado' => 'En Curso',
-                'es_conductor' => $esConductor,
+                'es_conductor' => true,
+                'hora_inicio' => $ahora->format('h:i A'),
             ]);
-        }
-
-        $ahora = Carbon::now();
-        $turnoPersonal->estado = 'En Curso';
-        $turnoPersonal->hora_inicio = $ahora;
-        $turnoPersonal->save();
-
-        // Si es Conductor, se pone en marcha el recorrido del camion
-        if ($esConductor) {
-            $detalle->estado = 'En Curso';
-            $detalle->hora_inicio_recorrido = $ahora;
-            $detalle->save();
-        }
-
-        return response()->json([
-            'success' => true,
-            'message' => $esConductor
-                ? 'Turno de Conductor iniciado. La transmision GPS del camion ha sido activada.'
-                : 'Turno de Ayudante iniciado exitosamente.',
-            'estado' => 'En Curso',
-            'es_conductor' => $esConductor,
-            'hora_inicio' => $ahora->format('h:i A'),
-        ]);
+        });
     }
 
     public function finalizarTurno(Request $request): JsonResponse
     {
-        $personal = $request->user();
-        if (!$personal instanceof Personal) {
-            return response()->json(['success' => false, 'message' => 'Acceso exclusivo para trabajadores.'], 403);
-        }
+        $personal = $this->trabajador($request);
 
-        $hoy = Carbon::today()->format('Y-m-d');
+        return DB::transaction(function () use ($request, $personal): JsonResponse {
+            $detalle = $this->detalleParaAccion($request, $personal);
+            $esConductor = (int) $detalle->conductor_id === (int) $personal->id;
+            abort_unless($detalle->estado === 'En Curso', 422, 'La programación no se encuentra en curso.');
+            $ahora = now();
+            $turnos = $detalle->turnosPersonal();
+            if (! $esConductor) {
+                $turnos->where('personal_id', $personal->id);
+            }
+            $turnos->where('estado', 'En Curso')->update(['estado' => 'Finalizado', 'hora_fin' => $ahora]);
+            if ($esConductor) {
+                $detalle->update(['estado' => 'Finalizado', 'hora_fin_recorrido' => $ahora]);
+            }
 
-        $detalle = ProgramacionDetalle::whereDate('fecha', $hoy)
-            ->where(function ($q) use ($personal) {
-                $q->where('conductor_id', $personal->id)
-                    ->orWhereHas('ayudantes', function ($qa) use ($personal) {
-                        $qa->where('personal_id', $personal->id);
-                    });
-            })
-            ->first();
-
-        if (!$detalle) {
-            return response()->json(['success' => false, 'message' => 'No tienes un turno asignado para hoy.'], 404);
-        }
-
-        $esConductor = (int) $detalle->conductor_id === (int) $personal->id;
-
-        $turnoPersonal = ProgramacionDetalleTurnoPersonal::where('programacion_detalle_id', $detalle->id)
-            ->where('personal_id', $personal->id)
-            ->first();
-
-        $ahora = Carbon::now();
-        if ($turnoPersonal) {
-            $turnoPersonal->estado = 'Finalizado';
-            $turnoPersonal->hora_fin = $ahora;
-            $turnoPersonal->save();
-        }
-
-        // Si es conductor, se finaliza el recorrido general del camion
-        if ($esConductor) {
-            $detalle->estado = 'Finalizado';
-            $detalle->hora_fin_recorrido = $ahora;
-            $detalle->save();
-        }
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Turno finalizado exitosamente. No olvides marcar tu asistencia de Salida.',
-            'estado' => 'Finalizado',
-            'hora_fin' => $ahora->format('h:i A'),
-        ]);
+            return response()->json([
+                'success' => true,
+                'message' => 'Turno finalizado. Recuerda marcar tu asistencia de Salida.',
+                'estado' => 'Finalizado',
+                'hora_fin' => $ahora->format('h:i A'),
+            ]);
+        });
     }
 }
