@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -43,5 +44,10 @@ class Ruta extends Model
     public function puntos(): HasMany
     {
         return $this->hasMany(RutaPunto::class)->orderBy('orden');
+    }
+
+    public function cacheOptimizada(): HasOne
+    {
+        return $this->hasOne(RutaOptimizadaCache::class, 'ruta_id');
     }
 }

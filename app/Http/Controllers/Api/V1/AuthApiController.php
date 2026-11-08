@@ -114,6 +114,7 @@ class AuthApiController extends Controller
                     'es_conductor' => false,
                     'direccion' => $ciudadano->direccion ?? '',
                     'zona_id' => $ciudadano->zona_id,
+                    'zona_nombre' => $ciudadano->zona?->nombre,
                 ],
             ]);
         }
@@ -175,6 +176,7 @@ class AuthApiController extends Controller
                 'es_conductor' => false,
                 'direccion' => $ciudadano->direccion ?? '',
                 'zona_id' => $ciudadano->zona_id,
+                'zona_nombre' => $ciudadano->zona?->nombre,
             ],
         ], 201);
     }
