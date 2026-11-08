@@ -20,9 +20,9 @@ return new class extends Migration
                 $table->text('trazado_polyline')->comment('Cadena codificada polyline de Google Routes API');
                 $table->unsignedInteger('distancia_total_m')->nullable()->comment('Distancia total en metros');
                 $table->unsignedInteger('duracion_estimada_s')->nullable()->comment('Duración estimada de recorrido en segundos');
-                $table->string('hash_coordenadas', 64)->comment('MD5 de las coordenadas de la ruta para detectar modificaciones');
+                $table->string('hash_puntos', 64)->comment('MD5 de las coordenadas de la ruta para detectar modificaciones');
                 $table->json('puntos_ordenados')->nullable()->comment('Array de waypoints lat/lng ordenados');
-                $table->timestamp('actualizado_en')->useCurrent();
+                $table->timestamp('consultado_en')->useCurrent();
                 $table->timestamp('expira_en')->index()->comment('Fecha de expiración (20 días después de la consulta)');
                 $table->timestamps();
             });

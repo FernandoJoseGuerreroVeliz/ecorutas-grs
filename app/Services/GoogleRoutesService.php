@@ -60,7 +60,7 @@ class GoogleRoutesService
         $cacheValida = $cache
             && !$forzarActualizacion
             && !$cache->esta_expirada
-            && $cache->hash_coordenadas === $hashActual;
+            && ($cache->hash_puntos === $hashActual || $cache->hash_coordenadas === $hashActual);
 
         if ($cacheValida) {
             return [
@@ -84,9 +84,9 @@ class GoogleRoutesService
                     'trazado_polyline' => $resultadoGoogle['polyline'],
                     'distancia_total_m' => $resultadoGoogle['distancia_m'],
                     'duracion_estimada_s' => $resultadoGoogle['duracion_s'],
-                    'hash_coordenadas' => $hashActual,
+                    'hash_puntos' => $hashActual,
                     'puntos_ordenados' => $coordsArray,
-                    'actualizado_en' => $ahora,
+                    'consultado_en' => $ahora,
                     'expira_en' => $expiraEn,
                 ]
             );
@@ -103,20 +103,21 @@ class GoogleRoutesService
                 'mensaje' => 'Trazado optimizado obtenido con éxito de Google Routes API y almacenado por 20 días.',
             ];
         } catch (\Throwable $e) {
-            Log::error("Error actualizando trazado en caché para ruta {$ruta->id}: " . $e->getMessage());
+            $msg = $e->getMessage();
+            Log::error("Error actualizando trazado en caché para ruta {$ruta->id}: " . $msg);
 
             if ($cache) {
                 return [
                     'cache' => $cache,
                     'status' => 'FALLO_GOOGLE_USANDO_CACHE_PREVIA',
-                    'mensaje' => 'Error al contactar Google API. Se mantiene la última versión disponible en caché.',
+                    'mensaje' => "Error actualizando ruta: {$msg}. Se mantiene la última versión disponible en caché.",
                 ];
             }
 
             return [
                 'cache' => null,
                 'status' => 'ERROR_API',
-                'mensaje' => 'Error al consultar Google API: ' . $e->getMessage(),
+                'mensaje' => 'Error al consultar Google API: ' . $msg,
             ];
         }
     }
