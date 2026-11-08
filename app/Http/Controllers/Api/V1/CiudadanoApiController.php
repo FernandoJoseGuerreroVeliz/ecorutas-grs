@@ -79,16 +79,13 @@ class CiudadanoApiController extends Controller
             }
         }
 
-        // Si no se detecto por perimetro PostGIS, tomar la primera zona activa o la mas cercana
-        if (!$zonaDetectada) {
-            $zonaDetectada = Zona::where('estado', 'Activa')->first();
-        }
-
+        // Si la coordenada no cae dentro de ningún perímetro municipal (ej. Tumán u otro distrito)
         if (!$zonaDetectada) {
             return response()->json([
                 'success' => false,
-                'message' => 'No se encontraron zonas activas registradas.',
-            ], 404);
+                'fuera_de_cobertura' => true,
+                'message' => 'Tu ubicación se encuentra fuera de la cobertura de recojo municipal.',
+            ], 200);
         }
 
         $zonaConGeo = Zona::conGeoJson()

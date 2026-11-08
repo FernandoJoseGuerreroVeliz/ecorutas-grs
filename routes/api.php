@@ -27,6 +27,31 @@ Route::prefix('v1')->group(function () {
         Route::get('/camiones-activos/{programacionDetalleId}', [CiudadanoApiController::class, 'camionDetalle']);
     });
 
+    // 3. Trazado optimizado en caché de Google Routes API (20 días de vigencia)
+    Route::get('/rutas/{ruta}/trazado', function (\App\Models\Ruta $ruta, \App\Services\GoogleRoutesService $service) {
+        $resultado = $service->obtenerOActualizarCache($ruta);
+
+        if ($resultado['cache']) {
+            return response()->json([
+                'success' => true,
+                'ruta_id' => $ruta->id,
+                'codigo' => $ruta->codigo,
+                'nombre' => $ruta->nombre,
+                'polyline' => $resultado['cache']->trazado_polyline,
+                'distancia_m' => $resultado['cache']->distancia_total_m,
+                'duracion_s' => $resultado['cache']->duracion_estimada_s,
+                'puntos' => $resultado['cache']->puntos_ordenados,
+                'expira_en' => $resultado['cache']->expira_en?->toIso8601String(),
+                'estado_cache' => $resultado['status'],
+            ]);
+        }
+
+        return response()->json([
+            'success' => false,
+            'message' => $resultado['mensaje'],
+        ], 422);
+    });
+
     // Rutas protegidas por Sanctum
     Route::middleware('auth:sanctum')->group(function () {
         // Sesión y Perfil
