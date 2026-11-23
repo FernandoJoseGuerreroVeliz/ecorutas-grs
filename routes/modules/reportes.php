@@ -16,7 +16,9 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('reportes')->name('reportes.')->group(function () {
     // Comentarios y Solicitudes de Ciudadanos
     Route::get('/ciudadanos', [ReporteController::class, 'ciudadanos'])->name('ciudadanos');
+    Route::patch('/ciudadanos/{publicacion}/estado', [ReporteController::class, 'actualizarEstadoComentario'])->name('ciudadanos.estado');
 
     // Reportes de Incidencias de Trabajadores en Ruta
     Route::get('/trabajadores', [ReporteController::class, 'trabajadores'])->name('trabajadores');
+    Route::patch('/trabajadores/{incidencia}/estado', [ReporteController::class, 'actualizarEstadoIncidencia'])->name('trabajadores.estado');
 });

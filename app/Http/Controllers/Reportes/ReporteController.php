@@ -3,7 +3,11 @@
 namespace App\Http\Controllers\Reportes;
 
 use App\Http\Controllers\Controller;
+use App\Models\ComunidadPublicacion;
+use App\Models\IncidenciaRuta;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 /**
@@ -12,13 +16,8 @@ use Illuminate\Http\Request;
  * ============================================================================
  *
  * Responsabilidad:
- * - Recopilación y atención de solicitudes e incidencias ciudadanas.
- * - Registro de novedades reportadas por los operarios en ruta.
- *
- * Dónde trabajar / Qué modificar:
- * - Métodos ciudadanos() y trabajadores() para procesar denuncias o alertas.
- * - Vistas asociadas en: resources/views/reportes/
- * - Rutas asociadas en: routes/modules/reportes.php
+ * - Recopilación y atención de solicitudes e incidencias ciudadanas (Comunidad).
+ * - Registro y visualización de novedades operativas de los trabajadores en ruta.
  */
 class ReporteController extends Controller
 {
@@ -29,49 +28,81 @@ class ReporteController extends Controller
      */
     public function ciudadanos(Request $request): View
     {
-        // TODO: Inyectar modelo ComentarioCiudadano::latest()->paginate(15)
-        $comentarios = [
-            [
-                'id' => 1,
-                'ciudadano' => 'María Del Carmen Vargas',
-                'direccion' => 'Av. Balta 450 - Chiclayo Centro',
-                'tipo' => 'Solicitud de Limpieza',
-                'estado' => 'Pendiente',
-                'fecha' => '05 Set. 2026 - 10:30 AM',
-            ],
-            [
-                'id' => 2,
-                'ciudadano' => 'Pedro Sánchez Ruiz',
-                'direccion' => 'Calle Elías Aguirre 230',
-                'tipo' => 'Contenedor Lleno',
-                'estado' => 'Atendido',
-                'fecha' => '04 Set. 2026 - 04:15 PM',
-            ],
-        ];
+        $query = ComunidadPublicacion::with(['ciudadano', 'zona'])
+            ->orderBy('created_at', 'desc');
+
+        if ($request->filled('zona_id') && $request->zona_id !== 'Todos') {
+            $query->where('zona_id', $request->zona_id);
+        }
+
+        if ($request->filled('tipo') && $request->tipo !== 'Todos') {
+            $query->where('tipo', $request->tipo);
+        }
+
+        $comentarios = $query->paginate(20)->withQueryString();
 
         return view('reportes.ciudadanos', compact('comentarios'));
     }
 
     /**
-     * Muestra los reportes de incidentes operativos generados por trabajadores.
+     * Muestra los reportes de incidentes operativos generados por trabajadores en campo.
      * Vista: resources/views/reportes/trabajadores.blade.php
      * Ruta: GET /reportes/trabajadores (nombre: reportes.trabajadores)
      */
     public function trabajadores(Request $request): View
     {
-        // TODO: Inyectar modelo ReporteTrabajador::with(['trabajador', 'vehiculo'])
-        $reportes = [
-            [
-                'id' => 1,
-                'trabajador' => 'Juan José Pérez Ramos',
-                'vehiculo' => 'EAC-204',
-                'tipo_incidencia' => 'Vía Bloqueada por Obras',
-                'descripcion' => 'Obras de pavimentación en Calle Colón impidieron el paso normal.',
-                'estado' => 'Registrado',
-                'fecha' => '05 Set. 2026 - 08:45 AM',
-            ],
-        ];
+        $query = IncidenciaRuta::with(['personal', 'ruta', 'programacionDetalle.vehiculo'])
+            ->orderBy('created_at', 'desc');
+
+        if ($request->filled('tipo') && $request->tipo !== 'Todos') {
+            $query->where('tipo', $request->tipo);
+        }
+
+        if ($request->filled('estado') && $request->estado !== 'Todos') {
+            $query->where('estado', $request->estado);
+        }
+
+        $reportes = $query->paginate(20)->withQueryString();
 
         return view('reportes.trabajadores', compact('reportes'));
+    }
+
+    /**
+     * Permite cambiar el estado de una incidencia desde el panel web (ej. En Revisión, Atendida, Descartada).
+     */
+    public function actualizarEstadoIncidencia(Request $request, IncidenciaRuta $incidencia): JsonResponse|RedirectResponse
+    {
+        $validated = $request->validate([
+            'estado' => 'required|string|in:en_revision,atendida,descartada',
+        ]);
+
+        $incidencia->update([
+            'estado' => $validated['estado'],
+            'resuelta' => $validated['estado'] === 'atendida',
+        ]);
+
+        if ($request->wantsJson()) {
+            return response()->json(['success' => true, 'estado' => $incidencia->estado]);
+        }
+
+        return back()->with('success', 'Estado de la incidencia actualizado correctamente.');
+    }
+
+    /**
+     * Permite cambiar el estado de un reporte/comentario ciudadano desde el panel web.
+     */
+    public function actualizarEstadoComentario(Request $request, ComunidadPublicacion $publicacion): JsonResponse|RedirectResponse
+    {
+        $validated = $request->validate([
+            'estado' => 'required|string|in:activo,atendido,archivado',
+        ]);
+
+        $publicacion->update(['estado' => $validated['estado']]);
+
+        if ($request->wantsJson()) {
+            return response()->json(['success' => true, 'estado' => $publicacion->estado]);
+        }
+
+        return back()->with('success', 'Estado del reporte vecinal actualizado correctamente.');
     }
 }
