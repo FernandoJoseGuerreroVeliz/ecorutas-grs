@@ -22,6 +22,8 @@ class Ciudadano extends Authenticatable
         'telefono',
         'password',
         'direccion',
+        'latitud',
+        'longitud',
         'zona_id',
         'estado',
     ];
@@ -32,6 +34,8 @@ class Ciudadano extends Authenticatable
 
     protected $casts = [
         'password' => 'hashed',
+        'latitud' => 'float',
+        'longitud' => 'float',
     ];
 
     protected $appends = [
