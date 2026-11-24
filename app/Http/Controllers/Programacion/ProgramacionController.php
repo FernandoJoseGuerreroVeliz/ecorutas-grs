@@ -298,6 +298,9 @@ class ProgramacionController extends Controller
             })
             ->orderColumn('fecha', fn ($query, $order) => $query->orderBy('fecha', $order))
             ->addColumn('estado_badge', function (ProgramacionDetalle $d) {
+                if ($d->estado === 'En Curso') {
+                    return '<span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 6px; font-size: 0.76rem; font-weight: 800; background: #dcfce7; color: #166534; border: 1px solid #86efac;"><span style="width: 8px; height: 8px; border-radius: 50%; background: #16a34a; box-shadow: 0 0 0 2px rgba(22,163,74,0.3); display: inline-block;"></span>En Curso</span>';
+                }
                 $badges = [
                     'Programado' => 'background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;',
                     'Reprogramado' => 'background: #fffbeb; color: #b45309; border: 1px solid #fde68a;',
@@ -332,19 +335,90 @@ class ProgramacionController extends Controller
             })
             ->addColumn('acciones', function (ProgramacionDetalle $d) {
                 $verBtn = '<button type="button" class="btn-action-view btn-ver-detalle-dia" data-id="'.$d->id.'" title="Ver detalles del grupo e historial"><i class="fa-solid fa-eye"></i></button>';
+                $recorridoBtn = '<button type="button" class="btn-action-view btn-ver-recorrido-dia" data-id="'.$d->id.'" data-estado="'.$d->estado.'" title="Ver Recorrido en Mapa" style="background: #e0f2fe; color: #0284c7; border: 1px solid #bae6fd;"><i class="fa-solid fa-map-location-dot"></i></button>';
 
                 if (in_array($d->estado, ['Finalizado', 'Cancelado'], true)) {
-                    return '<div style="display: flex; gap: 0.35rem; justify-content: center; align-items: center;">'.$verBtn.'</div>';
+                    return '<div style="display: flex; gap: 0.35rem; justify-content: center; align-items: center;">'.$verBtn.$recorridoBtn.'</div>';
                 }
 
                 $editBtn = '<button type="button" class="btn-action-edit btn-modificar-dia" data-id="'.$d->id.'" title="Modificar programación de este día"><i class="fa-solid fa-pen-to-square"></i></button>';
                 $finalizarBtn = '<button type="button" class="btn-vac-approve btn-finalizar-dia-btn" data-id="'.$d->id.'" data-fecha="'.$d->fecha->format('d/m/Y').'" title="Finalizar día"><i class="fa-solid fa-flag-checkered"></i></button>';
                 $cancelarBtn = '<button type="button" class="btn-action-delete btn-cancelar-dia-btn" data-id="'.$d->id.'" data-fecha="'.$d->fecha->format('d/m/Y').'" title="Cancelar día"><i class="fa-solid fa-ban"></i></button>';
 
-                return '<div style="display: flex; gap: 0.35rem; justify-content: center; align-items: center;">'.$verBtn.$editBtn.$finalizarBtn.$cancelarBtn.'</div>';
+                return '<div style="display: flex; gap: 0.35rem; justify-content: center; align-items: center;">'.$verBtn.$recorridoBtn.$editBtn.$finalizarBtn.$cancelarBtn.'</div>';
             })
             ->rawColumns(['checkbox', 'fecha', 'estado_badge', 'turno_badge', 'vehiculo_label', 'ayudantes_nombres', 'acciones'])
             ->make(true);
+    }
+
+    /**
+     * Devuelve los datos del recorrido GPS en vivo o histórico para el visor de mapa.
+     */
+    public function recorridoDia(ProgramacionDetalle $detalle): JsonResponse
+    {
+        $detalle->load([
+            'programacion:id,codigo,grupo_nombre',
+            'zona.rutas.cacheOptimizada',
+            'vehiculo:id,placa,modelo',
+            'conductor:id,nombres,apellidos,telefono',
+            'ayudantes:id,nombres,apellidos',
+            'recorridoUbicaciones' => fn ($q) => $q->orderBy('registrado_en', 'asc'),
+        ]);
+
+        $zona = $detalle->zona;
+        $ruta = $zona?->rutas?->first();
+        $cache = $ruta?->cacheOptimizada;
+
+        $puntosRecorridos = $detalle->recorridoUbicaciones->map(fn ($pt) => [
+            'lat' => (float) $pt->lat,
+            'lng' => (float) $pt->lng,
+            'velocidad_kmh' => (float) $pt->velocidad_kmh,
+            'rumbo' => (float) $pt->rumbo,
+            'hora' => $pt->registrado_en ? Carbon::parse($pt->registrado_en)->format('h:i:s A') : null,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'detalle' => [
+                'id' => $detalle->id,
+                'fecha' => $detalle->fecha->format('d/m/Y'),
+                'turno' => $detalle->turno,
+                'estado' => $detalle->estado,
+                'es_en_curso' => $detalle->estado === 'En Curso',
+                'es_finalizado' => $detalle->estado === 'Finalizado',
+                'hora_inicio' => $detalle->hora_inicio_recorrido ? Carbon::parse($detalle->hora_inicio_recorrido)->format('h:i A') : '—',
+                'hora_fin' => $detalle->hora_fin_recorrido ? Carbon::parse($detalle->hora_fin_recorrido)->format('h:i A') : '—',
+                'ultima_posicion' => ($detalle->ultima_lat && $detalle->ultima_lng) ? [
+                    'lat' => (float) $detalle->ultima_lat,
+                    'lng' => (float) $detalle->ultima_lng,
+                    'velocidad_kmh' => (float) ($detalle->velocidad_kmh ?? 0),
+                    'rumbo' => (float) ($detalle->rumbo ?? 0),
+                    'actualizado_en' => $detalle->ubicacion_actualizada_en ? Carbon::parse($detalle->ubicacion_actualizada_en)->diffForHumans() : 'Sin transmisión',
+                ] : null,
+                'vehiculo' => $detalle->vehiculo ? [
+                    'placa' => $detalle->vehiculo->placa,
+                    'modelo' => $detalle->vehiculo->modelo,
+                ] : null,
+                'conductor' => $detalle->conductor ? [
+                    'nombre' => $detalle->conductor->nombre_completo,
+                    'telefono' => $detalle->conductor->telefono,
+                ] : null,
+                'zona' => $zona ? [
+                    'id' => $zona->id,
+                    'nombre' => $zona->nombre,
+                ] : null,
+                'ruta_planificada' => $ruta ? [
+                    'codigo' => $ruta->codigo,
+                    'nombre' => $ruta->nombre,
+                    'polyline' => $cache?->trazado_polyline,
+                    'distancia_m' => $cache?->distancia_total_m,
+                    'duracion_s' => $cache?->duracion_estimada_s,
+                    'puntos' => $cache?->puntos_ordenados,
+                ] : null,
+                'trazado_real' => $puntosRecorridos,
+                'total_puntos_recorridos' => $puntosRecorridos->count(),
+            ],
+        ]);
     }
 
     public function exportExcelDias(Request $request): StreamedResponse

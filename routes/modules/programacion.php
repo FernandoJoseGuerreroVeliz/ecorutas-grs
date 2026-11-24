@@ -37,6 +37,7 @@ Route::prefix('programacion')->name('programacion.')->group(function () {
     Route::post('/dias/{detalle}/validar-cambio', [ProgramacionController::class, 'validarCambioDia'])->name('dias.validar-cambio');
     Route::post('/dias/{detalle}/guardar-cambios', [ProgramacionController::class, 'guardarCambiosDia'])->name('dias.guardar-cambios');
     Route::patch('/dias/{detalle}/estado', [ProgramacionController::class, 'cambiarEstadoDia'])->name('dias.estado');
+    Route::get('/dias/{detalle}/recorrido', [ProgramacionController::class, 'recorridoDia'])->name('dias.recorrido');
 
     // Turnos Operativos (CRUD completo)
     Route::get('/turnos', [TurnoController::class, 'index'])->name('turnos');
