@@ -19,7 +19,7 @@ class CiudadanoApiController extends Controller
         $zonas = Zona::where('estado', 'Activa')
             ->conGeoJson()
             ->with(['rutas' => function ($q) {
-                $q->where('estado', 'Activa')->with(['puntos' => function ($qp) {
+                $q->where('estado', 'Activa')->with(['cacheOptimizada', 'puntos' => function ($qp) {
                     $qp->conCoordenadas()->orderBy('orden');
                 }]);
             }])
@@ -36,8 +36,9 @@ class CiudadanoApiController extends Controller
                         'id' => $r->id,
                         'nombre' => $r->nombre,
                         'codigo' => $r->codigo ?? '',
-                        'distancia_m' => $r->distancia_m,
-                        'duracion_s' => $r->duracion_s,
+                        'distancia_m' => $r->cacheOptimizada?->distancia_total_m ?? $r->distancia_m,
+                        'duracion_s' => $r->cacheOptimizada?->duracion_estimada_s ?? $r->duracion_s,
+                        'polyline' => $r->cacheOptimizada?->trazado_polyline,
                         'puntos' => $r->puntos->map(fn ($p) => [
                             'id' => $p->id,
                             'orden' => $p->orden,
@@ -90,7 +91,7 @@ class CiudadanoApiController extends Controller
 
         $zonaConGeo = Zona::conGeoJson()
             ->with(['rutas' => function ($q) {
-                $q->where('estado', 'Activa')->with(['puntos' => function ($qp) {
+                $q->where('estado', 'Activa')->with(['cacheOptimizada', 'puntos' => function ($qp) {
                     $qp->conCoordenadas()->orderBy('orden');
                 }]);
             }])
@@ -114,8 +115,9 @@ class CiudadanoApiController extends Controller
                     'id' => $r->id,
                     'nombre' => $r->nombre,
                     'codigo' => $r->codigo ?? '',
-                    'distancia_m' => $r->distancia_m,
-                    'duracion_s' => $r->duracion_s,
+                    'distancia_m' => $r->cacheOptimizada?->distancia_total_m ?? $r->distancia_m,
+                    'duracion_s' => $r->cacheOptimizada?->duracion_estimada_s ?? $r->duracion_s,
+                    'polyline' => $r->cacheOptimizada?->trazado_polyline,
                     'puntos' => $r->puntos->map(fn ($p) => [
                         'id' => $p->id,
                         'orden' => $p->orden,
@@ -218,7 +220,7 @@ class CiudadanoApiController extends Controller
     {
         $zona = Zona::conGeoJson()
             ->with(['rutas' => function ($q) {
-                $q->where('estado', 'Activa')->with(['puntos' => function ($qp) {
+                $q->where('estado', 'Activa')->with(['cacheOptimizada', 'puntos' => function ($qp) {
                     $qp->conCoordenadas()->orderBy('orden');
                 }]);
             }])
@@ -271,11 +273,16 @@ class CiudadanoApiController extends Controller
                 'rutas' => $zona->rutas->map(fn ($r) => [
                     'id' => $r->id,
                     'nombre' => $r->nombre,
+                    'codigo' => $r->codigo ?? '',
+                    'distancia_m' => $r->cacheOptimizada?->distancia_total_m ?? $r->distancia_m,
+                    'duracion_s' => $r->cacheOptimizada?->duracion_estimada_s ?? $r->duracion_s,
+                    'polyline' => $r->cacheOptimizada?->trazado_polyline,
                     'puntos' => $r->puntos->map(fn ($p) => [
                         'lat' => (float) $p->lat,
                         'lng' => (float) $p->lng,
                         'orden' => $p->orden,
                         'tipo' => $p->tipo,
+                        'direccion' => $p->direccion ?? '',
                     ]),
                 ]),
                 'servicio_hoy' => $detalleHoy ? [
@@ -293,19 +300,29 @@ class CiudadanoApiController extends Controller
 
     public function camionesActivos(Request $request): JsonResponse
     {
-        $hoy = Carbon::today()->format('Y-m-d');
-
-        $query = ProgramacionDetalle::whereDate('fecha', $hoy)
-            ->where('estado', 'En Curso')
-            ->whereNotNull('ultima_lat')
-            ->whereNotNull('ultima_lng')
-            ->with(['vehiculo', 'zona', 'conductor']);
+        // Consultar cualquier camión cuyo recorrido esté "En Curso" en vivo
+        $query = ProgramacionDetalle::where('estado', 'En Curso')
+            ->with(['vehiculo', 'zona.rutas.puntos', 'conductor']);
 
         if ($request->filled('zona_id')) {
             $query->where('zona_id', $request->zona_id);
         }
 
         $camiones = $query->get()->map(function ($d) {
+            $lat = $d->ultima_lat;
+            $lng = $d->ultima_lng;
+
+            // Si aún no ha transmitido coordenadas GPS, usar el punto de inicio de la ruta
+            if (!$lat || !$lng) {
+                $primerPunto = $d->zona?->rutas?->first()?->puntos?->sortBy('orden')->first();
+                $lat = $primerPunto?->lat;
+                $lng = $primerPunto?->lng;
+            }
+
+            if (!$lat || !$lng) {
+                return null;
+            }
+
             return [
                 'programacion_detalle_id' => $d->id,
                 'turno' => $d->turno,
@@ -315,14 +332,14 @@ class CiudadanoApiController extends Controller
                 'zona_id' => $d->zona_id,
                 'zona_nombre' => $d->zona->nombre ?? '',
                 'conductor_nombre' => $d->conductor ? $d->conductor->nombre_completo : '',
-                'lat' => (float) $d->ultima_lat,
-                'lng' => (float) $d->ultima_lng,
-                'velocidad_kmh' => (float) $d->velocidad_kmh,
-                'rumbo' => (float) $d->rumbo,
-                'ubicacion_actualizada_en' => $d->ubicacion_actualizada_en ? $d->ubicacion_actualizada_en->diffForHumans() : 'Recientemente',
+                'lat' => (float) $lat,
+                'lng' => (float) $lng,
+                'velocidad_kmh' => (float) ($d->velocidad_kmh ?? 0),
+                'rumbo' => (float) ($d->rumbo ?? 0),
+                'ubicacion_actualizada_en' => $d->ubicacion_actualizada_en ? $d->ubicacion_actualizada_en->diffForHumans() : 'En inicio de ruta',
                 'hora_inicio_recorrido' => $d->hora_inicio_recorrido ? $d->hora_inicio_recorrido->format('h:i A') : null,
             ];
-        });
+        })->filter()->values();
 
         return response()->json([
             'success' => true,
@@ -343,7 +360,7 @@ class CiudadanoApiController extends Controller
         if ($detalle->zona_id) {
             $zonaConGeo = Zona::conGeoJson()
                 ->with(['rutas' => function ($q) {
-                    $q->where('estado', 'Activa')->with(['puntos' => function ($qp) {
+                    $q->where('estado', 'Activa')->with(['cacheOptimizada', 'puntos' => function ($qp) {
                         $qp->conCoordenadas()->orderBy('orden');
                     }]);
                 }])
@@ -371,11 +388,16 @@ class CiudadanoApiController extends Controller
                     'rutas' => $zonaConGeo->rutas->map(fn ($r) => [
                         'id' => $r->id,
                         'nombre' => $r->nombre,
+                        'codigo' => $r->codigo ?? '',
+                        'distancia_m' => $r->cacheOptimizada?->distancia_total_m ?? $r->distancia_m,
+                        'duracion_s' => $r->cacheOptimizada?->duracion_estimada_s ?? $r->duracion_s,
+                        'polyline' => $r->cacheOptimizada?->trazado_polyline,
                         'puntos' => $r->puntos->map(fn ($p) => [
                             'lat' => (float) $p->lat,
                             'lng' => (float) $p->lng,
                             'orden' => $p->orden,
                             'tipo' => $p->tipo,
+                            'direccion' => $p->direccion ?? '',
                         ]),
                     ]),
                 ] : null,

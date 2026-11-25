@@ -102,7 +102,7 @@ class TrabajadorTurnoApiController extends Controller
         if ($detalle->zona_id) {
             $zona = Zona::conGeoJson()
                 ->with(['rutas' => function ($q) {
-                    $q->where('estado', 'Activa')->with(['puntos' => function ($qp) {
+                    $q->where('estado', 'Activa')->with(['cacheOptimizada', 'puntos' => function ($qp) {
                         $qp->conCoordenadas()->orderBy('orden');
                     }]);
                 }])
@@ -167,8 +167,9 @@ class TrabajadorTurnoApiController extends Controller
                     'id' => $r->id,
                     'nombre' => $r->nombre,
                     'codigo' => $r->codigo ?? '',
-                    'distancia_m' => $r->distancia_m,
-                    'duracion_s' => $r->duracion_s,
+                    'distancia_m' => $r->cacheOptimizada?->distancia_total_m ?? $r->distancia_m,
+                    'duracion_s' => $r->cacheOptimizada?->duracion_estimada_s ?? $r->duracion_s,
+                    'polyline' => $r->cacheOptimizada?->trazado_polyline,
                     'puntos' => $r->puntos->map(fn ($pt) => [
                         'id' => $pt->id,
                         'orden' => $pt->orden,
@@ -230,7 +231,19 @@ class TrabajadorTurnoApiController extends Controller
                     ]
                 );
             }
-            $detalle->update(['estado' => 'En Curso', 'hora_inicio_recorrido' => $ahora]);
+
+            // Inicializar coordenadas en vivo: si el request envía GPS o primer punto de la ruta
+            $primerPunto = $detalle->zona?->rutas?->first()?->puntos()?->conCoordenadas()->orderBy('orden')->first();
+            $initLat = $request->input('lat', $primerPunto?->lat);
+            $initLng = $request->input('lng', $primerPunto?->lng);
+
+            $detalle->update([
+                'estado' => 'En Curso',
+                'hora_inicio_recorrido' => $ahora,
+                'ultima_lat' => $initLat ?? $detalle->ultima_lat,
+                'ultima_lng' => $initLng ?? $detalle->ultima_lng,
+                'ubicacion_actualizada_en' => $ahora,
+            ]);
 
             $faltantes = array_values(array_filter($equipo, fn (array $m): bool => ! $m['presente']));
             $msg = empty($faltantes)
@@ -241,9 +254,12 @@ class TrabajadorTurnoApiController extends Controller
                 'success' => true,
                 'message' => $msg,
                 'estado' => 'En Curso',
+                'programacion_detalle_id' => $detalle->id,
                 'es_conductor' => true,
                 'hora_inicio' => $ahora->format('h:i A'),
                 'integrantes_faltantes' => $faltantes,
+                'lat' => (float) ($initLat ?? $detalle->ultima_lat ?? 0),
+                'lng' => (float) ($initLng ?? $detalle->ultima_lng ?? 0),
             ]);
         });
     }

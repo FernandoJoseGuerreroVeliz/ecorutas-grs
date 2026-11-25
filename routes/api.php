@@ -40,7 +40,8 @@ Route::prefix('v1')->group(function () {
 
     // 4. Trazado optimizado en caché de Google Routes API (20 días de vigencia)
     Route::get('/rutas/{ruta}/trazado', function (\App\Models\Ruta $ruta, \App\Services\GoogleRoutesService $service) {
-        $resultado = $service->obtenerOActualizarCache($ruta);
+        $forzar = request()->boolean('forzar') || request()->boolean('regenerar');
+        $resultado = $service->obtenerOActualizarCache($ruta, $forzar);
 
         if ($resultado['cache']) {
             return response()->json([

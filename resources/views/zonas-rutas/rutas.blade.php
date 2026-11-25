@@ -1354,6 +1354,22 @@
         else { mapa.setCenter(CENTRO); mapa.setZoom(ZOOM); }
     }
 
+    function decodificarPolyline(str) {
+        let index = 0, lat = 0, lng = 0, coordinates = [], shift = 0, result = 0, byte = null, latitude_change, longitude_change;
+        if (!str || typeof str !== 'string') return [];
+        while (index < str.length) {
+            byte = null; shift = 0; result = 0;
+            do { byte = str.charCodeAt(index++) - 63; result |= (byte & 0x1f) << shift; shift += 5; } while (byte >= 0x20);
+            latitude_change = ((result & 1) ? ~(result >> 1) : (result >> 1));
+            shift = 0; result = 0;
+            do { byte = str.charCodeAt(index++) - 63; result |= (byte & 0x1f) << shift; shift += 5; } while (byte >= 0x20);
+            longitude_change = ((result & 1) ? ~(result >> 1) : (result >> 1));
+            lat += latitude_change; lng += longitude_change;
+            coordinates.push({ lat: lat / 1e5, lng: lng / 1e5 });
+        }
+        return coordinates;
+    }
+
     async function mostrarRuta(r) {
         quitarCapa(capaRuta);
         mensajeVista(null);
@@ -1361,7 +1377,7 @@
         if (!googleListo || !r || r.puntos.length < 2) return;
 
         const pts = r.puntos.map((p) => ({ lat: p.lat, lng: p.lng }));
-        // Primero una línea recta provisional; se reemplaza cuando Google devuelve el trazado por calles
+        // Primero una línea recta provisional; se reemplaza con el trazado por calles
         const linea = new google.maps.Polyline({ map: mapa, path: pts, zIndex: 10, clickable: false });
         estiloLinea(linea, true, '#2E3B23', 5);
         capaRuta.push(linea);
@@ -1370,6 +1386,19 @@
         const z = zonaDe(r.zona_id);
         if (z && z.perimetro) ajustarA(mapa, [z.perimetro], 40, 17);
 
+        // 1. Si la ruta ya tiene trazado guardado en la base de datos (vigente por 20 días)
+        if (r.polyline) {
+            const pathDecodificado = decodificarPolyline(r.polyline);
+            if (pathDecodificado && pathDecodificado.length > 0) {
+                linea.setPath(pathDecodificado);
+                estiloLinea(linea, false, '#2E3B23', 5);
+                const expiraTexto = r.expira_en ? ` · Vigente en BD hasta ${new Date(r.expira_en).toLocaleDateString()}` : ' · Guardado en BD';
+                mensajeVista(`Trazado por calles recuperado de la base de datos${expiraTexto}`, false, false);
+                return;
+            }
+        }
+
+        // 2. Solo si no está en la BD se consulta a la API
         mensajeVista('Calculando el trazado por calles...', false, true);
         const res = await calcularTrazado(pts);
         if (miToken !== tokenVista) return;
@@ -1470,11 +1499,13 @@
                             '<div><dt>Puntos</dt><dd>' + r.puntos.length + ' (' + pasos + ' de paso)</dd></div>' +
                             '<div><dt>Distancia</dt><dd>' + fmtDistancia(r.distancia_m) + '</dd></div>' +
                             '<div><dt>Duración aprox.</dt><dd>' + fmtDuracion(r.duracion_s) + '</dd></div>' +
+                            (r.expira_en ? '<div style="grid-column: 1 / -1"><dt>Trazado en BD</dt><dd style="color:#166534; font-weight:600; font-size:0.75rem;"><i class="fa-solid fa-database"></i> Vigente hasta ' + new Date(r.expira_en).toLocaleDateString() + ' (sin consumo de API)</dd></div>' : '') +
                             (r.descripcion ? '<div style="grid-column: 1 / -1"><dt>Descripción</dt><dd style="font-weight:500">' + esc(r.descripcion) + '</dd></div>' : '') +
                         '</dl>' +
-                        '<div class="zona-item-acciones">' +
+                        '<div class="zona-item-acciones" style="display:flex; flex-wrap:wrap; gap:8px;">' +
                             '<button type="button" class="btn-action-edit" data-accion="editar"><i class="fa-solid fa-pen-to-square"></i><span>Editar</span></button>' +
                             '<button type="button" class="btn-action-delete" data-accion="eliminar"><i class="fa-solid fa-trash-can"></i><span>Eliminar</span></button>' +
+                            '<button type="button" class="btn-action-renew" data-accion="renovar" style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; border-radius:8px; padding:6px 12px; font-size:0.76rem; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:5px;"><i class="fa-solid fa-arrows-rotate"></i><span>Renovar Trazado (20 días)</span></button>' +
                         '</div>' +
                     '</div>';
             }
@@ -1517,10 +1548,43 @@
         const accion = e.target.closest('[data-accion]')?.getAttribute('data-accion');
         if (accion === 'editar') { abrirModalRuta(ruta, null); return; }
         if (accion === 'eliminar') { eliminarRuta(ruta); return; }
+        if (accion === 'renovar') { renovarTrazado(ruta); return; }
         if (accion === 'seleccionar') {
             if (mismo(rutaSelId, ruta.id)) deseleccionarRuta(); else seleccionarRuta(ruta.id);
         }
     });
+
+    async function renovarTrazado(ruta) {
+        mensajeVista('Renovando trazado por calles y almacenando en BD por 20 días...', false, true);
+        try {
+            const resp = await fetch(`/zonas-rutas/rutas/${ruta.id}/regenerar-cache`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': csrf(),
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json'
+                }
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (resp.ok && data.success && data.data) {
+                aplicarRutaGuardada(data.data);
+                seleccionarRuta(data.data.id);
+                Swal.fire({
+                    icon: 'success',
+                    title: '¡Trazado Renovado!',
+                    text: data.message || 'El trazado por calles se ha almacenado en la base de datos por 20 días.',
+                    timer: 2500,
+                    showConfirmButton: false
+                });
+            } else {
+                mensajeVista(null);
+                Swal.fire({ icon: 'warning', title: 'Atención', text: data.message || 'No se pudo renovar el trazado.' });
+            }
+        } catch (err) {
+            mensajeVista(null);
+            Swal.fire('Error', 'No se pudo conectar con el servidor para renovar la ruta.', 'error');
+        }
+    }
 
     // ======================================================================
     // Guardar / eliminar
