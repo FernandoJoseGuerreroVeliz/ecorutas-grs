@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Asistencia;
 use App\Models\Contrato;
 use App\Models\Personal;
+use App\Models\ProgramacionDetalleTurnoPersonal;
 use App\Services\AsistenciaCicloService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -112,6 +113,19 @@ class TrabajadorAsistenciaApiController extends Controller
             'estado' => 'Presente',
             'notas' => 'Marcación registrada desde app móvil',
         ]);
+
+        if ($tipoARegistrar === 'Entrada') {
+            ProgramacionDetalleTurnoPersonal::where('personal_id', $personal->id)
+                ->where('estado', 'Pendiente')
+                ->whereHas('detalle', function ($q) {
+                    $q->where('estado', 'En Curso')
+                        ->whereDate('fecha', today());
+                })
+                ->update([
+                    'estado' => 'En Curso',
+                    'hora_inicio' => $ahora,
+                ]);
+        }
 
         $nuevoSiguienteTipo = ($tipoARegistrar === 'Entrada') ? 'Salida' : 'Entrada';
 

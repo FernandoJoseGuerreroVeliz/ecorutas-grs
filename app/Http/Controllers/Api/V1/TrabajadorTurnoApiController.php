@@ -132,6 +132,7 @@ class TrabajadorTurnoApiController extends Controller
             'motivos_bloqueo' => $motivos,
             'equipo' => $equipo,
             'integrantes_faltantes' => $faltantes,
+            'cuadrilla_completa' => empty($faltantes),
             'vehiculo' => $detalle->vehiculo ? [
                 'id' => $detalle->vehiculo->id,
                 'placa' => $detalle->vehiculo->placa,
@@ -144,11 +145,19 @@ class TrabajadorTurnoApiController extends Controller
                 'dni' => $detalle->conductor->dni,
                 'es_el_usuario' => $esConductor,
             ] : null,
-            'ayudantes' => $detalle->ayudantes->map(fn ($p) => [
-                'id' => $p->id,
-                'nombre' => $p->nombre_completo,
-                'dni' => $p->dni,
-            ]),
+            'ayudantes' => $detalle->ayudantes->map(function ($p) use ($equipo) {
+                $miembroEquipo = collect($equipo)->firstWhere('id', $p->id);
+
+                return [
+                    'id' => $p->id,
+                    'nombre' => $p->nombre_completo,
+                    'dni' => $p->dni,
+                    'rol' => 'Ayudante',
+                    'asistencia_marcada' => (bool) ($miembroEquipo['presente'] ?? false),
+                    'asistencia_hora' => $miembroEquipo['hora_marcacion'] ?? null,
+                    'asistencia_motivo' => $miembroEquipo['motivo'] ?? null,
+                ];
+            }),
             'zona' => $zona ? [
                 'id' => $zona->id,
                 'nombre' => $zona->nombre,
@@ -213,17 +222,28 @@ class TrabajadorTurnoApiController extends Controller
             foreach ($equipo as $miembro) {
                 ProgramacionDetalleTurnoPersonal::updateOrCreate(
                     ['programacion_detalle_id' => $detalle->id, 'personal_id' => $miembro['id']],
-                    ['rol_en_turno' => $miembro['rol'], 'estado' => 'En Curso', 'hora_inicio' => $ahora, 'hora_fin' => null]
+                    [
+                        'rol_en_turno' => $miembro['rol'],
+                        'estado' => $miembro['presente'] ? 'En Curso' : 'Pendiente',
+                        'hora_inicio' => $miembro['presente'] ? $ahora : null,
+                        'hora_fin' => null,
+                    ]
                 );
             }
             $detalle->update(['estado' => 'En Curso', 'hora_inicio_recorrido' => $ahora]);
 
+            $faltantes = array_values(array_filter($equipo, fn (array $m): bool => ! $m['presente']));
+            $msg = empty($faltantes)
+                ? 'Programación iniciada con todo el equipo presente.'
+                : 'Programación iniciada por el conductor. Los ayudantes pendientes se incorporarán al marcar asistencia.';
+
             return response()->json([
                 'success' => true,
-                'message' => 'Programación iniciada con todo el equipo presente.',
+                'message' => $msg,
                 'estado' => 'En Curso',
                 'es_conductor' => true,
                 'hora_inicio' => $ahora->format('h:i A'),
+                'integrantes_faltantes' => $faltantes,
             ]);
         });
     }

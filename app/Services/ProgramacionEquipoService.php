@@ -86,7 +86,7 @@ class ProgramacionEquipoService
     /** @param list<array<string, mixed>> $equipo
      * @return list<string>
      */
-    public function motivosBloqueo(ProgramacionDetalle $detalle, Personal $personal, array $equipo): array
+    public function motivosBloqueo(ProgramacionDetalle $detalle, Personal $personal, array $equipo, bool $requiereTodaCuadrilla = false): array
     {
         $motivos = [];
         if ((int) $detalle->conductor_id !== (int) $personal->id) {
@@ -98,7 +98,11 @@ class ProgramacionEquipoService
         if (! in_array($detalle->estado, ['Programado', 'Reprogramado'], true)) {
             $motivos[] = 'La programación está '.$detalle->estado.' y no puede iniciarse.';
         }
-        if (collect($equipo)->contains('presente', false)) {
+        $conductor = collect($equipo)->firstWhere('id', (int) $detalle->conductor_id);
+        if (! ($conductor['presente'] ?? false)) {
+            $motivos[] = 'El conductor debe registrar su asistencia de Entrada antes de iniciar el recorrido.';
+        }
+        if ($requiereTodaCuadrilla && collect($equipo)->contains('presente', false)) {
             $motivos[] = 'El equipo asignado no está completo. Todos deben tener una Entrada vigente en este turno.';
         }
 
