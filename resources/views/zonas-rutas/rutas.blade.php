@@ -1110,22 +1110,46 @@
         };
     }
 
+    async function consultarTramoOSRM(pts) {
+        const coords = pts.map(p => `${p.lng},${p.lat}`).join(';');
+        const url = `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson`;
+        const resp = await fetch(url);
+        if (!resp.ok) throw new Error('OSRM HTTP error');
+        const data = await resp.json();
+        if (!data.routes || !data.routes.length) throw new Error('OSRM sin ruta');
+        const r = data.routes[0];
+        return {
+            path: r.geometry.coordinates.map(c => ({ lat: c[1], lng: c[0] })),
+            distancia: Math.round(r.distance || 0),
+            duracion: Math.round(r.duration || 0)
+        };
+    }
+
     function pedirTramo(pts) {
         const clave = claveTramo(pts);
         if (cacheTramos.has(clave)) return cacheTramos.get(clave);
 
         const promesa = (async () => {
-            if (!RutaGoogle) return { fallo: 'sin-api' };
-            // Primero con puntos de paso ("via"); si Google no encuentra camino, se reintenta tratándolos como paradas.
-            const intentos = pts.length > 2 ? [false, true] : [false];
-            for (const comoParadas of intentos) {
-                if (consultas >= CONSULTAS_MAX) return { fallo: 'limite' };
-                try {
-                    return await consultarTramo(pts, comoParadas);
-                } catch (err) {
-                    console.warn('Ruta: no se pudo calcular un tramo', err);
+            if (RutaGoogle) {
+                // Primero con puntos de paso ("via"); si Google no encuentra camino, se reintenta tratándolos como paradas.
+                const intentos = pts.length > 2 ? [false, true] : [false];
+                for (const comoParadas of intentos) {
+                    if (consultas >= CONSULTAS_MAX) break;
+                    try {
+                        return await consultarTramo(pts, comoParadas);
+                    } catch (err) {
+                        console.warn('Ruta: no se pudo calcular un tramo con Google', err);
+                    }
                 }
             }
+
+            // Fallback a OSRM para garantizar el trazado exacto por calles
+            try {
+                return await consultarTramoOSRM(pts);
+            } catch (errOsrm) {
+                console.warn('Ruta: OSRM tampoco pudo calcular el tramo', errOsrm);
+            }
+
             return { fallo: 'google' };
         })();
 

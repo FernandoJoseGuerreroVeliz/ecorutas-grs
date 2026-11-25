@@ -429,7 +429,7 @@ class ProgramacionController extends Controller
             'vehiculo:id,placa,modelo',
             'conductor:id,nombres,apellidos,dni',
             'ayudantes:id,nombres,apellidos,dni',
-            'cambios.motivo',
+            'cambios',
         ]);
 
         if ($request->filled('ids')) {
@@ -543,7 +543,7 @@ class ProgramacionController extends Controller
                 $cambiosText = '';
                 if ($d->cambios && $d->cambios->isNotEmpty()) {
                     $primer = $d->cambios->first();
-                    $motivo = $primer->motivo->nombre ?? $primer->motivo_nombre ?? '';
+                    $motivo = is_string($primer->motivo) ? $primer->motivo : ($primer->motivo->nombre ?? ($primer->motivo_nombre ?? ''));
                     $cambiosText = 'Reprogramado'.($motivo ? ": {$motivo}" : '').($primer->observacion ? " ({$primer->observacion})" : '');
                 } elseif ($d->observaciones) {
                     $cambiosText = $d->observaciones;
@@ -622,7 +622,7 @@ class ProgramacionController extends Controller
                 $cambiosText = '';
                 if ($d->cambios && $d->cambios->isNotEmpty()) {
                     $primer = $d->cambios->first();
-                    $motivo = $primer->motivo->nombre ?? $primer->motivo_nombre ?? '';
+                    $motivo = is_string($primer->motivo) ? $primer->motivo : ($primer->motivo->nombre ?? ($primer->motivo_nombre ?? ''));
                     $cambiosText = 'Reprogramado'.($motivo ? ": {$motivo}" : '').($primer->observacion ? " ({$primer->observacion})" : '');
                 } elseif ($d->observaciones) {
                     $cambiosText = $d->observaciones;
@@ -652,6 +652,79 @@ class ProgramacionController extends Controller
             'Content-Type' => 'text/csv; charset=UTF-8',
             'Cache-Control' => 'max-age=0',
         ]);
+    }
+
+    public function imprimirDias(Request $request): View
+    {
+        $query = ProgramacionDetalle::with([
+            'programacion:id,codigo,grupo_nombre',
+            'zona:id,nombre,codigo',
+            'vehiculo:id,placa,modelo',
+            'conductor:id,nombres,apellidos,dni',
+            'ayudantes:id,nombres,apellidos,dni',
+            'cambios',
+        ]);
+
+        $filtrosAplicados = [];
+
+        if ($request->filled('ids')) {
+            $ids = array_filter(array_map('intval', explode(',', (string) $request->ids)));
+            if (!empty($ids)) {
+                $query->whereIn('id', $ids);
+                $filtrosAplicados[] = 'Registros seleccionados: ' . count($ids);
+            }
+        } else {
+            if ($request->filled('estado') && $request->estado !== 'Todos') {
+                $query->where('estado', $request->estado);
+                $filtrosAplicados[] = 'Estado: ' . $request->estado;
+            }
+
+            if ($request->filled('turno') && $request->turno !== 'Todos') {
+                $query->where('turno', $request->turno);
+                $filtrosAplicados[] = 'Turno: ' . $request->turno;
+            }
+
+            if ($request->filled('zona_id') && $request->zona_id !== 'Todas') {
+                $query->where('zona_id', (int) $request->zona_id);
+                $zonaNombre = Zona::find((int) $request->zona_id)?->nombre ?? $request->zona_id;
+                $filtrosAplicados[] = 'Zona: ' . $zonaNombre;
+            }
+
+            if ($request->filled('fecha_desde')) {
+                $query->whereDate('fecha', '>=', $request->fecha_desde);
+                $filtrosAplicados[] = 'Desde: ' . Carbon::parse($request->fecha_desde)->format('d/m/Y');
+            }
+
+            if ($request->filled('fecha_hasta')) {
+                $query->whereDate('fecha', '<=', $request->fecha_hasta);
+                $filtrosAplicados[] = 'Hasta: ' . Carbon::parse($request->fecha_hasta)->format('d/m/Y');
+            }
+
+            if ($request->filled('programacion_id')) {
+                $query->where('programacion_id', (int) $request->programacion_id);
+            }
+
+            if ($request->filled('search')) {
+                $search = trim((string) $request->search);
+                $pattern = '%'.strtolower($search).'%';
+                $filtrosAplicados[] = 'Búsqueda: "' . $search . '"';
+                $query->where(function ($q) use ($pattern) {
+                    $q->whereRaw('LOWER(estado) LIKE ?', [$pattern])
+                        ->orWhereRaw('LOWER(turno) LIKE ?', [$pattern])
+                        ->orWhereHas('zona', fn ($zq) => $zq->whereRaw('LOWER(nombre) LIKE ?', [$pattern]))
+                        ->orWhereHas('vehiculo', fn ($vq) => $vq->whereRaw('LOWER(placa) LIKE ?', [$pattern])->orWhereRaw('LOWER(modelo) LIKE ?', [$pattern]))
+                        ->orWhereHas('conductor', fn ($cq) => $cq->whereRaw('LOWER(nombres) LIKE ?', [$pattern])->orWhereRaw('LOWER(apellidos) LIKE ?', [$pattern])->orWhereRaw('LOWER(dni) LIKE ?', [$pattern]))
+                        ->orWhereHas('ayudantes', fn ($aq) => $aq->whereRaw('LOWER(nombres) LIKE ?', [$pattern])->orWhereRaw('LOWER(apellidos) LIKE ?', [$pattern])->orWhereRaw('LOWER(dni) LIKE ?', [$pattern]))
+                        ->orWhereHas('programacion', fn ($pq) => $pq->whereRaw('LOWER(codigo) LIKE ?', [$pattern])->orWhereRaw('LOWER(grupo_nombre) LIKE ?', [$pattern]));
+                });
+            }
+        }
+
+        $dias = $query->orderBy('fecha', 'asc')->orderBy('id', 'asc')->get();
+        $diasSemana = [1 => 'Lunes', 2 => 'Martes', 3 => 'Miércoles', 4 => 'Jueves', 5 => 'Viernes', 6 => 'Sábado', 7 => 'Domingo'];
+        $mapaTurnos = Turno::mapaTurnos();
+
+        return view('programacion.imprimir', compact('dias', 'diasSemana', 'mapaTurnos', 'filtrosAplicados'));
     }
 
     public function getDetalleLote(Programacion $programacion): JsonResponse

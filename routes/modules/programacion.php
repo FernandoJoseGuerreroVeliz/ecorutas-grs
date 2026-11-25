@@ -31,6 +31,7 @@ Route::prefix('programacion')->name('programacion.')->group(function () {
     // Días programados (detalle, reprogramación y auditoría)
     Route::get('/dias/data', [ProgramacionController::class, 'datatableDias'])->name('dias.data');
     Route::get('/dias/export-excel', [ProgramacionController::class, 'exportExcelDias'])->name('dias.export-excel');
+    Route::get('/dias/imprimir', [ProgramacionController::class, 'imprimirDias'])->name('dias.imprimir');
     Route::post('/dias/masiva/validar-cambio', [ProgramacionController::class, 'validarCambioMasivoDias'])->name('dias.masiva.validar-cambio');
     Route::post('/dias/masiva/guardar-cambios', [ProgramacionController::class, 'guardarCambiosMasivoDias'])->name('dias.masiva.guardar-cambios');
     Route::get('/dias/{detalle}', [ProgramacionController::class, 'getDetalle'])->name('dias.detalle');
