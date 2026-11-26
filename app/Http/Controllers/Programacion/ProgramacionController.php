@@ -137,6 +137,8 @@ class ProgramacionController extends Controller
             'turnos' => Turno::mapaTurnos(),
             'dias' => GrupoPersonal::DIAS,
             'motivosPredefinidos' => $motivosPredefinidos,
+            'googleKey' => config('services.google_maps.key'),
+            'googleMapId' => config('services.google_maps.map_id'),
         ]);
     }
 
@@ -375,6 +377,14 @@ class ProgramacionController extends Controller
             $zona = $detalle->zona;
             $ruta = $zona?->rutas?->first();
             $cache = $ruta?->cacheOptimizada;
+            if ($ruta && (!$cache || empty($cache->trazado_polyline) || $cache->esta_expirada)) {
+                try {
+                    $res = app(\App\Services\GoogleRoutesService::class)->obtenerOActualizarCache($ruta);
+                    $cache = $res['cache'] ?? $cache;
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning("No se pudo autogenerar caché en recorridoDia para ruta {$ruta->id}: " . $e->getMessage());
+                }
+            }
 
             $ubicaciones = $detalle->ubicaciones ?? collect();
             $puntosRecorridos = $ubicaciones->map(fn ($pt) => [

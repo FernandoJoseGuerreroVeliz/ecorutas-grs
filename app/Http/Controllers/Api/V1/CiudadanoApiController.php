@@ -32,22 +32,7 @@ class CiudadanoApiController extends Controller
                     'codigo' => $z->codigo ?? '',
                     'descripcion' => $z->descripcion ?? '',
                     'perimetro_geojson' => $z->perimetro_geojson,
-                    'rutas' => $z->rutas->map(fn ($r) => [
-                        'id' => $r->id,
-                        'nombre' => $r->nombre,
-                        'codigo' => $r->codigo ?? '',
-                        'distancia_m' => $r->cacheOptimizada?->distancia_total_m ?? $r->distancia_m,
-                        'duracion_s' => $r->cacheOptimizada?->duracion_estimada_s ?? $r->duracion_s,
-                        'polyline' => $r->cacheOptimizada?->trazado_polyline,
-                        'puntos' => $r->puntos->map(fn ($p) => [
-                            'id' => $p->id,
-                            'orden' => $p->orden,
-                            'tipo' => $p->tipo,
-                            'direccion' => $p->direccion ?? '',
-                            'lat' => (float) $p->lat,
-                            'lng' => (float) $p->lng,
-                        ]),
-                    ]),
+                    'rutas' => $z->rutas->map(fn ($r) => $this->formatearRutaParaApi($r)),
                 ];
             });
 
@@ -111,22 +96,7 @@ class CiudadanoApiController extends Controller
                 'codigo' => $zonaConGeo->codigo ?? '',
                 'descripcion' => $zonaConGeo->descripcion ?? '',
                 'perimetro_geojson' => $zonaConGeo->perimetro_geojson,
-                'rutas' => $zonaConGeo->rutas->map(fn ($r) => [
-                    'id' => $r->id,
-                    'nombre' => $r->nombre,
-                    'codigo' => $r->codigo ?? '',
-                    'distancia_m' => $r->cacheOptimizada?->distancia_total_m ?? $r->distancia_m,
-                    'duracion_s' => $r->cacheOptimizada?->duracion_estimada_s ?? $r->duracion_s,
-                    'polyline' => $r->cacheOptimizada?->trazado_polyline,
-                    'puntos' => $r->puntos->map(fn ($p) => [
-                        'id' => $p->id,
-                        'orden' => $p->orden,
-                        'tipo' => $p->tipo,
-                        'direccion' => $p->direccion ?? '',
-                        'lat' => (float) $p->lat,
-                        'lng' => (float) $p->lng,
-                    ]),
-                ]),
+                'rutas' => $zonaConGeo->rutas->map(fn ($r) => $this->formatearRutaParaApi($r)),
             ],
             'servicio_hoy' => $detalleHoy ? [
                 'programacion_detalle_id' => $detalleHoy->id,
@@ -277,21 +247,7 @@ class CiudadanoApiController extends Controller
                         'color' => $t ? $t->color : '#16a34a',
                     ];
                 }, array_unique($turnosNombres)),
-                'rutas' => $zona->rutas->map(fn ($r) => [
-                    'id' => $r->id,
-                    'nombre' => $r->nombre,
-                    'codigo' => $r->codigo ?? '',
-                    'distancia_m' => $r->cacheOptimizada?->distancia_total_m ?? $r->distancia_m,
-                    'duracion_s' => $r->cacheOptimizada?->duracion_estimada_s ?? $r->duracion_s,
-                    'polyline' => $r->cacheOptimizada?->trazado_polyline,
-                    'puntos' => $r->puntos->map(fn ($p) => [
-                        'lat' => (float) $p->lat,
-                        'lng' => (float) $p->lng,
-                        'orden' => $p->orden,
-                        'tipo' => $p->tipo,
-                        'direccion' => $p->direccion ?? '',
-                    ]),
-                ]),
+                'rutas' => $zona->rutas->map(fn ($r) => $this->formatearRutaParaApi($r)),
                 'servicio_hoy' => $detalleHoy ? [
                     'programacion_detalle_id' => $detalleHoy->id,
                     'turno' => $detalleHoy->turno,
@@ -419,24 +375,40 @@ class CiudadanoApiController extends Controller
                     'id' => $zonaConGeo->id,
                     'nombre' => $zonaConGeo->nombre,
                     'perimetro_geojson' => $zonaConGeo->perimetro_geojson,
-                    'rutas' => $zonaConGeo->rutas->map(fn ($r) => [
-                        'id' => $r->id,
-                        'nombre' => $r->nombre,
-                        'codigo' => $r->codigo ?? '',
-                        'distancia_m' => $r->cacheOptimizada?->distancia_total_m ?? $r->distancia_m,
-                        'duracion_s' => $r->cacheOptimizada?->duracion_estimada_s ?? $r->duracion_s,
-                        'polyline' => $r->cacheOptimizada?->trazado_polyline,
-                        'puntos' => $r->puntos->map(fn ($p) => [
-                            'lat' => (float) $p->lat,
-                            'lng' => (float) $p->lng,
-                            'orden' => $p->orden,
-                            'tipo' => $p->tipo,
-                            'direccion' => $p->direccion ?? '',
-                        ]),
-                    ]),
+                    'rutas' => $zonaConGeo->rutas->map(fn ($r) => $this->formatearRutaParaApi($r)),
                 ] : null,
             ],
         ]);
+    }
+
+    private function formatearRutaParaApi(\App\Models\Ruta $r): array
+    {
+        $cache = $r->cacheOptimizada;
+        if (!$cache || empty($cache->trazado_polyline) || $cache->esta_expirada) {
+            try {
+                $res = app(\App\Services\GoogleRoutesService::class)->obtenerOActualizarCache($r);
+                $cache = $res['cache'] ?? $cache;
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning("No se pudo autogenerar caché para ruta {$r->id}: " . $e->getMessage());
+            }
+        }
+
+        return [
+            'id' => $r->id,
+            'nombre' => $r->nombre,
+            'codigo' => $r->codigo ?? '',
+            'distancia_m' => $cache?->distancia_total_m ?? $r->distancia_m,
+            'duracion_s' => $cache?->duracion_estimada_s ?? $r->duracion_s,
+            'polyline' => $cache?->trazado_polyline,
+            'puntos' => $r->puntos->map(fn ($p) => [
+                'id' => $p->id,
+                'orden' => $p->orden,
+                'tipo' => $p->tipo,
+                'direccion' => $p->direccion ?? '',
+                'lat' => (float) $p->lat,
+                'lng' => (float) $p->lng,
+            ]),
+        ];
     }
 
     private static function diaIsoALabel(int $dia): string

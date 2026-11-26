@@ -180,22 +180,34 @@ class TrabajadorTurnoApiController extends Controller
                 'nombre' => $zona->nombre,
                 'codigo' => $zona->codigo ?? '',
                 'perimetro_geojson' => $zona->perimetro_geojson,
-                'rutas' => $zona->rutas->map(fn ($r) => [
-                    'id' => $r->id,
-                    'nombre' => $r->nombre,
-                    'codigo' => $r->codigo ?? '',
-                    'distancia_m' => $r->cacheOptimizada?->distancia_total_m ?? $r->distancia_m,
-                    'duracion_s' => $r->cacheOptimizada?->duracion_estimada_s ?? $r->duracion_s,
-                    'polyline' => $r->cacheOptimizada?->trazado_polyline,
-                    'puntos' => $r->puntos->map(fn ($pt) => [
-                        'id' => $pt->id,
-                        'orden' => $pt->orden,
-                        'tipo' => $pt->tipo,
-                        'direccion' => $pt->direccion ?? '',
-                        'lat' => (float) $pt->lat,
-                        'lng' => (float) $pt->lng,
-                    ]),
-                ]),
+                'rutas' => $zona->rutas->map(function ($r) {
+                    $cache = $r->cacheOptimizada;
+                    if (!$cache || empty($cache->trazado_polyline) || $cache->esta_expirada) {
+                        try {
+                            $res = app(\App\Services\GoogleRoutesService::class)->obtenerOActualizarCache($r);
+                            $cache = $res['cache'] ?? $cache;
+                        } catch (\Throwable $e) {
+                            \Illuminate\Support\Facades\Log::warning("No se pudo autogenerar caché para ruta {$r->id}: " . $e->getMessage());
+                        }
+                    }
+
+                    return [
+                        'id' => $r->id,
+                        'nombre' => $r->nombre,
+                        'codigo' => $r->codigo ?? '',
+                        'distancia_m' => $cache?->distancia_total_m ?? $r->distancia_m,
+                        'duracion_s' => $cache?->duracion_estimada_s ?? $r->duracion_s,
+                        'polyline' => $cache?->trazado_polyline,
+                        'puntos' => $r->puntos->map(fn ($pt) => [
+                            'id' => $pt->id,
+                            'orden' => $pt->orden,
+                            'tipo' => $pt->tipo,
+                            'direccion' => $pt->direccion ?? '',
+                            'lat' => (float) $pt->lat,
+                            'lng' => (float) $pt->lng,
+                        ]),
+                    ];
+                }),
             ] : null,
         ];
     }

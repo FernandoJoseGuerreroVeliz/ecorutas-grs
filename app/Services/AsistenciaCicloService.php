@@ -96,6 +96,27 @@ class AsistenciaCicloService
             }
         }
 
+        // 2.1 Si el trabajador tiene programación para hoy pero marca con anticipación
+        if ($detallesHoy->isNotEmpty()) {
+            $detalleAsignado = $detallesHoy->first();
+            $turnoHoy = Turno::where('nombre', $detalleAsignado->turno)->first();
+            if ($turnoHoy) {
+                $ini = substr((string) $turnoHoy->hora_inicio, 0, 5);
+                $fin = substr((string) $turnoHoy->hora_fin, 0, 5);
+                $cruza = (bool) $turnoHoy->cruza_medianoche;
+
+                return [
+                    'turno_nombre' => $turnoHoy->nombre,
+                    'fecha_ciclo' => $hoy,
+                    'fecha_siguiente' => $cruza ? $manana : $hoy,
+                    'cruza_medianoche' => $cruza,
+                    'hora_inicio' => "{$ini}:00",
+                    'hora_fin' => "{$fin}:00",
+                    'horario_texto' => "{$turnoHoy->hora_inicio_formateada} - {$turnoHoy->hora_fin_formateada}",
+                ];
+            }
+        }
+
         // 3. Coincidencia por catálogo general de turnos activos
         $turnos = Turno::where('estado', 'Activo')->get();
         $horaActual = $ahora->format('H:i');

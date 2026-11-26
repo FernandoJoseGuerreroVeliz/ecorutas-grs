@@ -58,12 +58,14 @@ class ProgramacionEquipoService
         $turnoNombre = $this->normalizarTurno($detalle->turno);
 
         return $personas->map(function (Personal $persona) use ($detalle, $marcaciones, $turnoNombre): array {
-            $ultima = $marcaciones->get($persona->id)?->first();
+            $marcas = $marcaciones->get($persona->id);
+            $ultima = $marcas?->first();
             $mismoTurno = $this->normalizarTurno((string) $ultima?->turno) === $turnoNombre;
-            $presente = $mismoTurno && $ultima?->tipo === 'Entrada' && $ultima?->estado === 'Presente';
-            $motivo = $presente ? null : ($mismoTurno && $ultima?->tipo === 'Salida'
+            // Presente si la última marcación registrada es una Entrada activa (sin Salida posterior)
+            $presente = $ultima?->tipo === 'Entrada' && $ultima?->estado === 'Presente';
+            $motivo = $presente ? null : ($ultima?->tipo === 'Salida'
                 ? 'Registró Salida; debe marcar su reingreso.'
-                : 'Falta registrar una Entrada vigente en este turno.');
+                : 'Falta registrar una Entrada vigente para iniciar el recorrido.');
 
             return [
                 'id' => $persona->id,

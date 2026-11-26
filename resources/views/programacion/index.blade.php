@@ -19,7 +19,6 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
 
 @push('styles')
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css">
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <style>
         @keyframes pulseGps {
             0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); }
@@ -1971,6 +1970,16 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
 @endsection
 
 @push('scripts')
+@if (!empty($googleKey))
+<script>
+    (g=>{var h,a,k,p="The Google Maps JavaScript API",c="google",l="importLibrary",q="__ib__",m=document,b=window;b=b[c]||(b[c]={});var d=b.maps||(b.maps={}),r=new Set,e=new URLSearchParams,u=()=>h||(h=new Promise(async(f,n)=>{await (a=m.createElement("script"));e.set("libraries",[...r]+"");for(k in g)e.set(k.replace(/[A-Z]/g,t=>"_"+t[0].toLowerCase()),g[k]);e.set("callback",c+".maps."+q);a.src=`https://maps.${c}apis.com/maps/api/js?`+e;d[q]=f;a.onerror=()=>h=n(Error(p+" could not load."));a.nonce=m.querySelector("script[nonce]")?.nonce||"";m.head.append(a)}));d[l]?console.warn(p+" only loads once. Ignoring:",g):d[l]=(f,...n)=>r.add(f)&&u().then(()=>d[l](f,...n))})({
+        key: @json($googleKey),
+        v: "weekly",
+        language: "es",
+        region: "PE"
+    });
+</script>
+@endif
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/i18n/es.js"></script>
 <script>
@@ -4161,28 +4170,56 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
             return poly;
         }
 
-        function initMapRecorridoSiNoExiste() {
+        let infoWindowCamion = null;
+
+        async function initMapRecorridoSiNoExiste() {
             if (!mapRecorrido) {
-                mapRecorrido = L.map('mapRecorridoDia', { zoomControl: true }).setView([-6.7714, -79.8409], 13);
-                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                    maxZoom: 19,
-                    attribution: '© OpenStreetMap'
-                }).addTo(mapRecorrido);
+                const mapEl = document.getElementById('mapRecorridoDia');
+                if (!mapEl) return;
+
+                if (window.google && window.google.maps) {
+                    if (window.google.maps.importLibrary) {
+                        const { Map } = await google.maps.importLibrary('maps');
+                        mapRecorrido = new Map(mapEl, {
+                            center: { lat: -6.7714, lng: -79.8409 },
+                            zoom: 14,
+                            mapTypeControl: false,
+                            streetViewControl: false,
+                            fullscreenControl: false,
+                            mapId: @json($googleMapId) || undefined
+                        });
+                    } else if (window.google.maps.Map) {
+                        mapRecorrido = new google.maps.Map(mapEl, {
+                            center: { lat: -6.7714, lng: -79.8409 },
+                            zoom: 14,
+                            mapTypeControl: false,
+                            streetViewControl: false,
+                            fullscreenControl: false
+                        });
+                    }
+                    if (window.google.maps.InfoWindow) {
+                        infoWindowCamion = new google.maps.InfoWindow();
+                    }
+                }
             }
-            setTimeout(() => { if (mapRecorrido) mapRecorrido.invalidateSize(); }, 250);
+            setTimeout(() => {
+                if (mapRecorrido && window.google && window.google.maps) {
+                    google.maps.event.trigger(mapRecorrido, 'resize');
+                }
+            }, 250);
         }
 
         function limpiarCapasRecorrido() {
-            if (!mapRecorrido) return;
-            if (polylinePlanificada) { mapRecorrido.removeLayer(polylinePlanificada); polylinePlanificada = null; }
-            if (polylineReal) { mapRecorrido.removeLayer(polylineReal); polylineReal = null; }
-            if (markerCamion) { mapRecorrido.removeLayer(markerCamion); markerCamion = null; }
-            if (markerInicio) { mapRecorrido.removeLayer(markerInicio); markerInicio = null; }
-            if (markerFin) { mapRecorrido.removeLayer(markerFin); markerFin = null; }
+            if (polylinePlanificada) { polylinePlanificada.setMap(null); polylinePlanificada = null; }
+            if (polylineReal) { polylineReal.setMap(null); polylineReal = null; }
+            if (markerCamion) { markerCamion.setMap(null); markerCamion = null; }
+            if (markerInicio) { markerInicio.setMap(null); markerInicio = null; }
+            if (markerFin) { markerFin.setMap(null); markerFin = null; }
+            if (infoWindowCamion) { infoWindowCamion.close(); }
         }
 
-        function cargarRecorridoDia(detalleId, esPolling = false) {
-            initMapRecorridoSiNoExiste();
+        async function cargarRecorridoDia(detalleId, esPolling = false) {
+            await initMapRecorridoSiNoExiste();
 
             $.ajax({
                 url: `/programacion/dias/${detalleId}/recorrido`,
@@ -4218,21 +4255,30 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
                     $('#recDiaResumenPuntos').html(`<strong>${d.total_puntos_recorridos}</strong> puntos GPS registrados · Ruta: ${d.ruta_planificada?.codigo || 'N/A'}`);
                     $('#recDiaTiemposRecorrido').text(`Inicio: ${d.hora_inicio} | Fin: ${d.hora_fin}`);
 
+                    if (!mapRecorrido || !window.google || !window.google.maps) return;
+
                     // 2. Trazados en el Mapa
                     limpiarCapasRecorrido();
-                    const boundsPuntos = [];
+                    const bounds = new google.maps.LatLngBounds();
+                    let hasBounds = false;
 
-                    // a) Ruta planificada (teórica Google Routes)
+                    // a) Ruta planificada (teórica Google Routes / BD)
                     if (d.ruta_planificada && d.ruta_planificada.polyline) {
                         const ptsPlan = decodeGooglePolyline(d.ruta_planificada.polyline);
                         if (ptsPlan.length > 0) {
-                            polylinePlanificada = L.polyline(ptsPlan, {
-                                color: '#2563eb',
-                                weight: 4,
-                                opacity: 0.65,
-                                dashArray: '8, 8'
-                            }).addTo(mapRecorrido);
-                            ptsPlan.forEach(p => boundsPuntos.push(p));
+                            const pathPlan = ptsPlan.map(p => ({ lat: p[0], lng: p[1] }));
+                            polylinePlanificada = new google.maps.Polyline({
+                                path: pathPlan,
+                                geodesic: true,
+                                strokeColor: '#2563eb',
+                                strokeOpacity: 0.7,
+                                strokeWeight: 4,
+                                map: mapRecorrido
+                            });
+                            pathPlan.forEach(pt => {
+                                bounds.extend(pt);
+                                hasBounds = true;
+                            });
                         }
                     }
 
@@ -4241,69 +4287,102 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
                         const primerPunto = d.ruta_planificada.puntos[0];
                         const ultimoPunto = d.ruta_planificada.puntos[d.ruta_planificada.puntos.length - 1];
 
-                        const iconInicio = L.divIcon({
-                            html: '<div style="background:#16a34a;color:#fff;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid #fff;font-size:12px;box-shadow:0 1px 3px rgba(0,0,0,0.3);">🚩</div>',
-                            className: 'marker-inicio',
-                            iconSize: [26, 26],
-                            iconAnchor: [13, 13]
+                        markerInicio = new google.maps.Marker({
+                            position: { lat: parseFloat(primerPunto.lat), lng: parseFloat(primerPunto.lng) },
+                            map: mapRecorrido,
+                            title: 'Punto de Inicio de Ruta',
+                            icon: {
+                                path: google.maps.SymbolPath.CIRCLE,
+                                scale: 8,
+                                fillColor: '#16a34a',
+                                fillOpacity: 1,
+                                strokeColor: '#ffffff',
+                                strokeWeight: 2
+                            }
                         });
-                        markerInicio = L.marker([primerPunto.lat, primerPunto.lng], { icon: iconInicio })
-                            .addTo(mapRecorrido)
-                            .bindPopup('<b>Punto de Inicio de Ruta</b>');
 
-                        const iconFin = L.divIcon({
-                            html: '<div style="background:#dc2626;color:#fff;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid #fff;font-size:12px;box-shadow:0 1px 3px rgba(0,0,0,0.3);">🏁</div>',
-                            className: 'marker-fin',
-                            iconSize: [26, 26],
-                            iconAnchor: [13, 13]
+                        markerFin = new google.maps.Marker({
+                            position: { lat: parseFloat(ultimoPunto.lat), lng: parseFloat(ultimoPunto.lng) },
+                            map: mapRecorrido,
+                            title: 'Punto de Finalización de Ruta',
+                            icon: {
+                                path: google.maps.SymbolPath.CIRCLE,
+                                scale: 8,
+                                fillColor: '#dc2626',
+                                fillOpacity: 1,
+                                strokeColor: '#ffffff',
+                                strokeWeight: 2
+                            }
                         });
-                        markerFin = L.marker([ultimoPunto.lat, ultimoPunto.lng], { icon: iconFin })
-                            .addTo(mapRecorrido)
-                            .bindPopup('<b>Punto de Finalización de Ruta</b>');
+
+                        bounds.extend(markerInicio.getPosition());
+                        bounds.extend(markerFin.getPosition());
+                        hasBounds = true;
                     }
 
                     // c) Recorrido real transmitido por el camión
                     if (d.trazado_real && d.trazado_real.length > 0) {
-                        const ptsReal = d.trazado_real.map(p => [p.lat, p.lng]);
-                        polylineReal = L.polyline(ptsReal, {
-                            color: '#16a34a',
-                            weight: 5,
-                            opacity: 0.95
-                        }).addTo(mapRecorrido);
-                        ptsReal.forEach(p => boundsPuntos.push(p));
+                        const pathReal = d.trazado_real.map(p => ({ lat: parseFloat(p.lat), lng: parseFloat(p.lng) }));
+                        polylineReal = new google.maps.Polyline({
+                            path: pathReal,
+                            geodesic: true,
+                            strokeColor: '#16a34a',
+                            strokeOpacity: 0.95,
+                            strokeWeight: 5,
+                            map: mapRecorrido
+                        });
+                        pathReal.forEach(pt => {
+                            bounds.extend(pt);
+                            hasBounds = true;
+                        });
                     }
 
                     // d) Marcador de Camión (Última ubicación)
                     if (d.ultima_posicion) {
-                        const latLngCamion = [d.ultima_posicion.lat, d.ultima_posicion.lng];
-                        boundsPuntos.push(latLngCamion);
+                        const posCamion = { lat: parseFloat(d.ultima_posicion.lat), lng: parseFloat(d.ultima_posicion.lng) };
+                        bounds.extend(posCamion);
+                        hasBounds = true;
 
-                        const truckHtml = `
-                            <div style="position:relative;display:flex;align-items:center;justify-content:center;width:42px;height:42px;background:#15803d;color:#ffffff;border-radius:50%;border:2px solid #ffffff;box-shadow:0 2px 8px rgba(0,0,0,0.35);font-size:20px;">
-                                ${d.es_en_curso ? '<div class="pulse-dot-live" style="position:absolute;top:-2px;right:-2px;width:12px;height:12px;"></div>' : ''}
-                                🚛
-                            </div>`;
-                        const iconCamion = L.divIcon({
-                            html: truckHtml,
-                            className: 'marker-camion-rec',
-                            iconSize: [42, 42],
-                            iconAnchor: [21, 21]
+                        markerCamion = new google.maps.Marker({
+                            position: posCamion,
+                            map: mapRecorrido,
+                            title: `Camión: ${veh}`,
+                            icon: {
+                                url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">
+                                        <circle cx="20" cy="20" r="18" fill="#15803d" stroke="#ffffff" stroke-width="3"/>
+                                        <text x="20" y="27" font-size="20" text-anchor="middle">🚛</text>
+                                    </svg>
+                                `),
+                                scaledSize: new google.maps.Size(40, 40),
+                                anchor: new google.maps.Point(20, 20)
+                            }
                         });
 
-                        markerCamion = L.marker(latLngCamion, { icon: iconCamion }).addTo(mapRecorrido);
-                        markerCamion.bindPopup(`
-                            <div style="font-family:sans-serif;padding:2px;">
+                        const infoContent = `
+                            <div style="font-family:sans-serif;padding:4px;min-width:180px;">
                                 <strong style="font-size:13px;color:#166534;">${veh}</strong><br>
                                 <span style="font-size:12px;color:#334155;">Conductor: ${cond}</span><br>
                                 <span style="font-size:12px;color:#0284c7;">Velocidad: <b>${d.ultima_posicion.velocidad_kmh} km/h</b></span><br>
                                 <small style="color:#64748b;">Actualizado: ${d.ultima_posicion.actualizado_en}</small>
                             </div>
-                        `);
+                        `;
+
+                        markerCamion.addListener('click', () => {
+                            if (infoWindowCamion) {
+                                infoWindowCamion.setContent(infoContent);
+                                infoWindowCamion.open(mapRecorrido, markerCamion);
+                            }
+                        });
+
+                        if (esPolling && infoWindowCamion) {
+                            infoWindowCamion.setContent(infoContent);
+                        }
                     }
 
                     // 3. Ajuste de zoom y centrado
-                    if (!esPolling && boundsPuntos.length > 0) {
-                        mapRecorrido.fitBounds(L.latLngBounds(boundsPuntos), { padding: [40, 40], maxZoom: 16 });
+                    if (!esPolling && hasBounds) {
+                        mapRecorrido.fitBounds(bounds, { top: 40, right: 40, bottom: 40, left: 40 });
                     }
 
                     // 4. Polling automático si está 'En Curso'
@@ -4338,8 +4417,11 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
 
         $('#btnCentrarCamionRec').on('click', function () {
             if (markerCamion && mapRecorrido) {
-                mapRecorrido.setView(markerCamion.getLatLng(), 16);
-                markerCamion.openPopup();
+                mapRecorrido.panTo(markerCamion.getPosition());
+                mapRecorrido.setZoom(16);
+                if (infoWindowCamion) {
+                    infoWindowCamion.open(mapRecorrido, markerCamion);
+                }
             }
         });
 
@@ -4352,5 +4434,4 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         inicializarOpcionesTripulacionMasiva();
     });
 </script>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 @endpush
