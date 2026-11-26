@@ -61,14 +61,28 @@ class TrabajadorTurnoApiController extends Controller
         $personal = $this->trabajador($request);
         $detalles = $this->programacionesAsignadas($personal)
             ->whereBetween('fecha', [today()->subDay()->toDateString(), today()->toDateString()])
-            ->orderByRaw("CASE WHEN estado = 'En Curso' THEN 0 ELSE 1 END")
-            ->orderBy('fecha')->orderBy('id')->get()
+            ->orderByRaw("
+                CASE 
+                    WHEN estado = 'En Curso' THEN 0 
+                    WHEN estado IN ('Programado', 'Reprogramado') THEN 1 
+                    WHEN estado = 'Finalizado' THEN 2 
+                    ELSE 3 
+                END
+            ")
+            ->orderBy('fecha', 'desc')
+            ->orderBy('id', 'desc')
+            ->get()
             ->filter(fn (ProgramacionDetalle $detalle): bool => $this->equipoService->esFechaOperativa($detalle));
+
         $programaciones = $detalles->map(fn (ProgramacionDetalle $detalle): array => $this->datosProgramacion($detalle, $personal))->values();
+
+        // Priorizar la primera programación activa (no cancelada) para la vista principal
+        $activa = $programaciones->first(fn ($p) => ($p['estado_camion'] ?? '') !== 'Cancelado')
+            ?? $programaciones->first();
 
         return response()->json([
             'success' => true,
-            ...($programaciones->first() ?? [
+            ...($activa ?? [
                 'tiene_programacion' => false,
                 'message' => 'No tienes programaciones para el día de hoy.',
             ]),
@@ -79,6 +93,8 @@ class TrabajadorTurnoApiController extends Controller
     /** @return array<string, mixed> */
     private function resumen(ProgramacionDetalle $detalle, Personal $personal): array
     {
+        $turnoCatalogo = $this->equipoService->turno($detalle);
+
         return [
             'tiene_programacion' => true,
             'programacion_detalle_id' => $detalle->id,
@@ -86,6 +102,7 @@ class TrabajadorTurnoApiController extends Controller
             'grupo_nombre' => $detalle->programacion?->grupo_nombre,
             'fecha' => $detalle->fecha->format('Y-m-d'),
             'turno' => $detalle->turno,
+            'horario_turno' => $turnoCatalogo?->horario ?? '',
             'estado_camion' => $detalle->estado,
             'es_conductor' => (int) $detalle->conductor_id === (int) $personal->id,
             'rol_en_turno' => (int) $detalle->conductor_id === (int) $personal->id ? 'Conductor' : 'Ayudante',
@@ -191,9 +208,16 @@ class TrabajadorTurnoApiController extends Controller
             return $query->lockForUpdate()->findOrFail($validated['programacion_detalle_id']);
         }
 
-        $detalles = $query->whereDate('fecha', today())->lockForUpdate()->get();
+        // Buscar solo programaciones activas (no canceladas) para hoy
+        $detalles = $query->whereDate('fecha', today())
+            ->where('estado', '!=', 'Cancelado')
+            ->orderByRaw("CASE WHEN estado = 'En Curso' THEN 0 ELSE 1 END")
+            ->orderByDesc('id')
+            ->lockForUpdate()
+            ->get();
+
         abort_if($detalles->count() > 1, 422, 'Selecciona la programación que deseas gestionar.');
-        abort_if($detalles->isEmpty(), 404, 'No tienes un turno asignado para hoy.');
+        abort_if($detalles->isEmpty(), 404, 'No tienes un turno activo asignado para hoy.');
 
         return $detalles->first();
     }
