@@ -137,7 +137,11 @@ class CiudadanoApiController extends Controller
                 'ultima_lat' => (float) $detalleHoy->ultima_lat,
                 'ultima_lng' => (float) $detalleHoy->ultima_lng,
                 'velocidad_kmh' => (float) $detalleHoy->velocidad_kmh,
-                'ubicacion_actualizada_en' => $detalleHoy->ubicacion_actualizada_en ? $detalleHoy->ubicacion_actualizada_en->diffForHumans() : null,
+                'ubicacion_actualizada_en' => $detalleHoy->ubicacion_actualizada_en
+                    ? ($detalleHoy->ubicacion_actualizada_en instanceof Carbon
+                        ? $detalleHoy->ubicacion_actualizada_en->diffForHumans()
+                        : Carbon::parse($detalleHoy->ubicacion_actualizada_en)->diffForHumans())
+                    : null,
             ] : null,
         ]);
     }
@@ -171,9 +175,12 @@ class CiudadanoApiController extends Controller
             $turnosNombres = array_unique($turnosNombres);
             sort($diasDias);
 
-            // Detalle programado para hoy
+            // Detalle programado para hoy (priorizando En Curso y activos sobre cancelados)
             $detalleHoy = ProgramacionDetalle::where('zona_id', $zona->id)
                 ->whereDate('fecha', $hoy)
+                ->where('estado', '!=', 'Cancelado')
+                ->orderByRaw("CASE WHEN estado = 'En Curso' THEN 0 WHEN estado IN ('Programado', 'Reprogramado') THEN 1 WHEN estado = 'Finalizado' THEN 2 ELSE 3 END")
+                ->orderByDesc('id')
                 ->first();
 
             $estadoHoy = 'Sin servicio hoy';
@@ -300,52 +307,75 @@ class CiudadanoApiController extends Controller
 
     public function camionesActivos(Request $request): JsonResponse
     {
-        // Consultar cualquier camión cuyo recorrido esté "En Curso" en vivo
-        $query = ProgramacionDetalle::where('estado', 'En Curso')
-            ->with(['vehiculo', 'zona.rutas.puntos', 'conductor']);
+        try {
+            // Consultar cualquier camión cuyo recorrido esté "En Curso" en vivo
+            $query = ProgramacionDetalle::where('estado', 'En Curso')
+                ->with(['vehiculo', 'zona.rutas.puntos', 'conductor']);
 
-        if ($request->filled('zona_id')) {
-            $query->where('zona_id', $request->zona_id);
+            if ($request->filled('zona_id')) {
+                $query->where('zona_id', $request->zona_id);
+            }
+
+            $camiones = $query->get()->map(function ($d) {
+                $lat = $d->ultima_lat;
+                $lng = $d->ultima_lng;
+
+                // Si aún no ha transmitido coordenadas GPS, usar el punto de inicio de la ruta
+                if (!$lat || !$lng) {
+                    $primerPunto = $d->zona?->rutas?->first()?->puntos?->sortBy('orden')->first();
+                    $lat = $primerPunto?->lat;
+                    $lng = $primerPunto?->lng;
+                }
+
+                if (!$lat || !$lng) {
+                    return null;
+                }
+
+                $actualizadaEn = 'En inicio de ruta';
+                if ($d->ubicacion_actualizada_en) {
+                    $actualizadaEn = $d->ubicacion_actualizada_en instanceof Carbon
+                        ? $d->ubicacion_actualizada_en->diffForHumans()
+                        : Carbon::parse($d->ubicacion_actualizada_en)->diffForHumans();
+                }
+
+                $horaInicio = null;
+                if ($d->hora_inicio_recorrido) {
+                    $horaInicio = $d->hora_inicio_recorrido instanceof Carbon
+                        ? $d->hora_inicio_recorrido->format('h:i A')
+                        : Carbon::parse($d->hora_inicio_recorrido)->format('h:i A');
+                }
+
+                return [
+                    'programacion_detalle_id' => $d->id,
+                    'turno' => $d->turno,
+                    'vehiculo_id' => $d->vehiculo_id,
+                    'vehiculo_placa' => $d->vehiculo->placa ?? 'N/A',
+                    'vehiculo_modelo' => $d->vehiculo->modelo ?? '',
+                    'zona_id' => $d->zona_id,
+                    'zona_nombre' => $d->zona->nombre ?? '',
+                    'conductor_nombre' => $d->conductor ? $d->conductor->nombre_completo : '',
+                    'lat' => (float) $lat,
+                    'lng' => (float) $lng,
+                    'velocidad_kmh' => (float) ($d->velocidad_kmh ?? 0),
+                    'rumbo' => (float) ($d->rumbo ?? 0),
+                    'ubicacion_actualizada_en' => $actualizadaEn,
+                    'hora_inicio_recorrido' => $horaInicio,
+                ];
+            })->filter()->values();
+
+            return response()->json([
+                'success' => true,
+                'count' => $camiones->count(),
+                'data' => $camiones,
+            ]);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Error en camionesActivos: ' . $e->getMessage(), ['trace' => $e->getTraceAsString()]);
+            return response()->json([
+                'success' => false,
+                'message' => 'Error al obtener camiones activos: ' . $e->getMessage(),
+                'data' => [],
+            ], 500);
         }
-
-        $camiones = $query->get()->map(function ($d) {
-            $lat = $d->ultima_lat;
-            $lng = $d->ultima_lng;
-
-            // Si aún no ha transmitido coordenadas GPS, usar el punto de inicio de la ruta
-            if (!$lat || !$lng) {
-                $primerPunto = $d->zona?->rutas?->first()?->puntos?->sortBy('orden')->first();
-                $lat = $primerPunto?->lat;
-                $lng = $primerPunto?->lng;
-            }
-
-            if (!$lat || !$lng) {
-                return null;
-            }
-
-            return [
-                'programacion_detalle_id' => $d->id,
-                'turno' => $d->turno,
-                'vehiculo_id' => $d->vehiculo_id,
-                'vehiculo_placa' => $d->vehiculo->placa ?? 'N/A',
-                'vehiculo_modelo' => $d->vehiculo->modelo ?? '',
-                'zona_id' => $d->zona_id,
-                'zona_nombre' => $d->zona->nombre ?? '',
-                'conductor_nombre' => $d->conductor ? $d->conductor->nombre_completo : '',
-                'lat' => (float) $lat,
-                'lng' => (float) $lng,
-                'velocidad_kmh' => (float) ($d->velocidad_kmh ?? 0),
-                'rumbo' => (float) ($d->rumbo ?? 0),
-                'ubicacion_actualizada_en' => $d->ubicacion_actualizada_en ? $d->ubicacion_actualizada_en->diffForHumans() : 'En inicio de ruta',
-                'hora_inicio_recorrido' => $d->hora_inicio_recorrido ? $d->hora_inicio_recorrido->format('h:i A') : null,
-            ];
-        })->filter()->values();
-
-        return response()->json([
-            'success' => true,
-            'count' => $camiones->count(),
-            'data' => $camiones,
-        ]);
     }
 
     public function camionDetalle(int $programacionDetalleId): JsonResponse
@@ -380,7 +410,11 @@ class CiudadanoApiController extends Controller
                 'lng' => (float) $detalle->ultima_lng,
                 'velocidad_kmh' => (float) $detalle->velocidad_kmh,
                 'rumbo' => (float) $detalle->rumbo,
-                'ubicacion_actualizada_en' => $detalle->ubicacion_actualizada_en ? $detalle->ubicacion_actualizada_en->diffForHumans() : null,
+                'ubicacion_actualizada_en' => $detalle->ubicacion_actualizada_en
+                    ? ($detalle->ubicacion_actualizada_en instanceof Carbon
+                        ? $detalle->ubicacion_actualizada_en->diffForHumans()
+                        : Carbon::parse($detalle->ubicacion_actualizada_en)->diffForHumans())
+                    : null,
                 'zona' => $zonaConGeo ? [
                     'id' => $zonaConGeo->id,
                     'nombre' => $zonaConGeo->nombre,
