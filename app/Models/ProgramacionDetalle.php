@@ -89,4 +89,9 @@ class ProgramacionDetalle extends Model
     {
         return $this->hasMany(RecorridoUbicacion::class, 'programacion_detalle_id');
     }
+
+    public function incidencias(): HasMany
+    {
+        return $this->hasMany(IncidenciaRuta::class, 'programacion_detalle_id');
+    }
 }

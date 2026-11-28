@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Contrato;
 use App\Models\Feriado;
 use App\Models\GrupoPersonal;
+use App\Models\IncidenciaRuta;
 use App\Models\Personal;
 use App\Models\Programacion;
 use App\Models\ProgramacionDetalle;
@@ -337,7 +338,8 @@ class ProgramacionController extends Controller
             })
             ->addColumn('acciones', function (ProgramacionDetalle $d) {
                 $verBtn = '<button type="button" class="btn-action-view btn-ver-detalle-dia" data-id="'.$d->id.'" title="Ver detalles del grupo e historial"><i class="fa-solid fa-eye"></i></button>';
-                $recorridoBtn = '<button type="button" class="btn-action-view btn-ver-recorrido-dia" data-id="'.$d->id.'" data-estado="'.$d->estado.'" title="Ver Recorrido en Mapa" style="background: #e0f2fe; color: #0284c7; border: 1px solid #bae6fd;"><i class="fa-solid fa-map-location-dot"></i></button>';
+                $recorridoUrl = route('programacion.dias.monitoreo', $d->id);
+                $recorridoBtn = '<a href="'.$recorridoUrl.'" target="_blank" class="btn-action-view" title="Abrir Centro de Control en Vivo" style="background: #e0f2fe; color: #0284c7; border: 1px solid #bae6fd; text-decoration: none; display: inline-flex; align-items: center; justify-content: center;"><i class="fa-solid fa-map-location-dot"></i></a>';
 
                 $mostrarRecorrido = in_array($d->estado, ['En Curso', 'Finalizado'], true);
 
@@ -371,6 +373,7 @@ class ProgramacionController extends Controller
                 'vehiculo:id,placa,modelo',
                 'conductor:id,nombres,apellidos,telefono',
                 'ayudantes:id,nombres,apellidos',
+                'incidencias' => fn ($q) => $q->orderBy('created_at', 'desc')->with('personal'),
                 'ubicaciones' => fn ($q) => $q->orderBy('registrado_en', 'asc'),
             ]);
 
@@ -394,6 +397,26 @@ class ProgramacionController extends Controller
                 'rumbo' => (float) ($pt->rumbo ?? 0),
                 'hora' => $pt->registrado_en ? Carbon::parse($pt->registrado_en)->format('h:i:s A') : null,
             ]);
+
+            $incidencias = ($detalle->incidencias ?? collect())->map(fn ($inc) => [
+                'id' => $inc->id,
+                'tipo' => $inc->tipo,
+                'descripcion' => $inc->descripcion,
+                'lat' => $inc->lat ? (float) $inc->lat : null,
+                'lng' => $inc->lng ? (float) $inc->lng : null,
+                'foto_url' => $inc->foto_url ? asset($inc->foto_url) : null,
+                'estado' => $inc->estado ?? 'en_revision',
+                'es_critica' => (bool) $inc->es_critica,
+                'resuelta' => (bool) $inc->resuelta,
+                'autor_nombre' => $inc->autor_nombre ?: ($inc->personal ? $inc->personal->nombre_completo : 'Personal en Ruta'),
+                'creado_en' => $inc->created_at ? $inc->created_at->format('d/m/Y - h:i A') : '',
+                'hace_tiempo' => $inc->created_at ? $inc->created_at->diffForHumans() : '',
+            ]);
+
+            $tieneSos = ($detalle->incidencias ?? collect())
+                ->where('es_critica', true)
+                ->where('resuelta', false)
+                ->isNotEmpty();
 
             $fechaFormateada = $detalle->fecha instanceof Carbon
                 ? $detalle->fecha->format('d/m/Y')
@@ -447,6 +470,8 @@ class ProgramacionController extends Controller
                         'duracion_s' => $cache?->duracion_estimada_s ?? $ruta->duracion_s,
                         'puntos' => $puntosPlanificados,
                     ] : null,
+                    'incidencias' => $incidencias,
+                    'tiene_sos_activo' => $tieneSos,
                     'trazado_real' => $puntosRecorridos,
                     'total_puntos_recorridos' => $puntosRecorridos->count(),
                 ],
@@ -458,6 +483,51 @@ class ProgramacionController extends Controller
                 'message' => 'Error al cargar el recorrido: ' . $e->getMessage(),
             ], 500);
         }
+    }
+
+    /**
+     * Muestra la pantalla dedicada a pantalla completa para el monitoreo del recorrido en vivo.
+     */
+    public function monitoreoDia(ProgramacionDetalle $detalle): View
+    {
+        $detalle->load([
+            'programacion:id,codigo,grupo_nombre',
+            'zona.rutas.cacheOptimizada',
+            'zona.rutas.puntos',
+            'vehiculo:id,placa,modelo,capacidad',
+            'conductor:id,nombres,apellidos,dni,telefono',
+            'ayudantes:id,nombres,apellidos,dni',
+            'incidencias' => fn ($q) => $q->orderBy('created_at', 'desc')->with('personal'),
+            'ubicaciones' => fn ($q) => $q->orderBy('registrado_en', 'asc'),
+        ]);
+
+        return view('programacion.monitoreo', [
+            'detalle' => $detalle,
+            'googleKey' => config('services.google_maps.key'),
+            'googleMapId' => config('services.google_maps.map_id'),
+        ]);
+    }
+
+    /**
+     * Actualiza el estado de una incidencia/novedad desde el panel de monitoreo en vivo.
+     */
+    public function actualizarEstadoIncidencia(Request $request, ProgramacionDetalle $detalle, IncidenciaRuta $incidencia): JsonResponse
+    {
+        $validated = $request->validate([
+            'estado' => 'required|string|in:en_revision,atendida,descartada',
+        ]);
+
+        $incidencia->update([
+            'estado' => $validated['estado'],
+            'resuelta' => $validated['estado'] === 'atendida',
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Estado de la novedad actualizado.',
+            'estado' => $validated['estado'],
+            'resuelta' => $incidencia->resuelta,
+        ]);
     }
 
     public function exportExcelDias(Request $request): StreamedResponse
