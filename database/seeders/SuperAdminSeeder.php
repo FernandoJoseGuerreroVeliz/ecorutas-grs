@@ -33,5 +33,15 @@ class SuperAdminSeeder extends Seeder
                 'email_verified_at' => now(),
             ]
         );
+
+        if ($this->command) {
+            $this->command->newLine();
+            $this->command->info('--------------------------------------------------');
+            $this->command->info(' Credenciales de acceso - Super Administrador:');
+            $this->command->line('   Usuario:    admin@ecorutas.com');
+            $this->command->line('   Contraseña: password');
+            $this->command->info('--------------------------------------------------');
+            $this->command->newLine();
+        }
     }
 }
