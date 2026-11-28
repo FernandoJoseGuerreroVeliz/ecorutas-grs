@@ -1,58 +1,83 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# ECORUTAS - Panel Administrativo Web (`ecorutas-grs`)
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Sistema web administrativo para la gestión operativa de residuos sólidos urbanos (Laravel, PostgreSQL + PostGIS y Docker).
 
-## About Laravel
+## Requisitos previos
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- **Git** instalado.
+- **Docker Desktop** (Windows o macOS) o **Docker Engine + Docker Compose Plugin** (Linux), en ejecución antes de iniciar.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Instalación y despliegue con Docker
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+### Paso 1: Clonar el Repositorio
 
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+Abre tu terminal y clona el proyecto:
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+git clone https://github.com/FernandoJoseGuerreroVeliz/ecorutas-grs.git
+cd ecorutas-grs
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+### Paso 2: Ejecución Automatizada (Un solo comando)
 
-## Contributing
+Si estás en **macOS o Linux**, ejecuta el script automático incluido:
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```bash
+./iniciar-docker.sh
+```
 
-## Code of Conduct
+> Si el archivo no cuenta con permisos de ejecución, ejecuta primero `chmod +x iniciar-docker.sh`.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Si estás en **Windows** o prefieres ejecutar los comandos manualmente, ejecuta en orden:
 
-## Security Vulnerabilities
+```bash
+# 1. Construir y levantar los contenedores en segundo plano
+docker compose up -d --build
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+# 2. Ejecutar las migraciones de la base de datos (crea tablas y activa PostGIS)
+docker compose exec app php artisan migrate --force
 
-## License
+# 3. Cargar datos maestros y usuario administrador inicial
+docker compose exec app php artisan db:seed --force
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+# 4. Cargar catálogo de Ubigeo de todo el Perú (distritos y provincias)
+docker compose exec app php artisan db:seed --class=UbigeoSeeder --force
+```
+
+### Paso 3: Acceder al Sistema
+
+Abre tu navegador en:
+
+```text
+http://localhost:8000
+```
+
+- **Usuario:** `test@example.com`
+- **Contraseña:** `password`
+
+## Comandos útiles para el día a día
+
+| Acción | Comando |
+| :--- | :--- |
+| Iniciar contenedores | `docker compose up -d` |
+| Detener contenedores (conservando datos) | `docker compose down` |
+| Ver estado de los contenedores | `docker compose ps` |
+| Ver logs en tiempo real | `docker compose logs -f` |
+| Ejecutar un comando Artisan | `docker compose exec app php artisan <comando>` |
+| Entrar a la consola de PostgreSQL | `docker compose exec db psql -U postgres -d ecorutas_db` |
+
+> Evita usar `docker compose down -v` si deseas conservar la base de datos y los archivos almacenados.
+
+## Conexión a la base de datos desde clientes externos (DBeaver / pgAdmin)
+
+- **Host:** `127.0.0.1`
+- **Puerto:** `5432`
+- **Base de datos:** `ecorutas_db`
+- **Usuario:** `postgres`
+- **Contraseña:** `postgres`
+
+## Notas técnicas
+
+- En el primer arranque, el contenedor crea `.env` desde `.env.example` si no existe, pero las variables principales (`DB_*`, `APP_URL`, `GOOGLE_MAPS_API_KEY`, `GOOGLE_MAPS_MAP_ID`) se inyectan directamente desde `docker-compose.yml`.
+- `FIREBASE_SERVER_KEY` es opcional; si no se configura, las notificaciones push se registran en los logs sin interrumpir el sistema.
+- Si ejecutaste `npm run dev` de forma local antes de construir la imagen Docker, elimina el archivo `public/hot` antes de correr `docker compose up -d --build` para que los estilos compilados carguen correctamente.
