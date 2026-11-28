@@ -88,7 +88,24 @@ class TrabajadorIncidenciaApiController extends Controller
         $rutaId = $validated['ruta_id'] ?? null;
         $detalleId = $validated['programacion_detalle_id'] ?? null;
 
-        if (!$rutaId && $detalleId) {
+        if (!$detalleId && $personal instanceof Personal) {
+            $hoy = now()->toDateString();
+            $detalleActivo = ProgramacionDetalle::where(function ($q) use ($personal) {
+                $q->where('conductor_id', $personal->id)
+                  ->orWhereHas('ayudantes', fn ($a) => $a->where('personals.id', $personal->id));
+            })
+            ->where('estado', '!=', 'Cancelado')
+            ->orderByRaw("CASE WHEN estado = 'En Curso' THEN 1 WHEN estado = 'Programado' THEN 2 ELSE 3 END")
+            ->orderByRaw("CASE WHEN fecha = ? THEN 1 ELSE 2 END", [$hoy])
+            ->orderBy('fecha', 'desc')
+            ->orderBy('id', 'desc')
+            ->first();
+
+            if ($detalleActivo) {
+                $detalleId = $detalleActivo->id;
+                $rutaId = $rutaId ?: ($detalleActivo->zona?->rutas?->first()?->id);
+            }
+        } elseif (!$rutaId && $detalleId) {
             $detalle = ProgramacionDetalle::find($detalleId);
             $rutaId = $detalle?->ruta_id;
         }
@@ -98,7 +115,7 @@ class TrabajadorIncidenciaApiController extends Controller
             $archivo = $request->file('foto');
             $nombreArchivo = 'incidencia_' . time() . '_' . uniqid() . '.' . $archivo->getClientOriginalExtension();
             $path = $archivo->storeAs('incidencias', $nombreArchivo, 'public');
-            $fotoUrl = asset('storage/' . $path);
+            $fotoUrl = 'storage/' . $path;
         } elseif ($request->filled('foto_base64')) {
             try {
                 $base64Image = $request->input('foto_base64');
@@ -112,7 +129,7 @@ class TrabajadorIncidenciaApiController extends Controller
                 if ($imageData !== false) {
                     $nombreArchivo = 'incidencia_' . time() . '_' . uniqid() . '.' . $type;
                     Storage::disk('public')->put('incidencias/' . $nombreArchivo, $imageData);
-                    $fotoUrl = asset('storage/incidencias/' . $nombreArchivo);
+                    $fotoUrl = 'storage/incidencias/' . $nombreArchivo;
                 }
             } catch (\Throwable $e) {
                 // Si falla decodificación base64, continuar sin foto

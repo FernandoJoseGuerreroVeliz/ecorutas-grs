@@ -366,6 +366,22 @@ class ProgramacionController extends Controller
     public function recorridoDia(ProgramacionDetalle $detalle): JsonResponse
     {
         try {
+            // Auto-enlazar incidencias huérfanas creadas por la cuadrilla asignada en esta fecha
+            $crewIds = collect([$detalle->conductor_id])
+                ->concat($detalle->ayudantes()->pluck('personals.id'))
+                ->filter()
+                ->unique()
+                ->values();
+
+            $fechaStr = $detalle->fecha instanceof Carbon ? $detalle->fecha->toDateString() : Carbon::parse($detalle->fecha)->toDateString();
+
+            if ($crewIds->isNotEmpty()) {
+                IncidenciaRuta::whereNull('programacion_detalle_id')
+                    ->whereIn('personal_id', $crewIds)
+                    ->whereDate('created_at', $fechaStr)
+                    ->update(['programacion_detalle_id' => $detalle->id]);
+            }
+
             $detalle->load([
                 'programacion:id,codigo,grupo_nombre',
                 'zona.rutas.cacheOptimizada',
@@ -404,7 +420,7 @@ class ProgramacionController extends Controller
                 'descripcion' => $inc->descripcion,
                 'lat' => $inc->lat ? (float) $inc->lat : null,
                 'lng' => $inc->lng ? (float) $inc->lng : null,
-                'foto_url' => $inc->foto_url ? asset($inc->foto_url) : null,
+                'foto_url' => $inc->foto_url,
                 'estado' => $inc->estado ?? 'en_revision',
                 'es_critica' => (bool) $inc->es_critica,
                 'resuelta' => (bool) $inc->resuelta,
@@ -490,6 +506,22 @@ class ProgramacionController extends Controller
      */
     public function monitoreoDia(ProgramacionDetalle $detalle): View
     {
+        // Auto-enlazar incidencias huérfanas creadas por la cuadrilla asignada en esta fecha
+        $crewIds = collect([$detalle->conductor_id])
+            ->concat($detalle->ayudantes()->pluck('personals.id'))
+            ->filter()
+            ->unique()
+            ->values();
+
+        $fechaStr = $detalle->fecha instanceof Carbon ? $detalle->fecha->toDateString() : Carbon::parse($detalle->fecha)->toDateString();
+
+        if ($crewIds->isNotEmpty()) {
+            IncidenciaRuta::whereNull('programacion_detalle_id')
+                ->whereIn('personal_id', $crewIds)
+                ->whereDate('created_at', $fechaStr)
+                ->update(['programacion_detalle_id' => $detalle->id]);
+        }
+
         $detalle->load([
             'programacion:id,codigo,grupo_nombre',
             'zona.rutas.cacheOptimizada',

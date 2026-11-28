@@ -13,22 +13,27 @@ Route::get('/', function () {
     return auth()->check() ? redirect()->route('dashboard') : redirect()->route('login');
 });
 
-// Ruta pública para servir imágenes por defecto o estáticas de storage si no existe symlink
-Route::get('/storage/images/{filename}', function (string $filename) {
-    $paths = [
-        storage_path('app/public/images/'.$filename),
-        storage_path('images/'.$filename),
-        public_path('images/'.$filename),
+// Ruta pública para servir imágenes y archivos de storage (incidencias, vehículos, etc.) si no existe symlink
+Route::get('/storage/{path}', function (string $path) {
+    $candidates = [
+        storage_path('app/public/'.$path),
+        storage_path('app/'.$path),
+        storage_path($path),
+        public_path($path),
     ];
 
-    foreach ($paths as $path) {
-        if (file_exists($path)) {
-            return response()->file($path);
+    foreach ($candidates as $cand) {
+        if (file_exists($cand) && is_file($cand)) {
+            return response()->file($cand);
         }
     }
 
+    if (\Illuminate\Support\Facades\Storage::disk('public')->exists($path)) {
+        return \Illuminate\Support\Facades\Storage::disk('public')->response($path);
+    }
+
     abort(404);
-})->where('filename', '[A-Za-z0-9_\-\.]+');
+})->where('path', '.*');
 
 // Rutas protegidas que requieren autenticación y validación de permisos por módulo
 Route::middleware(['auth', CheckModulePermission::class])->group(function () {

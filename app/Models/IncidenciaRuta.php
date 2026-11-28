@@ -48,4 +48,26 @@ class IncidenciaRuta extends Model
     {
         return $this->belongsTo(Personal::class, 'personal_id');
     }
+
+    public function getFotoUrlAttribute($value): ?string
+    {
+        if (empty($value)) {
+            return null;
+        }
+
+        // Si contiene storage/ o incidencias/ extrae la ruta interna limpia y genera la URL con el host actual
+        if (preg_match('/(?:storage\/|incidencias\/)(.*)$/', $value, $matches)) {
+            $subpath = ltrim($matches[0], '/');
+            if (!str_starts_with($subpath, 'storage/')) {
+                $subpath = 'storage/' . $subpath;
+            }
+            return url($subpath);
+        }
+
+        if (str_starts_with($value, 'http://') || str_starts_with($value, 'https://')) {
+            return $value;
+        }
+
+        return url('storage/' . ltrim($value, '/'));
+    }
 }
