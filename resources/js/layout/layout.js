@@ -178,18 +178,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    const btnIniciarRecorrido = document.getElementById('btnIniciarRecorrido');
-    if (btnIniciarRecorrido) {
-        btnIniciarRecorrido.addEventListener('click', () => {
-            window.mostrarAppModal({
-                title: 'Iniciar Recorrido',
-                message: 'Iniciando recorrido programado en Sector Chiclayo Centro. Transmisión GPS activada.',
-                type: 'info',
-                confirmText: 'Entendido'
-            });
-        });
-    }
-
     const floatingHelpBtn = document.getElementById('floatingHelpBtn');
     if (floatingHelpBtn) {
         floatingHelpBtn.addEventListener('click', () => {

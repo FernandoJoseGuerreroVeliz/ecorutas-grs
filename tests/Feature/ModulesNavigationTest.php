@@ -25,7 +25,6 @@ class ModulesNavigationTest extends TestCase
             'zonas rutas' => ['/zonas-rutas/rutas'],
             'programacion index' => ['/programacion'],
             'programacion turnos' => ['/programacion/turnos'],
-            'programacion iniciar' => ['/programacion/iniciar-recorrido'],
             'programacion feriados' => ['/programacion/feriados'],
             'programacion grupos de personal' => ['/programacion/grupos-personal'],
             'reportes ciudadanos' => ['/reportes/ciudadanos'],
