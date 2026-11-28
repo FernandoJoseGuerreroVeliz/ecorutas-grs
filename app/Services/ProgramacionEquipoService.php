@@ -10,9 +10,44 @@ use Carbon\Carbon;
 
 class ProgramacionEquipoService
 {
+    public const TOLERANCIA_INICIO_MINUTOS = 15;
+
     public function turno(ProgramacionDetalle $detalle): ?Turno
     {
         return Turno::where('nombre', $detalle->turno)->first();
+    }
+
+    /**
+     * Verifica si ya se alcanzó la ventana permitida para iniciar el recorrido
+     * (desde 15 minutos antes de la hora_inicio del turno).
+     */
+    public function mensajeFueraDeHorarioInicio(ProgramacionDetalle $detalle): ?string
+    {
+        if ($detalle->estado === 'En Curso') {
+            return null;
+        }
+
+        if ($detalle->fecha->isFuture() && ! $detalle->fecha->isToday()) {
+            return 'La programación corresponde a una fecha futura ('.$detalle->fecha->format('d/m/Y').').';
+        }
+
+        $turno = $this->turno($detalle);
+        if (! $turno || empty($turno->hora_inicio)) {
+            return null;
+        }
+
+        $fechaBase = $detalle->fecha->format('Y-m-d');
+        $horaInicioStr = substr((string) $turno->hora_inicio, 0, 5);
+        $inicioProgramado = Carbon::parse("{$fechaBase} {$horaInicioStr}:00");
+        $inicioPermitido = $inicioProgramado->copy()->subMinutes(self::TOLERANCIA_INICIO_MINUTOS);
+
+        if (now()->lt($inicioPermitido)) {
+            return "El turno {$detalle->turno} ({$horaInicioStr}) solo puede iniciarse con un máximo de "
+                .self::TOLERANCIA_INICIO_MINUTOS
+                ." minutos de anticipación (desde las {$inicioPermitido->format('H:i')}).";
+        }
+
+        return null;
     }
 
     public function esFechaOperativa(ProgramacionDetalle $detalle): bool
@@ -103,6 +138,9 @@ class ProgramacionEquipoService
         }
         if (! $this->esFechaOperativa($detalle)) {
             $motivos[] = 'La programación solo puede iniciarse en su fecha operativa.';
+        }
+        if ($msgHorario = $this->mensajeFueraDeHorarioInicio($detalle)) {
+            $motivos[] = $msgHorario;
         }
         if (! in_array($detalle->estado, ['Programado', 'Reprogramado'], true)) {
             $motivos[] = 'La programación está '.$detalle->estado.' y no puede iniciarse.';

@@ -133,9 +133,9 @@ class CiudadanoApiController extends Controller
         $zonas = Zona::where('estado', 'Activa')->orderBy('nombre')->get();
 
         $data = $zonas->map(function ($zona) use ($hoy, $diaSemanaIso, $turnosMap) {
-            // Programaciones activas para extraer dias y turnos
+            // Programaciones activas y detalles vigentes/próximos para extraer días y turnos
             $programaciones = Programacion::where('zona_id', $zona->id)
-                ->where('estado', 'Programada')
+                ->where('estado', '!=', 'Cancelada')
                 ->get();
 
             $diasDias = [];
@@ -143,14 +143,40 @@ class CiudadanoApiController extends Controller
 
             foreach ($programaciones as $p) {
                 if (is_array($p->dias)) {
-                    $diasDias = array_unique(array_merge($diasDias, $p->dias));
+                    foreach ($p->dias as $dIso) {
+                        $val = (int) $dIso;
+                        if ($val >= 1 && $val <= 7) {
+                            $diasDias[] = $val;
+                        }
+                    }
                 }
-                if ($p->turno) {
-                    $turnosNombres[] = $p->turno;
+                if (!empty($p->turno)) {
+                    $turnosNombres[] = (string) $p->turno;
                 }
             }
-            $turnosNombres = array_unique($turnosNombres);
+
+            // Incluir también días programados o reprogramados vigentes en ProgramacionDetalle
+            $detallesVigentes = ProgramacionDetalle::where('zona_id', $zona->id)
+                ->where('estado', '!=', 'Cancelado')
+                ->where(function ($q) use ($hoy) {
+                    $q->whereDate('fecha', '>=', $hoy)
+                        ->orWhere('estado', 'En Curso');
+                })
+                ->get(['fecha', 'turno']);
+
+            foreach ($detallesVigentes as $dv) {
+                if ($dv->fecha) {
+                    $fechaC = $dv->fecha instanceof Carbon ? $dv->fecha : Carbon::parse($dv->fecha);
+                    $diasDias[] = (int) $fechaC->dayOfWeekIso;
+                }
+                if (!empty($dv->turno)) {
+                    $turnosNombres[] = (string) $dv->turno;
+                }
+            }
+
+            $diasDias = array_values(array_unique($diasDias));
             sort($diasDias);
+            $turnosNombres = array_values(array_unique(array_filter($turnosNombres)));
 
             // Detalle programado para hoy o en curso activo (priorizando En Curso y activos sobre cancelados)
             $detalleHoy = ProgramacionDetalle::where('zona_id', $zona->id)
@@ -175,22 +201,22 @@ class CiudadanoApiController extends Controller
                 }
             }
 
-            $turnosInfo = array_map(function ($tNombre) use ($turnosMap) {
+            $turnosInfo = array_values(array_map(function ($tNombre) use ($turnosMap) {
                 $t = $turnosMap[$tNombre] ?? null;
                 return [
-                    'nombre' => $tNombre,
-                    'hora_inicio' => $t ? $t->hora_inicio : '06:00',
-                    'hora_fin' => $t ? $t->hora_fin : '14:00',
-                    'color' => $t ? $t->color : '#16a34a',
+                    'nombre' => (string) $tNombre,
+                    'hora_inicio' => $t ? (string) $t->hora_inicio : '06:00',
+                    'hora_fin' => $t ? (string) $t->hora_fin : '14:00',
+                    'color' => $t ? (string) $t->color : '#16a34a',
                 ];
-            }, $turnosNombres);
+            }, $turnosNombres));
 
             return [
-                'zona_id' => $zona->id,
-                'zona_nombre' => $zona->nombre,
-                'zona_codigo' => $zona->codigo ?? '',
+                'zona_id' => (int) $zona->id,
+                'zona_nombre' => (string) $zona->nombre,
+                'zona_codigo' => (string) ($zona->codigo ?? ''),
                 'dias_iso' => $diasDias, // [1, 2, 3, 4, 5]
-                'dias_labels' => array_map(fn ($d) => self::diaIsoALabel($d), $diasDias),
+                'dias_labels' => array_values(array_map(fn ($d) => self::diaIsoALabel((int) $d), $diasDias)),
                 'turnos' => $turnosInfo,
                 'estado_hoy' => $estadoHoy,
                 'tiene_servicio_hoy' => $detalleHoy !== null,
@@ -232,39 +258,65 @@ class CiudadanoApiController extends Controller
             ->first();
 
         $turnosMap = Turno::all()->keyBy('nombre');
-        $programaciones = Programacion::where('zona_id', $zona->id)->where('estado', 'Programada')->get();
+        $programaciones = Programacion::where('zona_id', $zona->id)->where('estado', '!=', 'Cancelada')->get();
 
         $diasDias = [];
         $turnosNombres = [];
         foreach ($programaciones as $p) {
             if (is_array($p->dias)) {
-                $diasDias = array_unique(array_merge($diasDias, $p->dias));
+                foreach ($p->dias as $dIso) {
+                    $val = (int) $dIso;
+                    if ($val >= 1 && $val <= 7) {
+                        $diasDias[] = $val;
+                    }
+                }
             }
-            if ($p->turno) {
-                $turnosNombres[] = $p->turno;
+            if (!empty($p->turno)) {
+                $turnosNombres[] = (string) $p->turno;
             }
         }
+
+        $detallesVigentes = ProgramacionDetalle::where('zona_id', $zona->id)
+            ->where('estado', '!=', 'Cancelado')
+            ->where(function ($q) use ($hoy) {
+                $q->whereDate('fecha', '>=', $hoy)
+                    ->orWhere('estado', 'En Curso');
+            })
+            ->get(['fecha', 'turno']);
+
+        foreach ($detallesVigentes as $dv) {
+            if ($dv->fecha) {
+                $fechaC = $dv->fecha instanceof Carbon ? $dv->fecha : Carbon::parse($dv->fecha);
+                $diasDias[] = (int) $fechaC->dayOfWeekIso;
+            }
+            if (!empty($dv->turno)) {
+                $turnosNombres[] = (string) $dv->turno;
+            }
+        }
+
+        $diasDias = array_values(array_unique($diasDias));
         sort($diasDias);
+        $turnosNombres = array_values(array_unique(array_filter($turnosNombres)));
 
         return response()->json([
             'success' => true,
             'zona' => [
-                'id' => $zona->id,
-                'nombre' => $zona->nombre,
-                'codigo' => $zona->codigo ?? '',
-                'descripcion' => $zona->descripcion ?? '',
+                'id' => (int) $zona->id,
+                'nombre' => (string) $zona->nombre,
+                'codigo' => (string) ($zona->codigo ?? ''),
+                'descripcion' => (string) ($zona->descripcion ?? ''),
                 'perimetro_geojson' => $zona->perimetro_geojson,
                 'dias_iso' => $diasDias,
-                'dias_labels' => array_map(fn ($d) => self::diaIsoALabel($d), $diasDias),
-                'turnos' => array_map(function ($tNombre) use ($turnosMap) {
+                'dias_labels' => array_values(array_map(fn ($d) => self::diaIsoALabel((int) $d), $diasDias)),
+                'turnos' => array_values(array_map(function ($tNombre) use ($turnosMap) {
                     $t = $turnosMap[$tNombre] ?? null;
                     return [
-                        'nombre' => $tNombre,
-                        'hora_inicio' => $t ? $t->hora_inicio : '06:00',
-                        'hora_fin' => $t ? $t->hora_fin : '14:00',
-                        'color' => $t ? $t->color : '#16a34a',
+                        'nombre' => (string) $tNombre,
+                        'hora_inicio' => $t ? (string) $t->hora_inicio : '06:00',
+                        'hora_fin' => $t ? (string) $t->hora_fin : '14:00',
+                        'color' => $t ? (string) $t->color : '#16a34a',
                     ];
-                }, array_unique($turnosNombres)),
+                }, $turnosNombres)),
                 'rutas' => $zona->rutas->map(fn ($r) => $this->formatearRutaParaApi($r)),
                 'servicio_hoy' => $detalleHoy ? [
                     'programacion_detalle_id' => $detalleHoy->id,

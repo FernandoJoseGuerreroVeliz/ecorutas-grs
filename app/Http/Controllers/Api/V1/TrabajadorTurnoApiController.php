@@ -160,6 +160,8 @@ class TrabajadorTurnoApiController extends Controller
             'asistencia_entrada_marcada' => ($miembro['presente'] ?? false) || $detalle->estado === 'En Curso',
             'asistencia_entrada_hora' => $miembro['presente'] ? $miembro['hora_marcacion'] : null,
             'puede_iniciar_turno' => $motivos === [],
+            'en_horario_inicio' => $this->equipoService->mensajeFueraDeHorarioInicio($detalle) === null,
+            'mensaje_horario_inicio' => $this->equipoService->mensajeFueraDeHorarioInicio($detalle),
             'motivos_bloqueo' => $motivos,
             'equipo' => $equipo,
             'integrantes_faltantes' => $faltantes,
