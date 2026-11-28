@@ -66,11 +66,17 @@
                 <a href="{{ route('vehiculos.catalogos') }}"
                    data-perm-any="brands.menu,brandmodels.menu,colors.menu,vehicletypes.menu"
                    class="nav-submenu-item {{ request()->routeIs('vehiculos.catalogos') ? 'active' : '' }}"
-                   style="{{ !$canVehiculosCatalogos ? 'display: none !important;' : '' }}">Catálogos Base</a>
+                   style="display: {{ $canVehiculosCatalogos ? 'flex' : 'none !important' }}; align-items: center; gap: 0.5rem;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+                    <span>Catálogos Base</span>
+                </a>
                 <a href="{{ route('vehiculos.index') }}"
                    data-perm-any="vehicles.menu"
                    class="nav-submenu-item {{ request()->routeIs('vehiculos.index') ? 'active' : '' }}"
-                   style="{{ !$canVehiculosIndex ? 'display: none !important;' : '' }}">Registro de Vehículos</a>
+                   style="display: {{ $canVehiculosIndex ? 'flex' : 'none !important' }}; align-items: center; gap: 0.5rem;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0zM13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1"/></svg>
+                    <span>Registro de Vehículos</span>
+                </a>
             </div>
         </div>
 
@@ -151,11 +157,17 @@
                 <a href="{{ route('zonas.index') }}"
                    data-perm-any="zones.menu,zones.map-view"
                    class="nav-submenu-item {{ request()->routeIs('zonas.index') ? 'active' : '' }}"
-                   style="{{ !$canZonas ? 'display: none !important;' : '' }}">Zonas y Perímetros</a>
+                   style="display: {{ $canZonas ? 'flex' : 'none !important' }}; align-items: center; gap: 0.5rem;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                    <span>Zonas y Perímetros</span>
+                </a>
                 <a href="{{ route('zonas.rutas') }}"
                    data-perm-any="zones.menu,zones.map-view"
                    class="nav-submenu-item {{ request()->routeIs('zonas.rutas') ? 'active' : '' }}"
-                   style="{{ !$canZonas ? 'display: none !important;' : '' }}">Rutas de Recojo</a>
+                   style="display: {{ $canZonas ? 'flex' : 'none !important' }}; align-items: center; gap: 0.5rem;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+                    <span>Rutas de Recojo</span>
+                </a>
             </div>
         </div>
 
@@ -180,23 +192,38 @@
                 <a href="{{ route('programacion.turnos') }}"
                    data-perm-any="shifts.menu"
                    class="nav-submenu-item {{ request()->routeIs('programacion.turnos') ? 'active' : '' }}"
-                   style="{{ !$canTurnos ? 'display: none !important;' : '' }}">Turnos Operativos</a>
+                   style="display: {{ $canTurnos ? 'flex' : 'none !important' }}; align-items: center; gap: 0.5rem;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <span>Turnos Operativos</span>
+                </a>
                 <a href="{{ route('programacion.index') }}"
                    data-perm-any="scheduling.menu"
                    class="nav-submenu-item {{ request()->routeIs('programacion.index') ? 'active' : '' }}"
-                   style="{{ !$canProgramaciones ? 'display: none !important;' : '' }}">Programaciones</a>
+                   style="display: {{ $canProgramaciones ? 'flex' : 'none !important' }}; align-items: center; gap: 0.5rem;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                    <span>Programaciones</span>
+                </a>
                 <a href="{{ route('programacion.iniciar') }}"
                    data-perm-any="scheduling.menu"
                    class="nav-submenu-item {{ request()->routeIs('programacion.iniciar') ? 'active' : '' }}"
-                   style="{{ !$canProgramaciones ? 'display: none !important;' : '' }}">Iniciar Recorrido</a>
+                   style="display: {{ $canProgramaciones ? 'flex' : 'none !important' }}; align-items: center; gap: 0.5rem;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <span>Iniciar Recorrido</span>
+                </a>
                 <a href="{{ route('programacion.feriados.index') }}"
                    data-perm-any="holidays.menu"
                    class="nav-submenu-item {{ request()->routeIs('programacion.feriados.*') ? 'active' : '' }}"
-                   style="{{ !$canFeriados ? 'display: none !important;' : '' }}">Feriados</a>
+                   style="display: {{ $canFeriados ? 'flex' : 'none !important' }}; align-items: center; gap: 0.5rem;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+                    <span>Feriados</span>
+                </a>
                 <a href="{{ route('programacion.grupos.index') }}"
                    data-perm-any="employeegroups.menu"
                    class="nav-submenu-item {{ request()->routeIs('programacion.grupos.*') ? 'active' : '' }}"
-                   style="{{ !$canGrupos ? 'display: none !important;' : '' }}">Grupos de Personal</a>
+                   style="display: {{ $canGrupos ? 'flex' : 'none !important' }}; align-items: center; gap: 0.5rem;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                    <span>Grupos de Personal</span>
+                </a>
             </div>
         </div>
 
@@ -279,8 +306,18 @@
                 </span>
             </a>
             <div class="nav-submenu">
-                <a href="{{ route('reportes.ciudadanos') }}" class="nav-submenu-item {{ request()->routeIs('reportes.ciudadanos') ? 'active' : '' }}">Comentarios de Ciudadanos</a>
-                <a href="{{ route('reportes.trabajadores') }}" class="nav-submenu-item {{ request()->routeIs('reportes.trabajadores') ? 'active' : '' }}">Reportes de Trabajadores</a>
+                <a href="{{ route('reportes.ciudadanos') }}"
+                   class="nav-submenu-item {{ request()->routeIs('reportes.ciudadanos') ? 'active' : '' }}"
+                   style="display: flex; align-items: center; gap: 0.5rem;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z"/></svg>
+                    <span>Comentarios de Ciudadanos</span>
+                </a>
+                <a href="{{ route('reportes.trabajadores') }}"
+                   class="nav-submenu-item {{ request()->routeIs('reportes.trabajadores') ? 'active' : '' }}"
+                   style="display: flex; align-items: center; gap: 0.5rem;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                    <span>Reportes de Trabajadores</span>
+                </a>
             </div>
         </div>
 
