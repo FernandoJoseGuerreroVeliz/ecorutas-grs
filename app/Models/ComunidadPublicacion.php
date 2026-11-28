@@ -36,4 +36,26 @@ class ComunidadPublicacion extends Model
     {
         return $this->belongsTo(Zona::class, 'zona_id');
     }
+
+    public function getFotoUrlAttribute($value): ?string
+    {
+        if (empty($value)) {
+            return null;
+        }
+
+        if (str_starts_with($value, 'data:image/')) {
+            return $value;
+        }
+
+        $cleanPath = StorageFile::normalizeRelativePath($value);
+        if (!$cleanPath) {
+            return null;
+        }
+
+        if (!StorageFile::existeORestaurar($cleanPath)) {
+            return null;
+        }
+
+        return url('storage/' . $cleanPath);
+    }
 }

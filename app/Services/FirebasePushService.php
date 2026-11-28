@@ -71,12 +71,39 @@ class FirebasePushService
                             'title' => $title,
                             'body' => $body,
                         ],
-                        'data' => $stringData,
+                        'data' => array_merge($stringData, [
+                            'title' => $title,
+                            'body' => $body,
+                        ]),
                         'android' => [
                             'priority' => 'HIGH',
+                            'ttl' => '3600s',
                             'notification' => [
                                 'sound' => 'default',
-                                'channel_id' => 'ecorutas_proximidad',
+                                'channel_id' => 'ecorutas_proximity_channel',
+                                'notification_priority' => 'PRIORITY_MAX',
+                                'visibility' => 'PUBLIC',
+                                'default_sound' => true,
+                                'default_vibrate_timings' => true,
+                                'default_light_settings' => true,
+                            ],
+                        ],
+                        'apns' => [
+                            'headers' => [
+                                'apns-priority' => '10',
+                                'apns-push-type' => 'alert',
+                            ],
+                            'payload' => [
+                                'aps' => [
+                                    'alert' => [
+                                        'title' => $title,
+                                        'body' => $body,
+                                    ],
+                                    'sound' => 'default',
+                                    'badge' => 1,
+                                    'content-available' => 1,
+                                    'mutable-content' => 1,
+                                ],
                             ],
                         ],
                     ],
@@ -243,8 +270,12 @@ class FirebasePushService
      */
     public function notificarProximidadCamion(int $zonaId, string $nombreCamion, string $nombreZona): array
     {
-        $tokens = FcmToken::where('zona_id', $zonaId)
-            ->where('activo', true)
+        $tokens = FcmToken::where('activo', true)
+            ->where('token', 'not like', 'fcm_token_%')
+            ->where(function ($q) use ($zonaId) {
+                $q->where('zona_id', $zonaId)
+                    ->orWhereNull('zona_id');
+            })
             ->pluck('token')
             ->toArray();
 

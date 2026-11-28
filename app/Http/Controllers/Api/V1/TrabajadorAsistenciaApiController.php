@@ -28,6 +28,13 @@ class TrabajadorAsistenciaApiController extends Controller
         $asistenciasTurno = AsistenciaCicloService::obtenerAsistenciasTurno($personal->id, $ciclo);
         $estado = AsistenciaCicloService::calcularEstadoCiclo($asistenciasTurno, $personal->id);
 
+        if ($asistenciasTurno->isEmpty() && $estado['esta_dentro']) {
+            $ultimaGlobal = AsistenciaCicloService::obtenerUltimaAsistenciaGlobal($personal->id);
+            if ($ultimaGlobal) {
+                $asistenciasTurno = collect([$ultimaGlobal]);
+            }
+        }
+
         $registrosFormateados = $asistenciasTurno->map(function ($a) {
             return [
                 'id' => $a->id,
@@ -151,10 +158,14 @@ class TrabajadorAsistenciaApiController extends Controller
             return response()->json(['success' => false, 'message' => 'Acceso exclusivo para trabajadores.'], 403);
         }
 
-        $ciclo = AsistenciaCicloService::determinarCicloTurno($personal, Carbon::now());
-        $asistenciasTurno = AsistenciaCicloService::obtenerAsistenciasTurno($personal->id, $ciclo);
+        $asistencias = Asistencia::where('personal_id', $personal->id)
+            ->orderByDesc('fecha')
+            ->orderByDesc('hora')
+            ->orderByDesc('id')
+            ->limit(60)
+            ->get();
 
-        $data = $asistenciasTurno->map(function ($a) {
+        $data = $asistencias->map(function ($a) {
             return [
                 'id' => $a->id,
                 'fecha' => $a->fecha ? $a->fecha->format('d/m/Y') : '',

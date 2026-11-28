@@ -177,13 +177,14 @@ class ConductorGpsApiController extends Controller
 
             $cacheKey = "fcm_notif_camion_{$detalle->id}_zona_{$detalle->zona_id}";
             if (!Cache::has($cacheKey)) {
-                Cache::put($cacheKey, true, 2700); // 45 minutos de ventana de no duplicidad
-
                 $vehiculo = $detalle->vehiculo;
                 $camionNombre = $vehiculo ? ($vehiculo->placa ?? "Unidad #{$vehiculo->id}") : 'Camión Recolector';
                 $zonaNombre = $detalle->zona?->nombre ?? 'Tu sector';
 
-                $this->pushService->notificarProximidadCamion($detalle->zona_id, $camionNombre, $zonaNombre);
+                $res = $this->pushService->notificarProximidadCamion($detalle->zona_id, $camionNombre, $zonaNombre);
+                if (!empty($res['success']) && empty($res['mock'])) {
+                    Cache::put($cacheKey, true, 900); // 15 minutos de ventana anti-spam tras envío real exitoso
+                }
             }
         } catch (\Throwable $e) {
             // No interrumpir el flujo GPS si la notificación falla

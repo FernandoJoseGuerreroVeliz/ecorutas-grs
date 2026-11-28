@@ -13,12 +13,15 @@ Route::get('/', function () {
     return auth()->check() ? redirect()->route('dashboard') : redirect()->route('login');
 });
 
-// Ruta pública para servir imágenes y archivos de storage (incidencias, vehículos, etc.) si no existe symlink
+// Ruta pública para servir imágenes y archivos de storage (incidencias, vehículos, etc.) y auto-restaurar desde BD tras redeploy
 Route::get('/storage/{path}', function (string $path) {
+    \App\Models\StorageFile::existeORestaurar($path);
+
     $candidates = [
         storage_path('app/public/'.$path),
         storage_path('app/'.$path),
         storage_path($path),
+        public_path('storage/'.$path),
         public_path($path),
     ];
 
@@ -32,7 +35,12 @@ Route::get('/storage/{path}', function (string $path) {
         return \Illuminate\Support\Facades\Storage::disk('public')->response($path);
     }
 
-    abort(404);
+    // Si es un archivo de imagen antiguo eliminado antes de la persistencia en BD, devolver PNG transparente 1x1 (evita errores 404 en consola)
+    $transparentPng = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=');
+    return response($transparentPng, 200, [
+        'Content-Type' => 'image/png',
+        'Cache-Control' => 'public, max-age=86400',
+    ]);
 })->where('path', '.*');
 
 // Rutas protegidas que requieren autenticación y validación de permisos por módulo

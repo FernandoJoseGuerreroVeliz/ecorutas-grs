@@ -11,8 +11,9 @@ fi
 chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
 chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache
 
-# Enlace simbolico para storage publico
+# Enlace simbolico para storage publico y migraciones pendientes
 php artisan storage:link --no-interaction || true
+php artisan migrate --force --no-interaction || true
 
 # Cache en produccion si APP_ENV es production
 if [ "$APP_ENV" = "production" ]; then

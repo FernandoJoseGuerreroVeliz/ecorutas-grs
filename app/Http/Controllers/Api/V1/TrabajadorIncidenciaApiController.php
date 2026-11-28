@@ -113,9 +113,14 @@ class TrabajadorIncidenciaApiController extends Controller
         $fotoUrl = null;
         if ($request->hasFile('foto')) {
             $archivo = $request->file('foto');
-            $nombreArchivo = 'incidencia_' . time() . '_' . uniqid() . '.' . $archivo->getClientOriginalExtension();
+            $ext = $archivo->getClientOriginalExtension() ?: 'jpg';
+            $nombreArchivo = 'incidencia_' . time() . '_' . uniqid() . '.' . $ext;
             $path = $archivo->storeAs('incidencias', $nombreArchivo, 'public');
             $fotoUrl = 'storage/' . $path;
+            $rawBytes = @file_get_contents($archivo->getRealPath());
+            if ($rawBytes !== false) {
+                \App\Models\StorageFile::guardar('incidencias/' . $nombreArchivo, $rawBytes, $archivo->getMimeType() ?: 'image/jpeg');
+            }
         } elseif ($request->filled('foto_base64')) {
             try {
                 $base64Image = $request->input('foto_base64');
@@ -129,6 +134,7 @@ class TrabajadorIncidenciaApiController extends Controller
                 if ($imageData !== false) {
                     $nombreArchivo = 'incidencia_' . time() . '_' . uniqid() . '.' . $type;
                     Storage::disk('public')->put('incidencias/' . $nombreArchivo, $imageData);
+                    \App\Models\StorageFile::guardar('incidencias/' . $nombreArchivo, $imageData, 'image/' . ($type === 'jpg' ? 'jpeg' : $type));
                     $fotoUrl = 'storage/incidencias/' . $nombreArchivo;
                 }
             } catch (\Throwable $e) {

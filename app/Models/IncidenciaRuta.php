@@ -55,19 +55,21 @@ class IncidenciaRuta extends Model
             return null;
         }
 
-        // Si contiene storage/ o incidencias/ extrae la ruta interna limpia y genera la URL con el host actual
-        if (preg_match('/(?:storage\/|incidencias\/)(.*)$/', $value, $matches)) {
-            $subpath = ltrim($matches[0], '/');
-            if (!str_starts_with($subpath, 'storage/')) {
-                $subpath = 'storage/' . $subpath;
-            }
-            return url($subpath);
-        }
-
-        if (str_starts_with($value, 'http://') || str_starts_with($value, 'https://')) {
+        if (str_starts_with($value, 'data:image/')) {
             return $value;
         }
 
-        return url('storage/' . ltrim($value, '/'));
+        $cleanPath = StorageFile::normalizeRelativePath($value);
+        if (!$cleanPath) {
+            return null;
+        }
+
+        // Verifica existencia en disco o restaura automáticamente desde BD tras un redeploy.
+        // Si es una foto antigua perdida que no existe ni en disco ni en BD, retorna null para evitar 404.
+        if (!StorageFile::existeORestaurar($cleanPath)) {
+            return null;
+        }
+
+        return url('storage/' . $cleanPath);
     }
 }

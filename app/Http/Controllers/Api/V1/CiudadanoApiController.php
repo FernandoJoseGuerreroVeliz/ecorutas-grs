@@ -84,7 +84,14 @@ class CiudadanoApiController extends Controller
 
         $hoy = Carbon::today()->format('Y-m-d');
         $detalleHoy = ProgramacionDetalle::where('zona_id', $zonaDetectada->id)
-            ->whereDate('fecha', $hoy)
+            ->where('estado', '!=', 'Cancelado')
+            ->where(function ($q) use ($hoy) {
+                $q->whereDate('fecha', $hoy)
+                    ->orWhere('estado', 'En Curso');
+            })
+            ->orderByRaw("CASE WHEN estado = 'En Curso' THEN 0 WHEN estado IN ('Programado', 'Reprogramado') THEN 1 WHEN estado = 'Finalizado' THEN 2 ELSE 3 END")
+            ->orderByDesc('fecha')
+            ->orderByDesc('id')
             ->with(['vehiculo', 'conductor'])
             ->first();
 
@@ -145,11 +152,15 @@ class CiudadanoApiController extends Controller
             $turnosNombres = array_unique($turnosNombres);
             sort($diasDias);
 
-            // Detalle programado para hoy (priorizando En Curso y activos sobre cancelados)
+            // Detalle programado para hoy o en curso activo (priorizando En Curso y activos sobre cancelados)
             $detalleHoy = ProgramacionDetalle::where('zona_id', $zona->id)
-                ->whereDate('fecha', $hoy)
                 ->where('estado', '!=', 'Cancelado')
+                ->where(function ($q) use ($hoy) {
+                    $q->whereDate('fecha', $hoy)
+                        ->orWhere('estado', 'En Curso');
+                })
                 ->orderByRaw("CASE WHEN estado = 'En Curso' THEN 0 WHEN estado IN ('Programado', 'Reprogramado') THEN 1 WHEN estado = 'Finalizado' THEN 2 ELSE 3 END")
+                ->orderByDesc('fecha')
                 ->orderByDesc('id')
                 ->first();
 
@@ -209,7 +220,14 @@ class CiudadanoApiController extends Controller
 
         $hoy = Carbon::today()->format('Y-m-d');
         $detalleHoy = ProgramacionDetalle::where('zona_id', $zona->id)
-            ->whereDate('fecha', $hoy)
+            ->where('estado', '!=', 'Cancelado')
+            ->where(function ($q) use ($hoy) {
+                $q->whereDate('fecha', $hoy)
+                    ->orWhere('estado', 'En Curso');
+            })
+            ->orderByRaw("CASE WHEN estado = 'En Curso' THEN 0 WHEN estado IN ('Programado', 'Reprogramado') THEN 1 WHEN estado = 'Finalizado' THEN 2 ELSE 3 END")
+            ->orderByDesc('fecha')
+            ->orderByDesc('id')
             ->with(['vehiculo', 'conductor'])
             ->first();
 

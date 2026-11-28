@@ -91,7 +91,7 @@
                             @if($reporte->foto_url)
                                 <div style="margin-top: 10px;">
                                     <a href="{{ $reporte->foto_url }}" target="_blank" rel="noopener">
-                                        <img src="{{ $reporte->foto_url }}" alt="Foto de incidencia" style="height: 90px; width: auto; border-radius: 8px; border: 1px solid #CBD5E1; object-fit: cover;" />
+                                        <img src="{{ $reporte->foto_url }}" alt="Foto de incidencia" onerror="this.onerror=null;this.closest('div').style.display='none';" style="height: 90px; width: auto; border-radius: 8px; border: 1px solid #CBD5E1; object-fit: cover;" />
                                     </a>
                                 </div>
                             @endif

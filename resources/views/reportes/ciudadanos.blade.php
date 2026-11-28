@@ -81,7 +81,7 @@
                             @if($comentario->foto_url)
                                 <div style="margin-top: 10px;">
                                     <a href="{{ $comentario->foto_url }}" target="_blank" rel="noopener">
-                                        <img src="{{ $comentario->foto_url }}" alt="Foto vecinal adjunta" style="height: 90px; width: auto; border-radius: 8px; border: 1px solid #CBD5E1; object-fit: cover;" />
+                                        <img src="{{ $comentario->foto_url }}" alt="Foto vecinal adjunta" onerror="this.onerror=null;this.closest('div').style.display='none';" style="height: 90px; width: auto; border-radius: 8px; border: 1px solid #CBD5E1; object-fit: cover;" />
                                     </a>
                                 </div>
                             @endif

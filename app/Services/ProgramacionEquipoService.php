@@ -17,6 +17,10 @@ class ProgramacionEquipoService
 
     public function esFechaOperativa(ProgramacionDetalle $detalle): bool
     {
+        if ($detalle->estado === 'En Curso') {
+            return true;
+        }
+
         if ($detalle->fecha->isToday()) {
             return true;
         }
@@ -42,6 +46,9 @@ class ProgramacionEquipoService
         if ($turno?->cruza_medianoche) {
             $inicio = Carbon::parse($detalle->fecha->format('Y-m-d').' '.$turno->hora_inicio)->subHour();
             $fin = Carbon::parse($detalle->fecha->format('Y-m-d').' '.$turno->hora_fin)->addDay();
+        }
+        if ($detalle->estado === 'En Curso' && now()->gt($fin)) {
+            $fin = now()->endOfDay();
         }
 
         $marcaciones = Asistencia::whereIn('personal_id', $personas->pluck('id'))

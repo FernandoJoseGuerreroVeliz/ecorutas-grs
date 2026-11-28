@@ -60,7 +60,10 @@ class TrabajadorTurnoApiController extends Controller
     {
         $personal = $this->trabajador($request);
         $detalles = $this->programacionesAsignadas($personal)
-            ->whereBetween('fecha', [today()->subDay()->toDateString(), today()->toDateString()])
+            ->where(function (Builder $q): void {
+                $q->whereBetween('fecha', [today()->subDay()->toDateString(), today()->toDateString()])
+                    ->orWhere('estado', 'En Curso');
+            })
             ->orderByRaw("
                 CASE 
                     WHEN estado = 'En Curso' THEN 0 
@@ -107,6 +110,8 @@ class TrabajadorTurnoApiController extends Controller
             'es_conductor' => (int) $detalle->conductor_id === (int) $personal->id,
             'rol_en_turno' => (int) $detalle->conductor_id === (int) $personal->id ? 'Conductor' : 'Ayudante',
             'observaciones' => $detalle->observaciones,
+            'ultima_lat' => $detalle->ultima_lat ? (float) $detalle->ultima_lat : null,
+            'ultima_lng' => $detalle->ultima_lng ? (float) $detalle->ultima_lng : null,
             'vehiculo' => $detalle->vehiculo ? ['id' => $detalle->vehiculo->id, 'placa' => $detalle->vehiculo->placa, 'modelo' => $detalle->vehiculo->modelo] : null,
             'zona' => $detalle->zona ? ['id' => $detalle->zona->id, 'nombre' => $detalle->zona->nombre, 'codigo' => $detalle->zona->codigo] : null,
         ];
@@ -134,16 +139,25 @@ class TrabajadorTurnoApiController extends Controller
         $turnoPersonal = $detalle->turnosPersonal->firstWhere('personal_id', $personal->id);
         $turnoCatalogo = $this->equipoService->turno($detalle);
 
+        $estadoTurnoPersonal = $turnoPersonal?->estado ?? 'Pendiente';
+        if ($detalle->estado === 'En Curso' && $estadoTurnoPersonal === 'Pendiente') {
+            $estadoTurnoPersonal = 'En Curso';
+        } elseif ($detalle->estado === 'Finalizado') {
+            $estadoTurnoPersonal = 'Finalizado';
+        }
+
         return [
             ...$this->resumen($detalle, $personal),
             'horario_turno' => $turnoCatalogo?->horario ?? '',
             'color_turno' => $turnoCatalogo?->color ?? '#16a34a',
-            'estado_turno_personal' => $turnoPersonal?->estado ?? 'Pendiente',
-            'hora_inicio_personal' => $turnoPersonal?->hora_inicio?->format('h:i A'),
-            'hora_fin_personal' => $turnoPersonal?->hora_fin?->format('h:i A'),
+            'estado_turno_personal' => $estadoTurnoPersonal,
+            'hora_inicio_personal' => $turnoPersonal?->hora_inicio?->format('h:i A')
+                ?? ($detalle->hora_inicio_recorrido ? \Carbon\Carbon::parse($detalle->hora_inicio_recorrido)->format('h:i A') : null),
+            'hora_fin_personal' => $turnoPersonal?->hora_fin?->format('h:i A')
+                ?? ($detalle->hora_fin_recorrido ? \Carbon\Carbon::parse($detalle->hora_fin_recorrido)->format('h:i A') : null),
             'hora_inicio_recorrido' => $detalle->hora_inicio_recorrido,
             'hora_fin_recorrido' => $detalle->hora_fin_recorrido,
-            'asistencia_entrada_marcada' => $miembro['presente'] ?? false,
+            'asistencia_entrada_marcada' => ($miembro['presente'] ?? false) || $detalle->estado === 'En Curso',
             'asistencia_entrada_hora' => $miembro['presente'] ? $miembro['hora_marcacion'] : null,
             'puede_iniciar_turno' => $motivos === [],
             'motivos_bloqueo' => $motivos,
@@ -220,15 +234,18 @@ class TrabajadorTurnoApiController extends Controller
             return $query->lockForUpdate()->findOrFail($validated['programacion_detalle_id']);
         }
 
-        // Buscar solo programaciones activas (no canceladas) para hoy
-        $detalles = $query->whereDate('fecha', today())
-            ->where('estado', '!=', 'Cancelado')
-            ->orderByRaw("CASE WHEN estado = 'En Curso' THEN 0 ELSE 1 END")
+        // Buscar primero cualquier programación 'En Curso' o las activas de hoy
+        $detalles = $query->where('estado', '!=', 'Cancelado')
+            ->where(function (Builder $q): void {
+                $q->where('estado', 'En Curso')
+                    ->orWhereDate('fecha', today());
+            })
+            ->orderByRaw("CASE WHEN estado = 'En Curso' THEN 0 WHEN estado IN ('Programado', 'Reprogramado') THEN 1 ELSE 2 END")
+            ->orderByDesc('fecha')
             ->orderByDesc('id')
             ->lockForUpdate()
             ->get();
 
-        abort_if($detalles->count() > 1, 422, 'Selecciona la programación que deseas gestionar.');
         abort_if($detalles->isEmpty(), 404, 'No tienes un turno activo asignado para hoy.');
 
         return $detalles->first();
@@ -280,6 +297,15 @@ class TrabajadorTurnoApiController extends Controller
                 'ultima_lng' => $initLng ?? $detalle->ultima_lng,
                 'ubicacion_actualizada_en' => $ahora,
             ]);
+
+            // Notificar por Firebase a los vecinos de la zona que el camión ha iniciado el recorrido
+            try {
+                if ($detalle->zona_id) {
+                    $placa = $detalle->vehiculo?->placa ?? 'Camión Recolector';
+                    $zonaNom = $detalle->zona?->nombre ?? 'Tu sector';
+                    app(\App\Services\FirebasePushService::class)->notificarProximidadCamion((int) $detalle->zona_id, $placa, $zonaNom);
+                }
+            } catch (\Throwable $e) {}
 
             $faltantes = array_values(array_filter($equipo, fn (array $m): bool => ! $m['presente']));
             $msg = empty($faltantes)

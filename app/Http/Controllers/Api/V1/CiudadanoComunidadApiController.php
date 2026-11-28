@@ -80,9 +80,14 @@ class CiudadanoComunidadApiController extends Controller
         $fotoUrl = null;
         if ($request->hasFile('foto')) {
             $archivo = $request->file('foto');
-            $nombreArchivo = 'comunidad_' . time() . '_' . uniqid() . '.' . $archivo->getClientOriginalExtension();
+            $ext = $archivo->getClientOriginalExtension() ?: 'jpg';
+            $nombreArchivo = 'comunidad_' . time() . '_' . uniqid() . '.' . $ext;
             $path = $archivo->storeAs('comunidad', $nombreArchivo, 'public');
-            $fotoUrl = asset('storage/' . $path);
+            $fotoUrl = 'storage/' . $path;
+            $rawBytes = @file_get_contents($archivo->getRealPath());
+            if ($rawBytes !== false) {
+                \App\Models\StorageFile::guardar('comunidad/' . $nombreArchivo, $rawBytes, $archivo->getMimeType() ?: 'image/jpeg');
+            }
         } elseif ($request->filled('foto_base64')) {
             try {
                 $base64Image = $request->input('foto_base64');
@@ -96,7 +101,8 @@ class CiudadanoComunidadApiController extends Controller
                 if ($imageData !== false) {
                     $nombreArchivo = 'comunidad_' . time() . '_' . uniqid() . '.' . $type;
                     Storage::disk('public')->put('comunidad/' . $nombreArchivo, $imageData);
-                    $fotoUrl = asset('storage/comunidad/' . $nombreArchivo);
+                    \App\Models\StorageFile::guardar('comunidad/' . $nombreArchivo, $imageData, 'image/' . ($type === 'jpg' ? 'jpeg' : $type));
+                    $fotoUrl = 'storage/comunidad/' . $nombreArchivo;
                 }
             } catch (\Throwable $e) {
                 // Continuar sin foto si falla base64
