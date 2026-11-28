@@ -746,9 +746,33 @@ $(document).ready(function () {
 
     // Inicializar Google Map
     async function initMap() {
-        if (!map && window.google && window.google.maps) {
-            const mapEl = document.getElementById('mapMonitoreoGoogle');
-            if (!mapEl) return;
+        if (map) return;
+        const mapEl = document.getElementById('mapMonitoreoGoogle');
+        if (!mapEl) return;
+
+        if (!window.google || !window.google.maps) {
+            mapEl.innerHTML = `
+                <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;color:#64748b;gap:10px;padding:20px;text-align:center;">
+                    <i class="fa-solid fa-triangle-exclamation" style="font-size:2rem;color:#f59e0b;"></i>
+                    <p style="margin:0;font-weight:700;color:#334155;">Google Maps no disponible</p>
+                    <small>Verifique la configuración de GOOGLE_MAPS_API_KEY en el servidor.</small>
+                </div>
+            `;
+            return;
+        }
+
+        try {
+            if (typeof google.maps.importLibrary === 'function') {
+                await Promise.all([
+                    google.maps.importLibrary('maps'),
+                    google.maps.importLibrary('marker')
+                ]);
+            }
+
+            if (!google.maps.Map) {
+                console.error("google.maps.Map no disponible tras importLibrary.");
+                return;
+            }
 
             map = new google.maps.Map(mapEl, {
                 center: { lat: -6.7714, lng: -79.8409 },
@@ -760,6 +784,15 @@ $(document).ready(function () {
             });
 
             infoWindow = new google.maps.InfoWindow();
+        } catch (err) {
+            console.error('Error al inicializar Google Maps:', err);
+            mapEl.innerHTML = `
+                <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;color:#ef4444;gap:10px;padding:20px;text-align:center;">
+                    <i class="fa-solid fa-triangle-exclamation" style="font-size:2rem;"></i>
+                    <p style="margin:0;font-weight:700;">Error al cargar Google Maps</p>
+                    <small style="color:#64748b;">${err.message || 'Error de conexión con la API de Google Maps'}</small>
+                </div>
+            `;
         }
     }
 
@@ -793,7 +826,11 @@ $(document).ready(function () {
                 $('#lblHoraInicio').text(d.hora_inicio || '—');
                 $('#lblHoraFin').text(d.hora_fin || '—');
 
-                if (!map || !window.google || !window.google.maps) return;
+                // 2. Renderizar Paneles Laterales (Novedades & SOS y Opción B: Puntos GPS)
+                renderNovedadesPanel(d);
+                renderTelemetriaPanel(d);
+
+                if (!map || !window.google || !window.google.maps || !google.maps.LatLngBounds) return;
 
                 limpiarCapas();
                 const bounds = new google.maps.LatLngBounds();
@@ -946,12 +983,6 @@ $(document).ready(function () {
                 if (!esPolling && hasBounds) {
                     map.fitBounds(bounds, { top: 40, right: 40, bottom: 40, left: 40 });
                 }
-
-                // 8. Renderizar Panel Lateral: Novedades & SOS
-                renderNovedadesPanel(d);
-
-                // 9. Renderizar Panel Lateral: Opción B: Puntos GPS
-                renderTelemetriaPanel(d);
             }
         });
     }
@@ -1189,7 +1220,9 @@ $(document).ready(function () {
     });
 
     // Inicializar mapa y datos
-    initMap().then(() => {
+    initMap().catch(err => {
+        console.error("Error al cargar Google Maps:", err);
+    }).finally(() => {
         cargarDatos(false);
     });
 
