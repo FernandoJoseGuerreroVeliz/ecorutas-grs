@@ -819,12 +819,19 @@ $(document).ready(function () {
 
                 // 1. Actualizar cabecera
                 if (d.ultima_posicion) {
-                    $('#headerVelocidad').text(`${d.ultima_posicion.velocidad_kmh.toFixed(1)} km/h`);
+                    const velMostrada = d.es_finalizado ? 0.0 : d.ultima_posicion.velocidad_kmh;
+                    $('#headerVelocidad').text(`${velMostrada.toFixed(1)} km/h`);
                     $('#headerLatido').text(d.ultima_posicion.actualizado_en);
                 }
                 $('#lblTotalPuntos').text(d.total_puntos_recorridos);
                 $('#lblHoraInicio').text(d.hora_inicio || '—');
                 $('#lblHoraFin').text(d.hora_fin || '—');
+
+                // Si el recorrido ya finalizó, detener el polling automático para mantener fija la última posición del camión
+                if (d.es_finalizado && pollingTimer) {
+                    clearInterval(pollingTimer);
+                    pollingTimer = null;
+                }
 
                 // 2. Renderizar Paneles Laterales (Novedades & SOS y Opción B: Puntos GPS)
                 renderNovedadesPanel(d);

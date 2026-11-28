@@ -1288,10 +1288,15 @@ class ProgramacionController extends Controller
         $estadoAnterior = $detalle->estado;
         $nuevoEstado = $request->estado;
 
-        $detalle->update([
+        $datosUpdate = [
             'estado' => $nuevoEstado,
             'observaciones' => $request->motivo ?: $detalle->observaciones,
-        ]);
+        ];
+        if ($nuevoEstado === 'Finalizado') {
+            $datosUpdate['hora_fin_recorrido'] = $detalle->hora_fin_recorrido ?? now();
+            $datosUpdate['velocidad_kmh'] = 0;
+        }
+        $detalle->update($datosUpdate);
 
         if ($detalle->programacion) {
             $motivoTexto = $request->motivo ? " Motivo: {$request->motivo}." : '';

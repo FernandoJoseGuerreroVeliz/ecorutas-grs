@@ -42,6 +42,15 @@ class ConductorGpsApiController extends Controller
             ], 403);
         }
 
+        if ($detalle->estado !== 'En Curso') {
+            return response()->json([
+                'success' => false,
+                'finalizado' => $detalle->estado === 'Finalizado',
+                'estado' => $detalle->estado,
+                'message' => 'El recorrido ya no se encuentra en curso. Transmisión GPS detenida.',
+            ], 422);
+        }
+
         $ahora = Carbon::now();
         $vel = $validated['velocidad_kmh'] ?? 0;
         $rumbo = $validated['rumbo'] ?? 0;
@@ -101,6 +110,15 @@ class ConductorGpsApiController extends Controller
                 'success' => false,
                 'message' => 'Solo el conductor asignado puede transmitir la ubicacion del vehiculo.',
             ], 403);
+        }
+
+        if ($detalle->estado !== 'En Curso') {
+            return response()->json([
+                'success' => false,
+                'finalizado' => $detalle->estado === 'Finalizado',
+                'estado' => $detalle->estado,
+                'message' => 'El recorrido ya no se encuentra en curso. Transmisión GPS detenida.',
+            ], 422);
         }
 
         $ultimoPunto = null;

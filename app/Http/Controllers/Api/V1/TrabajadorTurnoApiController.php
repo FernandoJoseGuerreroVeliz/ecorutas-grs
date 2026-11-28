@@ -343,7 +343,11 @@ class TrabajadorTurnoApiController extends Controller
             }
             $turnos->where('estado', 'En Curso')->update(['estado' => 'Finalizado', 'hora_fin' => $ahora]);
             if ($esConductor) {
-                $detalle->update(['estado' => 'Finalizado', 'hora_fin_recorrido' => $ahora]);
+                $detalle->update([
+                    'estado' => 'Finalizado',
+                    'hora_fin_recorrido' => $ahora,
+                    'velocidad_kmh' => 0,
+                ]);
             }
 
             return response()->json([
