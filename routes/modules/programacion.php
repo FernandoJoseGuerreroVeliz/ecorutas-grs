@@ -51,9 +51,6 @@ Route::prefix('programacion')->name('programacion.')->group(function () {
     Route::patch('/turnos/{turno}/toggle', [TurnoController::class, 'toggleEstado'])->name('turnos.toggle');
     Route::delete('/turnos/{turno}', [TurnoController::class, 'destroy'])->name('turnos.destroy');
 
-    // Despacho / Iniciar Recorrido del Día
-    Route::get('/iniciar-recorrido', [ProgramacionController::class, 'iniciarRecorrido'])->name('iniciar');
-
     // Feriados (afectan la programación de rutas)
     Route::get('/feriados', [FeriadoController::class, 'index'])->name('feriados.index');
     Route::get('/feriados/data', [FeriadoController::class, 'datatable'])->name('feriados.data');

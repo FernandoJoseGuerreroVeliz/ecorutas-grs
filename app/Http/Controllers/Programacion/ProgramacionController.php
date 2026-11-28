@@ -1642,17 +1642,6 @@ class ProgramacionController extends Controller
     }
 
     /**
-     * Despacho y confirmación del inicio de recorrido del día.
-     * Vista: resources/views/programacion/iniciar-recorrido.blade.php
-     * Ruta: GET /programacion/iniciar-recorrido (nombre: programacion.iniciar)
-     */
-    public function iniciarRecorrido(Request $request): View
-    {
-        // TODO: Validar marcación del personal y checklists de vehículos antes de iniciar
-        return view('programacion.iniciar-recorrido');
-    }
-
-    /**
      * @return Collection<int, Personal>
      */
     private function personalActivoDeTipo(string $tipo)

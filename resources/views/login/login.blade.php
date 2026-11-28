@@ -112,9 +112,11 @@
                 </button>
             </form>
 
+            @if (Route::has('register'))
             <div class="login-footer">
                 <p>¿No tienes una cuenta? <a href="{{ route('register') }}">Crear cuenta</a></p>
             </div>
+            @endif
         </div>
     </div>
 </body>
