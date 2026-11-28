@@ -966,7 +966,7 @@ $(document).ready(function () {
                             <div style="font-family:sans-serif;padding:4px;max-width:220px;">
                                 <strong style="font-size:13px;color:${esSos ? '#dc2626' : '#ea580c'};">${inc.tipo}</strong><br>
                                 <span style="font-size:12px;color:#1e293b;">${inc.descripcion || ''}</span><br>
-                                ${inc.foto_url ? `<img src="${inc.foto_url}" style="width:100%;max-height:100px;object-fit:cover;border-radius:6px;margin:4px 0;">` : ''}
+                                ${inc.foto_url ? `<img src="${inc.foto_url}" style="width:100%;max-height:100px;object-fit:cover;border-radius:6px;margin:4px 0;" onerror="this.onerror=null;this.style.display='none';">` : ''}
                                 <small style="color:#64748b;">${inc.autor_nombre} · ${inc.creado_en}</small>
                             </div>
                         `;
@@ -987,10 +987,17 @@ $(document).ready(function () {
         });
     }
 
+    let lastIncidenciasHash = '';
     // Renderizar pestaña Novedades & SOS
     function renderNovedadesPanel(d) {
         const incidencias = d.incidencias || [];
         $('#badgeNovedadesCount').text(incidencias.length);
+
+        const currentHash = JSON.stringify(incidencias.map(i => ({ id: i.id, estado: i.estado })));
+        if (currentHash === lastIncidenciasHash) {
+            return;
+        }
+        lastIncidenciasHash = currentHash;
 
         // Banner SOS si hay emergencia activa
         const sosActivo = incidencias.find(i => i.es_critica && !i.resuelta);
@@ -1053,7 +1060,7 @@ $(document).ready(function () {
                         <span><i class="fa-solid fa-clock"></i> ${inc.creado_en} (${inc.hace_tiempo})</span>
                     </div>
                     <div class="incidencia-desc">${inc.descripcion || 'Sin descripción adicional.'}</div>
-                    ${inc.foto_url ? `<img src="${inc.foto_url}" class="incidencia-img-thumb" alt="Foto novedad">` : ''}
+                    ${inc.foto_url ? `<img src="${inc.foto_url}" class="incidencia-img-thumb" alt="Foto novedad" onerror="this.onerror=null;this.style.display='none';">` : ''}
                     <div class="incidencia-footer">
                         ${inc.lat && inc.lng ? `
                             <button type="button" class="btn-focus-gps btn-centrar-novedad" data-lat="${inc.lat}" data-lng="${inc.lng}">
@@ -1075,10 +1082,16 @@ $(document).ready(function () {
         $('#novedadesListContainer').html(html);
     }
 
+    let lastTelemetriaCount = -1;
     // Renderizar pestaña Opción B: Puntos GPS y Telemetría
     function renderTelemetriaPanel(d) {
         const puntos = d.trazado_real || [];
         $('#badgePuntosCount').text(puntos.length);
+
+        if (puntos.length === lastTelemetriaCount) {
+            return;
+        }
+        lastTelemetriaCount = puntos.length;
 
         if (puntos.length === 0) {
             $('#telemetriaListContainer').html(`
