@@ -60,15 +60,32 @@ class TrabajadorTurnoApiController extends Controller
     {
         $personal = $this->trabajador($request);
         $detalles = $this->programacionesAsignadas($personal)
-            ->whereBetween('fecha', [today()->subDay()->toDateString(), today()->toDateString()])
-            ->orderByRaw("CASE WHEN estado = 'En Curso' THEN 0 ELSE 1 END")
-            ->orderBy('fecha')->orderBy('id')->get()
+            ->where(function (Builder $q): void {
+                $q->whereBetween('fecha', [today()->subDay()->toDateString(), today()->toDateString()])
+                    ->orWhere('estado', 'En Curso');
+            })
+            ->orderByRaw("
+                CASE 
+                    WHEN estado = 'En Curso' THEN 0 
+                    WHEN estado IN ('Programado', 'Reprogramado') THEN 1 
+                    WHEN estado = 'Finalizado' THEN 2 
+                    ELSE 3 
+                END
+            ")
+            ->orderBy('fecha', 'desc')
+            ->orderBy('id', 'desc')
+            ->get()
             ->filter(fn (ProgramacionDetalle $detalle): bool => $this->equipoService->esFechaOperativa($detalle));
+
         $programaciones = $detalles->map(fn (ProgramacionDetalle $detalle): array => $this->datosProgramacion($detalle, $personal))->values();
+
+        // Priorizar la primera programación activa (no cancelada) para la vista principal
+        $activa = $programaciones->first(fn ($p) => ($p['estado_camion'] ?? '') !== 'Cancelado')
+            ?? $programaciones->first();
 
         return response()->json([
             'success' => true,
-            ...($programaciones->first() ?? [
+            ...($activa ?? [
                 'tiene_programacion' => false,
                 'message' => 'No tienes programaciones para el día de hoy.',
             ]),
@@ -79,6 +96,8 @@ class TrabajadorTurnoApiController extends Controller
     /** @return array<string, mixed> */
     private function resumen(ProgramacionDetalle $detalle, Personal $personal): array
     {
+        $turnoCatalogo = $this->equipoService->turno($detalle);
+
         return [
             'tiene_programacion' => true,
             'programacion_detalle_id' => $detalle->id,
@@ -86,10 +105,13 @@ class TrabajadorTurnoApiController extends Controller
             'grupo_nombre' => $detalle->programacion?->grupo_nombre,
             'fecha' => $detalle->fecha->format('Y-m-d'),
             'turno' => $detalle->turno,
+            'horario_turno' => $turnoCatalogo?->horario ?? '',
             'estado_camion' => $detalle->estado,
             'es_conductor' => (int) $detalle->conductor_id === (int) $personal->id,
             'rol_en_turno' => (int) $detalle->conductor_id === (int) $personal->id ? 'Conductor' : 'Ayudante',
             'observaciones' => $detalle->observaciones,
+            'ultima_lat' => $detalle->ultima_lat ? (float) $detalle->ultima_lat : null,
+            'ultima_lng' => $detalle->ultima_lng ? (float) $detalle->ultima_lng : null,
             'vehiculo' => $detalle->vehiculo ? ['id' => $detalle->vehiculo->id, 'placa' => $detalle->vehiculo->placa, 'modelo' => $detalle->vehiculo->modelo] : null,
             'zona' => $detalle->zona ? ['id' => $detalle->zona->id, 'nombre' => $detalle->zona->nombre, 'codigo' => $detalle->zona->codigo] : null,
         ];
@@ -102,7 +124,7 @@ class TrabajadorTurnoApiController extends Controller
         if ($detalle->zona_id) {
             $zona = Zona::conGeoJson()
                 ->with(['rutas' => function ($q) {
-                    $q->where('estado', 'Activa')->with(['puntos' => function ($qp) {
+                    $q->where('estado', 'Activa')->with(['cacheOptimizada', 'puntos' => function ($qp) {
                         $qp->conCoordenadas()->orderBy('orden');
                     }]);
                 }])
@@ -117,21 +139,33 @@ class TrabajadorTurnoApiController extends Controller
         $turnoPersonal = $detalle->turnosPersonal->firstWhere('personal_id', $personal->id);
         $turnoCatalogo = $this->equipoService->turno($detalle);
 
+        $estadoTurnoPersonal = $turnoPersonal?->estado ?? 'Pendiente';
+        if ($detalle->estado === 'En Curso' && $estadoTurnoPersonal === 'Pendiente') {
+            $estadoTurnoPersonal = 'En Curso';
+        } elseif ($detalle->estado === 'Finalizado') {
+            $estadoTurnoPersonal = 'Finalizado';
+        }
+
         return [
             ...$this->resumen($detalle, $personal),
             'horario_turno' => $turnoCatalogo?->horario ?? '',
             'color_turno' => $turnoCatalogo?->color ?? '#16a34a',
-            'estado_turno_personal' => $turnoPersonal?->estado ?? 'Pendiente',
-            'hora_inicio_personal' => $turnoPersonal?->hora_inicio?->format('h:i A'),
-            'hora_fin_personal' => $turnoPersonal?->hora_fin?->format('h:i A'),
+            'estado_turno_personal' => $estadoTurnoPersonal,
+            'hora_inicio_personal' => $turnoPersonal?->hora_inicio?->format('h:i A')
+                ?? ($detalle->hora_inicio_recorrido ? \Carbon\Carbon::parse($detalle->hora_inicio_recorrido)->format('h:i A') : null),
+            'hora_fin_personal' => $turnoPersonal?->hora_fin?->format('h:i A')
+                ?? ($detalle->hora_fin_recorrido ? \Carbon\Carbon::parse($detalle->hora_fin_recorrido)->format('h:i A') : null),
             'hora_inicio_recorrido' => $detalle->hora_inicio_recorrido,
             'hora_fin_recorrido' => $detalle->hora_fin_recorrido,
-            'asistencia_entrada_marcada' => $miembro['presente'] ?? false,
+            'asistencia_entrada_marcada' => ($miembro['presente'] ?? false) || $detalle->estado === 'En Curso',
             'asistencia_entrada_hora' => $miembro['presente'] ? $miembro['hora_marcacion'] : null,
             'puede_iniciar_turno' => $motivos === [],
+            'en_horario_inicio' => $this->equipoService->mensajeFueraDeHorarioInicio($detalle) === null,
+            'mensaje_horario_inicio' => $this->equipoService->mensajeFueraDeHorarioInicio($detalle),
             'motivos_bloqueo' => $motivos,
             'equipo' => $equipo,
             'integrantes_faltantes' => $faltantes,
+            'cuadrilla_completa' => empty($faltantes),
             'vehiculo' => $detalle->vehiculo ? [
                 'id' => $detalle->vehiculo->id,
                 'placa' => $detalle->vehiculo->placa,
@@ -144,31 +178,52 @@ class TrabajadorTurnoApiController extends Controller
                 'dni' => $detalle->conductor->dni,
                 'es_el_usuario' => $esConductor,
             ] : null,
-            'ayudantes' => $detalle->ayudantes->map(fn ($p) => [
-                'id' => $p->id,
-                'nombre' => $p->nombre_completo,
-                'dni' => $p->dni,
-            ]),
+            'ayudantes' => $detalle->ayudantes->map(function ($p) use ($equipo) {
+                $miembroEquipo = collect($equipo)->firstWhere('id', $p->id);
+
+                return [
+                    'id' => $p->id,
+                    'nombre' => $p->nombre_completo,
+                    'dni' => $p->dni,
+                    'rol' => 'Ayudante',
+                    'asistencia_marcada' => (bool) ($miembroEquipo['presente'] ?? false),
+                    'asistencia_hora' => $miembroEquipo['hora_marcacion'] ?? null,
+                    'asistencia_motivo' => $miembroEquipo['motivo'] ?? null,
+                ];
+            }),
             'zona' => $zona ? [
                 'id' => $zona->id,
                 'nombre' => $zona->nombre,
                 'codigo' => $zona->codigo ?? '',
                 'perimetro_geojson' => $zona->perimetro_geojson,
-                'rutas' => $zona->rutas->map(fn ($r) => [
-                    'id' => $r->id,
-                    'nombre' => $r->nombre,
-                    'codigo' => $r->codigo ?? '',
-                    'distancia_m' => $r->distancia_m,
-                    'duracion_s' => $r->duracion_s,
-                    'puntos' => $r->puntos->map(fn ($pt) => [
-                        'id' => $pt->id,
-                        'orden' => $pt->orden,
-                        'tipo' => $pt->tipo,
-                        'direccion' => $pt->direccion ?? '',
-                        'lat' => (float) $pt->lat,
-                        'lng' => (float) $pt->lng,
-                    ]),
-                ]),
+                'rutas' => $zona->rutas->map(function ($r) {
+                    $cache = $r->cacheOptimizada;
+                    if (!$cache || empty($cache->trazado_polyline) || $cache->esta_expirada) {
+                        try {
+                            $res = app(\App\Services\GoogleRoutesService::class)->obtenerOActualizarCache($r);
+                            $cache = $res['cache'] ?? $cache;
+                        } catch (\Throwable $e) {
+                            \Illuminate\Support\Facades\Log::warning("No se pudo autogenerar caché para ruta {$r->id}: " . $e->getMessage());
+                        }
+                    }
+
+                    return [
+                        'id' => $r->id,
+                        'nombre' => $r->nombre,
+                        'codigo' => $r->codigo ?? '',
+                        'distancia_m' => $cache?->distancia_total_m ?? $r->distancia_m,
+                        'duracion_s' => $cache?->duracion_estimada_s ?? $r->duracion_s,
+                        'polyline' => $cache?->trazado_polyline,
+                        'puntos' => $r->puntos->map(fn ($pt) => [
+                            'id' => $pt->id,
+                            'orden' => $pt->orden,
+                            'tipo' => $pt->tipo,
+                            'direccion' => $pt->direccion ?? '',
+                            'lat' => (float) $pt->lat,
+                            'lng' => (float) $pt->lng,
+                        ]),
+                    ];
+                }),
             ] : null,
         ];
     }
@@ -181,9 +236,19 @@ class TrabajadorTurnoApiController extends Controller
             return $query->lockForUpdate()->findOrFail($validated['programacion_detalle_id']);
         }
 
-        $detalles = $query->whereDate('fecha', today())->lockForUpdate()->get();
-        abort_if($detalles->count() > 1, 422, 'Selecciona la programación que deseas gestionar.');
-        abort_if($detalles->isEmpty(), 404, 'No tienes un turno asignado para hoy.');
+        // Buscar primero cualquier programación 'En Curso' o las activas de hoy
+        $detalles = $query->where('estado', '!=', 'Cancelado')
+            ->where(function (Builder $q): void {
+                $q->where('estado', 'En Curso')
+                    ->orWhereDate('fecha', today());
+            })
+            ->orderByRaw("CASE WHEN estado = 'En Curso' THEN 0 WHEN estado IN ('Programado', 'Reprogramado') THEN 1 ELSE 2 END")
+            ->orderByDesc('fecha')
+            ->orderByDesc('id')
+            ->lockForUpdate()
+            ->get();
+
+        abort_if($detalles->isEmpty(), 404, 'No tienes un turno activo asignado para hoy.');
 
         return $detalles->first();
     }
@@ -213,17 +278,52 @@ class TrabajadorTurnoApiController extends Controller
             foreach ($equipo as $miembro) {
                 ProgramacionDetalleTurnoPersonal::updateOrCreate(
                     ['programacion_detalle_id' => $detalle->id, 'personal_id' => $miembro['id']],
-                    ['rol_en_turno' => $miembro['rol'], 'estado' => 'En Curso', 'hora_inicio' => $ahora, 'hora_fin' => null]
+                    [
+                        'rol_en_turno' => $miembro['rol'],
+                        'estado' => $miembro['presente'] ? 'En Curso' : 'Pendiente',
+                        'hora_inicio' => $miembro['presente'] ? $ahora : null,
+                        'hora_fin' => null,
+                    ]
                 );
             }
-            $detalle->update(['estado' => 'En Curso', 'hora_inicio_recorrido' => $ahora]);
+
+            // Inicializar coordenadas en vivo: si el request envía GPS o primer punto de la ruta
+            $primerPunto = $detalle->zona?->rutas?->first()?->puntos()?->conCoordenadas()->orderBy('orden')->first();
+            $initLat = $request->input('lat', $primerPunto?->lat);
+            $initLng = $request->input('lng', $primerPunto?->lng);
+
+            $detalle->update([
+                'estado' => 'En Curso',
+                'hora_inicio_recorrido' => $ahora,
+                'ultima_lat' => $initLat ?? $detalle->ultima_lat,
+                'ultima_lng' => $initLng ?? $detalle->ultima_lng,
+                'ubicacion_actualizada_en' => $ahora,
+            ]);
+
+            // Notificar por Firebase a los vecinos de la zona que el camión ha iniciado el recorrido
+            try {
+                if ($detalle->zona_id) {
+                    $placa = $detalle->vehiculo?->placa ?? 'Camión Recolector';
+                    $zonaNom = $detalle->zona?->nombre ?? 'Tu sector';
+                    app(\App\Services\FirebasePushService::class)->notificarProximidadCamion((int) $detalle->zona_id, $placa, $zonaNom);
+                }
+            } catch (\Throwable $e) {}
+
+            $faltantes = array_values(array_filter($equipo, fn (array $m): bool => ! $m['presente']));
+            $msg = empty($faltantes)
+                ? 'Programación iniciada con todo el equipo presente.'
+                : 'Programación iniciada por el conductor. Los ayudantes pendientes se incorporarán al marcar asistencia.';
 
             return response()->json([
                 'success' => true,
-                'message' => 'Programación iniciada con todo el equipo presente.',
+                'message' => $msg,
                 'estado' => 'En Curso',
+                'programacion_detalle_id' => $detalle->id,
                 'es_conductor' => true,
                 'hora_inicio' => $ahora->format('h:i A'),
+                'integrantes_faltantes' => $faltantes,
+                'lat' => (float) ($initLat ?? $detalle->ultima_lat ?? 0),
+                'lng' => (float) ($initLng ?? $detalle->ultima_lng ?? 0),
             ]);
         });
     }

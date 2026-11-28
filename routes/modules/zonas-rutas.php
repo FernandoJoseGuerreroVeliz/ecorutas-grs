@@ -25,6 +25,7 @@ Route::prefix('zonas-rutas')->name('zonas.')->group(function () {
     // Rutas de Recojo
     Route::get('/rutas', [ZonaRutaController::class, 'rutas'])->name('rutas');
     Route::post('/rutas', [ZonaRutaController::class, 'store'])->name('rutas.store');
+    Route::post('/rutas/{ruta}/regenerar-cache', [ZonaRutaController::class, 'regenerarCache'])->name('rutas.regenerar-cache');
     Route::put('/rutas/{ruta}', [ZonaRutaController::class, 'update'])->name('rutas.update');
     Route::delete('/rutas/{ruta}', [ZonaRutaController::class, 'destroy'])->name('rutas.destroy');
 });

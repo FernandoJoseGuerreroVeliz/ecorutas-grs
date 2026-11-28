@@ -36,6 +36,13 @@ class ProgramacionDetalle extends Model
 
     protected $casts = [
         'fecha' => 'date:Y-m-d',
+        'hora_inicio_recorrido' => 'datetime',
+        'hora_fin_recorrido' => 'datetime',
+        'ubicacion_actualizada_en' => 'datetime',
+        'ultima_lat' => 'float',
+        'ultima_lng' => 'float',
+        'velocidad_kmh' => 'float',
+        'rumbo' => 'float',
     ];
 
     public function programacion(): BelongsTo
@@ -76,5 +83,15 @@ class ProgramacionDetalle extends Model
     public function ubicaciones(): HasMany
     {
         return $this->hasMany(RecorridoUbicacion::class, 'programacion_detalle_id');
+    }
+
+    public function recorridoUbicaciones(): HasMany
+    {
+        return $this->hasMany(RecorridoUbicacion::class, 'programacion_detalle_id');
+    }
+
+    public function incidencias(): HasMany
+    {
+        return $this->hasMany(IncidenciaRuta::class, 'programacion_detalle_id');
     }
 }

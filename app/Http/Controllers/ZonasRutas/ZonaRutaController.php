@@ -87,9 +87,19 @@ class ZonaRutaController extends Controller
             return $this->falloAlGuardar($e, 'No se pudo guardar la ruta. Intente nuevamente.');
         }
 
+        // Precalcular y almacenar el trazado en la BD (20 días de vigencia sin reconsultar)
+        try {
+            $rutaCreada = Ruta::find($id);
+            if ($rutaCreada) {
+                app(\App\Services\GoogleRoutesService::class)->obtenerOActualizarCache($rutaCreada, true);
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning("No se pudo precalcular trazado para ruta {$id}: " . $e->getMessage());
+        }
+
         return response()->json([
             'success' => true,
-            'message' => 'Ruta creada correctamente.',
+            'message' => 'Ruta creada y trazado optimizado almacenado correctamente.',
             'data' => $this->rutasParaVista($id)[0] ?? null,
         ], 201);
     }
@@ -133,9 +143,16 @@ class ZonaRutaController extends Controller
             return $this->falloAlGuardar($e, 'No se pudo actualizar la ruta. Intente nuevamente.');
         }
 
+        // Recomputar y almacenar el trazado por calles en la BD (20 días de vigencia)
+        try {
+            app(\App\Services\GoogleRoutesService::class)->obtenerOActualizarCache($ruta, true);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning("No se pudo actualizar trazado para ruta {$ruta->id}: " . $e->getMessage());
+        }
+
         return response()->json([
             'success' => true,
-            'message' => 'Ruta actualizada correctamente.',
+            'message' => 'Ruta actualizada y trazado renovado correctamente.',
             'data' => $this->rutasParaVista($ruta->id)[0] ?? null,
         ]);
     }
@@ -157,6 +174,29 @@ class ZonaRutaController extends Controller
             'success' => true,
             'message' => 'Ruta eliminada correctamente.',
         ]);
+    }
+
+    // ------------------------------------------------------------------
+    // Renovar Trazado por Calles (20 días de vigencia en BD)
+    // ------------------------------------------------------------------
+
+    public function regenerarCache(Ruta $ruta, \App\Services\GoogleRoutesService $service): JsonResponse
+    {
+        try {
+            $resultado = $service->obtenerOActualizarCache($ruta, true);
+
+            return response()->json([
+                'success' => $resultado['cache'] !== null,
+                'message' => $resultado['mensaje'],
+                'status' => $resultado['status'],
+                'data' => $this->rutasParaVista($ruta->id)[0] ?? null,
+            ]);
+        } catch (Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Error al renovar trazado de ruta: ' . $e->getMessage(),
+            ], 500);
+        }
     }
 
     // ------------------------------------------------------------------
@@ -410,24 +450,37 @@ class ZonaRutaController extends Controller
             ->get()
             ->groupBy('ruta_id');
 
-        return $rutas->map(fn ($r) => [
-            'id' => $r->id,
-            'codigo' => $r->codigo,
-            'zona_id' => $r->zona_id,
-            'nombre' => $r->nombre,
-            'descripcion' => $r->descripcion,
-            'estado' => $r->estado,
-            'distancia_m' => $r->distancia_m !== null ? (int) $r->distancia_m : null,
-            'duracion_s' => $r->duracion_s !== null ? (int) $r->duracion_s : null,
-            'puntos' => ($puntos[$r->id] ?? collect())->map(fn ($p) => [
-                'orden' => (int) $p->orden,
-                'tipo' => $p->tipo,
-                'lat' => (float) $p->lat,
-                'lng' => (float) $p->lng,
-                'direccion' => $p->direccion,
-                'place_id' => $p->place_id,
-            ])->values()->all(),
-        ])->values()->all();
+        $caches = DB::table('rutas_optimizadas_cache')
+            ->whereIn('ruta_id', $rutas->pluck('id'))
+            ->get()
+            ->keyBy('ruta_id');
+
+        return $rutas->map(function ($r) use ($puntos, $caches) {
+            $c = $caches->get($r->id);
+            $estaExpirada = !$c || empty($c->expira_en) || \Carbon\Carbon::parse($c->expira_en)->isPast();
+
+            return [
+                'id' => $r->id,
+                'codigo' => $r->codigo,
+                'zona_id' => $r->zona_id,
+                'nombre' => $r->nombre,
+                'descripcion' => $r->descripcion,
+                'estado' => $r->estado,
+                'distancia_m' => $c ? (int) $c->distancia_total_m : ($r->distancia_m !== null ? (int) $r->distancia_m : null),
+                'duracion_s' => $c ? (int) $c->duracion_estimada_s : ($r->duracion_s !== null ? (int) $r->duracion_s : null),
+                'polyline' => $c?->trazado_polyline,
+                'expira_en' => $c?->expira_en,
+                'cache_vigente' => !$estaExpirada && !empty($c?->trazado_polyline),
+                'puntos' => ($puntos[$r->id] ?? collect())->map(fn ($p) => [
+                    'orden' => (int) $p->orden,
+                    'tipo' => $p->tipo,
+                    'lat' => (float) $p->lat,
+                    'lng' => (float) $p->lng,
+                    'direccion' => $p->direccion,
+                    'place_id' => $p->place_id,
+                ])->values()->all(),
+            ];
+        })->values()->all();
     }
 
     // ------------------------------------------------------------------

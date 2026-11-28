@@ -113,6 +113,8 @@ class AuthApiController extends Controller
                     'tipo_personal' => null,
                     'es_conductor' => false,
                     'direccion' => $ciudadano->direccion ?? '',
+                    'latitud' => $ciudadano->latitud ? (float) $ciudadano->latitud : null,
+                    'longitud' => $ciudadano->longitud ? (float) $ciudadano->longitud : null,
                     'zona_id' => $ciudadano->zona_id,
                     'zona_nombre' => $ciudadano->zona?->nombre,
                 ],
@@ -135,6 +137,10 @@ class AuthApiController extends Controller
             'password' => 'required|string|min:6',
             'telefono' => 'nullable|string|max:20',
             'direccion' => 'nullable|string|max:255',
+            'latitud' => 'nullable|numeric|between:-90,90',
+            'longitud' => 'nullable|numeric|between:-180,180',
+            'lat' => 'nullable|numeric|between:-90,90',
+            'lng' => 'nullable|numeric|between:-180,180',
             'zona_id' => 'nullable|exists:zonas,id',
         ], [
             'dni.unique' => 'El DNI ingresado ya se encuentra registrado.',
@@ -142,6 +148,9 @@ class AuthApiController extends Controller
             'email.unique' => 'El correo electrónico ya está registrado.',
             'password.min' => 'La contraseña debe tener al menos 6 caracteres.',
         ]);
+
+        $latitud = $validated['latitud'] ?? $validated['lat'] ?? null;
+        $longitud = $validated['longitud'] ?? $validated['lng'] ?? null;
 
         $ciudadano = Ciudadano::create([
             'dni' => $validated['dni'],
@@ -151,6 +160,8 @@ class AuthApiController extends Controller
             'telefono' => $validated['telefono'] ?? null,
             'password' => Hash::make($validated['password']),
             'direccion' => $validated['direccion'] ?? null,
+            'latitud' => $latitud,
+            'longitud' => $longitud,
             'zona_id' => $validated['zona_id'] ?? null,
             'estado' => 'Activo',
         ]);
@@ -175,6 +186,8 @@ class AuthApiController extends Controller
                 'tipo_personal' => null,
                 'es_conductor' => false,
                 'direccion' => $ciudadano->direccion ?? '',
+                'latitud' => $ciudadano->latitud ? (float) $ciudadano->latitud : null,
+                'longitud' => $ciudadano->longitud ? (float) $ciudadano->longitud : null,
                 'zona_id' => $ciudadano->zona_id,
                 'zona_nombre' => $ciudadano->zona?->nombre,
             ],
@@ -226,7 +239,10 @@ class AuthApiController extends Controller
                     'tipo_personal' => null,
                     'es_conductor' => false,
                     'direccion' => $user->direccion ?? '',
+                    'latitud' => $user->latitud ? (float) $user->latitud : null,
+                    'longitud' => $user->longitud ? (float) $user->longitud : null,
                     'zona_id' => $user->zona_id,
+                    'zona_nombre' => $user->zona?->nombre,
                 ],
             ]);
         }
@@ -255,8 +271,20 @@ class AuthApiController extends Controller
             $validated = $request->validate([
                 'telefono' => 'nullable|string|max:20',
                 'direccion' => 'nullable|string|max:255',
+                'latitud' => 'nullable|numeric|between:-90,90',
+                'longitud' => 'nullable|numeric|between:-180,180',
+                'lat' => 'nullable|numeric|between:-90,90',
+                'lng' => 'nullable|numeric|between:-180,180',
                 'zona_id' => 'nullable|exists:zonas,id',
             ]);
+            if (isset($validated['lat'])) {
+                $validated['latitud'] = $validated['lat'];
+                unset($validated['lat']);
+            }
+            if (isset($validated['lng'])) {
+                $validated['longitud'] = $validated['lng'];
+                unset($validated['lng']);
+            }
             $user->update($validated);
 
             return response()->json([

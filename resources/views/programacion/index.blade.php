@@ -20,6 +20,17 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
 @push('styles')
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css">
     <style>
+        @keyframes pulseGps {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); }
+            70% { transform: scale(1.05); box-shadow: 0 0 0 10px rgba(34, 197, 94, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+        }
+        .pulse-dot-live {
+            width: 10px; height: 10px; border-radius: 50%; background: #22c55e;
+            box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7);
+            animation: pulseGps 1.8s infinite;
+            display: inline-block;
+        }
         .prog-form-row {
             display: grid;
             grid-template-columns: 1fr 1fr;
@@ -685,6 +696,20 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
             .page-header-actions .btn-page-secondary {
                 flex: 1;
                 justify-content: center;
+            }
+        }
+
+        @media print {
+            aside, .app-sidebar, .sidebar, .app-header, header, nav, .topbar,
+            .page-header-actions, .filter-card, .btn-export-item, .dataTables_length,
+            .dataTables_filter, .dataTables_paginate, .dataTables_info, .modal-overlay,
+            .tab-bar, .th-check, .td-check, .th-actions, .td-actions {
+                display: none !important;
+            }
+            body, .app-content, .content, main {
+                background: #ffffff !important;
+                padding: 0 !important;
+                margin: 0 !important;
             }
         }
     </style>
@@ -1838,6 +1863,89 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         </div>
     </div>
 
+    <!-- Modal Seguimiento de Recorrido (En Vivo / Histórico) -->
+    <div class="modal-overlay" id="modalRecorridoDia" role="dialog" aria-modal="true" aria-labelledby="modalRecorridoDiaTitle">
+        <div class="modal-dialog-large" style="max-width: 1100px; width: 95%;">
+            <div class="modal-header-styled">
+                <div class="modal-header-info">
+                    <div class="modal-header-icon" style="background: #e0f2fe; color: #0284c7;"><i class="fa-solid fa-map-location-dot"></i></div>
+                    <div>
+                        <h2 class="modal-title-text" id="modalRecorridoDiaTitle">Seguimiento de Recorrido</h2>
+                        <p class="modal-subtitle-text" id="modalRecorridoDiaSubtitle">Monitoreo en tiempo real y trazado del camión recolector</p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close-modal" onclick="closeModalRecorridoDia()" aria-label="Cerrar modal">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="modal-body-scroll" style="display: flex; flex-direction: column; gap: 0.9rem;">
+                <!-- Tarjeta de Información Operativa -->
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0.75rem 1rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.8rem; font-size: 0.82rem;">
+                    <div>
+                        <span style="display: block; color: #64748b; font-size: 0.7rem; font-weight: 700; text-transform: uppercase;">Estado de la Ruta</span>
+                        <div id="recDiaEstadoBadge" style="margin-top: 3px;">—</div>
+                    </div>
+                    <div>
+                        <span style="display: block; color: #64748b; font-size: 0.7rem; font-weight: 700; text-transform: uppercase;">Vehículo / Conductor</span>
+                        <span style="color: #1e293b; font-weight: 700;" id="recDiaVehiculoConductor">—</span>
+                    </div>
+                    <div>
+                        <span style="display: block; color: #64748b; font-size: 0.7rem; font-weight: 700; text-transform: uppercase;">Zona / Horario</span>
+                        <span style="color: #1e293b; font-weight: 600;" id="recDiaZonaTurno">—</span>
+                    </div>
+                    <div>
+                        <span style="display: block; color: #64748b; font-size: 0.7rem; font-weight: 700; text-transform: uppercase;">Velocidad / Transmisión</span>
+                        <span style="color: #0284c7; font-weight: 700;" id="recDiaVelocidadLatido">—</span>
+                    </div>
+                </div>
+
+                <!-- Contenedor del Mapa -->
+                <div style="position: relative; border-radius: 12px; overflow: hidden; border: 1px solid #cbd5e1; box-shadow: 0 1px 3px rgba(0,0,0,0.08);">
+                    <div id="mapRecorridoDia" style="height: 480px; width: 100%; background: #e2e8f0;"></div>
+
+                    <!-- Leyenda Flotante -->
+                    <div style="position: absolute; bottom: 12px; left: 12px; z-index: 1000; background: rgba(255,255,255,0.95); padding: 8px 12px; border-radius: 8px; font-size: 0.76rem; border: 1px solid #cbd5e1; display: flex; flex-direction: column; gap: 4px; box-shadow: 0 2px 6px rgba(0,0,0,0.15);">
+                        <div style="display: flex; align-items: center; gap: 6px;">
+                            <span style="display: inline-block; width: 18px; height: 3px; background: #3b82f6; border-top: 2px dashed #1d4ed8;"></span>
+                            <span style="color: #334155; font-weight: 600;">Ruta Teórica / Planificada</span>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 6px;">
+                            <span style="display: inline-block; width: 18px; height: 4px; background: #16a34a; border-radius: 2px;"></span>
+                            <span style="color: #334155; font-weight: 600;">Recorrido Real Transmitido</span>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 6px;">
+                            <span style="font-size: 1rem;">🚛</span>
+                            <span style="color: #334155; font-weight: 600;">Posición del Camión Recolector</span>
+                        </div>
+                    </div>
+
+                    <!-- Controles Flotantes para el Administrador -->
+                    <div style="position: absolute; top: 12px; right: 12px; z-index: 1000; display: flex; gap: 6px;">
+                        <button type="button" id="btnCentrarCamionRec" style="background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 8px; padding: 6px 10px; font-size: 0.76rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 4px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                            <i class="fa-solid fa-crosshairs"></i> Centrar en Camión
+                        </button>
+                        <button type="button" id="btnRefrescarRecorrido" style="background: #ffffff; color: #0284c7; border: 1px solid #cbd5e1; border-radius: 8px; padding: 6px 10px; font-size: 0.76rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 4px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                            <i class="fa-solid fa-arrows-rotate"></i> Actualizar
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Resumen de Auditoría / Distancia -->
+                <div id="recDiaAuditBar" style="background: #f1f5f9; padding: 8px 12px; border-radius: 8px; font-size: 0.8rem; color: #475569; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                    <span id="recDiaResumenPuntos">0 puntos GPS registrados</span>
+                    <span id="recDiaTiemposRecorrido">Inicio: — | Fin: —</span>
+                </div>
+            </div>
+
+            <div class="modal-footer-styled" style="justify-content: flex-end;">
+                <button type="button" class="btn-modal-cancel" style="background: #ef4444; color: #ffffff; border-color: #dc2626;" onclick="closeModalRecorridoDia()">
+                    <i class="fa-solid fa-xmark" style="margin-right: 0.3rem;"></i>Cerrar
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Modal Historial de cambios -->
     <div class="modal-overlay" id="modalHistorial" role="dialog" aria-modal="true" aria-labelledby="modalHistorialTitle">
         <div class="modal-dialog-large" style="max-width: 620px;">
@@ -1862,6 +1970,16 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
 @endsection
 
 @push('scripts')
+@if (!empty($googleKey))
+<script>
+    (g=>{var h,a,k,p="The Google Maps JavaScript API",c="google",l="importLibrary",q="__ib__",m=document,b=window;b=b[c]||(b[c]={});var d=b.maps||(b.maps={}),r=new Set,e=new URLSearchParams,u=()=>h||(h=new Promise(async(f,n)=>{await (a=m.createElement("script"));e.set("libraries",[...r]+"");for(k in g)e.set(k.replace(/[A-Z]/g,t=>"_"+t[0].toLowerCase()),g[k]);e.set("callback",c+".maps."+q);a.src=`https://maps.${c}apis.com/maps/api/js?`+e;d[q]=f;a.onerror=()=>h=n(Error(p+" could not load."));a.nonce=m.querySelector("script[nonce]")?.nonce||"";m.head.append(a)}));d[l]?console.warn(p+" only loads once. Ignoring:",g):d[l]=(f,...n)=>r.add(f)&&u().then(()=>d[l](f,...n))})({
+        key: @json($googleKey),
+        v: "weekly",
+        language: "es",
+        region: "PE"
+    });
+</script>
+@endif
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/i18n/es.js"></script>
 <script>
@@ -3808,7 +3926,34 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         });
 
         // Exportaciones
-        $('#btnExportPrint').on('click', () => window.print());
+        function abrirReporteImpresion() {
+            const params = new URLSearchParams();
+
+            const fechaDesde = $('#filterFechaDesde').val();
+            const fechaHasta = $('#filterFechaHasta').val();
+            const estado = $('#filterEstadoDia').val();
+            const turno = $('#filterTurnoDia').val();
+            const zonaId = $('#filterZonaDia').val();
+            const search = diasTable ? diasTable.search() : '';
+
+            if (fechaDesde) params.append('fecha_desde', fechaDesde);
+            if (fechaHasta) params.append('fecha_hasta', fechaHasta);
+            if (estado && estado !== 'Todos') params.append('estado', estado);
+            if (turno && turno !== 'Todos') params.append('turno', turno);
+            if (zonaId && zonaId !== 'Todas') params.append('zona_id', zonaId);
+            if (typeof filterProgIdDia !== 'undefined' && filterProgIdDia) params.append('programacion_id', filterProgIdDia);
+            if (search) params.append('search', search);
+
+            if (typeof selectedDiasIds !== 'undefined' && selectedDiasIds && selectedDiasIds.size > 0) {
+                params.append('ids', Array.from(selectedDiasIds).join(','));
+            }
+
+            const url = "{{ route('programacion.dias.imprimir') }}" + (params.toString() ? ('?' + params.toString()) : '');
+            window.open(url, '_blank');
+        }
+
+        $('#btnExportPrint').on('click', abrirReporteImpresion);
+        $('#btnExportPdf').on('click', abrirReporteImpresion);
         $('#btnExportExcel').on('click', function () {
             const params = new URLSearchParams();
 
@@ -3849,7 +3994,47 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
             const url = "{{ route('programacion.dias.export-excel') }}" + (params.toString() ? ('?' + params.toString()) : '');
             window.location.href = url;
         });
-        $('#btnExportPdf').on('click', () => window.print());
+
+        $('#btnExportExcel').on('click', function () {
+            const params = new URLSearchParams();
+
+            const fechaDesde = $('#filterFechaDesde').val();
+            const fechaHasta = $('#filterFechaHasta').val();
+            const estado = $('#filterEstadoDia').val();
+            const turno = $('#filterTurnoDia').val();
+            const zonaId = $('#filterZonaDia').val();
+            const search = diasTable ? diasTable.search() : '';
+
+            if (fechaDesde) params.append('fecha_desde', fechaDesde);
+            if (fechaHasta) params.append('fecha_hasta', fechaHasta);
+            if (estado && estado !== 'Todos') params.append('estado', estado);
+            if (turno && turno !== 'Todos') params.append('turno', turno);
+            if (zonaId && zonaId !== 'Todas') params.append('zona_id', zonaId);
+            if (typeof filterProgIdDia !== 'undefined' && filterProgIdDia) params.append('programacion_id', filterProgIdDia);
+            if (search) params.append('search', search);
+
+            if (typeof selectedDiasIds !== 'undefined' && selectedDiasIds && selectedDiasIds.size > 0) {
+                params.append('ids', Array.from(selectedDiasIds).join(','));
+                Swal.fire({
+                    icon: 'info',
+                    title: 'Exportar Excel',
+                    text: `Generando archivo con ${selectedDiasIds.size} día(s) seleccionado(s)...`,
+                    timer: 2000,
+                    showConfirmButton: false
+                });
+            } else {
+                Swal.fire({
+                    icon: 'info',
+                    title: 'Exportar Excel',
+                    text: 'Generando descarga de días programados en Excel...',
+                    timer: 2000,
+                    showConfirmButton: false
+                });
+            }
+
+            const url = "{{ route('programacion.dias.export-excel') }}" + (params.toString() ? ('?' + params.toString()) : '');
+            window.location.href = url;
+        });
 
         // Botones del encabezado y de la tabla
         $('#btnOpenCreateProgramacion').on('click', nuevaProgramacion);
@@ -3922,11 +4107,328 @@ si hay inconsistencias el sistema las lista y no permite guardar hasta corregirl
         });
 
         // Cerrar con clic en el fondo o con Escape
-        ['modalProgramacion', 'modalProgramacionMasiva', 'modalDetalleLote', 'modalModificarDia', 'modalModificarMasivoDias', 'modalDetalleDia', 'modalHistorial'].forEach((id) => {
-            $(`#${id}`).on('click', function (e) { if (e.target === this) this.classList.remove('active'); });
+        ['modalProgramacion', 'modalProgramacionMasiva', 'modalDetalleLote', 'modalModificarDia', 'modalModificarMasivoDias', 'modalDetalleDia', 'modalHistorial', 'modalRecorridoDia'].forEach((id) => {
+            $(`#${id}`).on('click', function (e) { if (e.target === this) { this.classList.remove('active'); if (id === 'modalRecorridoDia') closeModalRecorridoDia(); } });
         });
         $(document).on('keydown', function (e) {
-            if (e.key === 'Escape') $('.modal-overlay.active').removeClass('active');
+            if (e.key === 'Escape') {
+                $('.modal-overlay.active').removeClass('active');
+                closeModalRecorridoDia();
+            }
+        });
+
+        // =====================================================================
+        // SEGUIMIENTO DE RECORRIDO (EN VIVO / HISTÓRICO)
+        // =====================================================================
+        let mapRecorrido = null;
+        let markerCamion = null;
+        let polylinePlanificada = null;
+        let polylineReal = null;
+        let markerInicio = null;
+        let markerFin = null;
+        let timerTrackingRecorrido = null;
+        let currentDetalleRecorridoId = null;
+
+        window.openModalRecorridoDia = function() {
+            document.getElementById('modalRecorridoDia').classList.add('active');
+        };
+
+        window.closeModalRecorridoDia = function() {
+            document.getElementById('modalRecorridoDia').classList.remove('active');
+            if (timerTrackingRecorrido) {
+                clearInterval(timerTrackingRecorrido);
+                timerTrackingRecorrido = null;
+            }
+            currentDetalleRecorridoId = null;
+        };
+
+        function decodeGooglePolyline(encoded) {
+            if (!encoded) return [];
+            var poly = [];
+            var index = 0, len = encoded.length;
+            var lat = 0, lng = 0;
+            while (index < len) {
+                var b, shift = 0, result = 0;
+                do {
+                    b = encoded.charCodeAt(index++) - 63;
+                    result |= (b & 0x1f) << shift;
+                    shift += 5;
+                } while (b >= 0x20);
+                var dlat = ((result & 1) != 0 ? ~(result >> 1) : (result >> 1));
+                lat += dlat;
+                shift = 0;
+                result = 0;
+                do {
+                    b = encoded.charCodeAt(index++) - 63;
+                    result |= (b & 0x1f) << shift;
+                    shift += 5;
+                } while (b >= 0x20);
+                var dlng = ((result & 1) != 0 ? ~(result >> 1) : (result >> 1));
+                lng += dlng;
+                poly.push([lat / 1e5, lng / 1e5]);
+            }
+            return poly;
+        }
+
+        let infoWindowCamion = null;
+
+        async function initMapRecorridoSiNoExiste() {
+            if (!mapRecorrido) {
+                const mapEl = document.getElementById('mapRecorridoDia');
+                if (!mapEl) return;
+
+                if (window.google && window.google.maps) {
+                    if (window.google.maps.importLibrary) {
+                        const { Map } = await google.maps.importLibrary('maps');
+                        mapRecorrido = new Map(mapEl, {
+                            center: { lat: -6.7714, lng: -79.8409 },
+                            zoom: 14,
+                            mapTypeControl: false,
+                            streetViewControl: false,
+                            fullscreenControl: false,
+                            mapId: @json($googleMapId) || undefined
+                        });
+                    } else if (window.google.maps.Map) {
+                        mapRecorrido = new google.maps.Map(mapEl, {
+                            center: { lat: -6.7714, lng: -79.8409 },
+                            zoom: 14,
+                            mapTypeControl: false,
+                            streetViewControl: false,
+                            fullscreenControl: false
+                        });
+                    }
+                    if (window.google.maps.InfoWindow) {
+                        infoWindowCamion = new google.maps.InfoWindow();
+                    }
+                }
+            }
+            setTimeout(() => {
+                if (mapRecorrido && window.google && window.google.maps) {
+                    google.maps.event.trigger(mapRecorrido, 'resize');
+                }
+            }, 250);
+        }
+
+        function limpiarCapasRecorrido() {
+            if (polylinePlanificada) { polylinePlanificada.setMap(null); polylinePlanificada = null; }
+            if (polylineReal) { polylineReal.setMap(null); polylineReal = null; }
+            if (markerCamion) { markerCamion.setMap(null); markerCamion = null; }
+            if (markerInicio) { markerInicio.setMap(null); markerInicio = null; }
+            if (markerFin) { markerFin.setMap(null); markerFin = null; }
+            if (infoWindowCamion) { infoWindowCamion.close(); }
+        }
+
+        async function cargarRecorridoDia(detalleId, esPolling = false) {
+            await initMapRecorridoSiNoExiste();
+
+            $.ajax({
+                url: `/programacion/dias/${detalleId}/recorrido`,
+                method: 'GET',
+                success: function(resp) {
+                    if (!resp.success || !resp.detalle) return;
+                    const d = resp.detalle;
+
+                    // 1. Cabecera y datos
+                    let badgeHtml = '';
+                    if (d.es_en_curso) {
+                        badgeHtml = '<span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:6px;font-size:0.76rem;font-weight:800;background:#dcfce7;color:#166534;border:1px solid #86efac;"><span class="pulse-dot-live"></span> EN CURSO (EN VIVO)</span>';
+                    } else if (d.es_finalizado) {
+                        badgeHtml = '<span style="display:inline-block;padding:4px 10px;border-radius:6px;font-size:0.76rem;font-weight:700;background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;">FINALIZADO</span>';
+                    } else {
+                        badgeHtml = `<span style="display:inline-block;padding:4px 10px;border-radius:6px;font-size:0.76rem;font-weight:700;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;">${d.estado}</span>`;
+                    }
+                    $('#recDiaEstadoBadge').html(badgeHtml);
+
+                    const veh = d.vehiculo ? `${d.vehiculo.placa} (${d.vehiculo.modelo || ''})` : 'Sin vehículo';
+                    const cond = d.conductor ? d.conductor.nombre : 'Sin conductor';
+                    $('#recDiaVehiculoConductor').text(`${veh} · ${cond}`);
+
+                    const zonaNom = d.zona ? d.zona.nombre : '—';
+                    $('#recDiaZonaTurno').text(`${zonaNom} · Turno ${d.turno} (${d.fecha})`);
+
+                    if (d.ultima_posicion) {
+                        $('#recDiaVelocidadLatido').html(`<strong>${d.ultima_posicion.velocidad_kmh} km/h</strong> · Latido: ${d.ultima_posicion.actualizado_en}`);
+                    } else {
+                        $('#recDiaVelocidadLatido').text(d.es_finalizado ? 'Ruta completada' : 'A la espera de señal GPS');
+                    }
+
+                    $('#recDiaResumenPuntos').html(`<strong>${d.total_puntos_recorridos}</strong> puntos GPS registrados · Ruta: ${d.ruta_planificada?.codigo || 'N/A'}`);
+                    $('#recDiaTiemposRecorrido').text(`Inicio: ${d.hora_inicio} | Fin: ${d.hora_fin}`);
+
+                    if (!mapRecorrido || !window.google || !window.google.maps) return;
+
+                    // 2. Trazados en el Mapa
+                    limpiarCapasRecorrido();
+                    const bounds = new google.maps.LatLngBounds();
+                    let hasBounds = false;
+
+                    // a) Ruta planificada (teórica Google Routes / BD)
+                    if (d.ruta_planificada && d.ruta_planificada.polyline) {
+                        const ptsPlan = decodeGooglePolyline(d.ruta_planificada.polyline);
+                        if (ptsPlan.length > 0) {
+                            const pathPlan = ptsPlan.map(p => ({ lat: p[0], lng: p[1] }));
+                            polylinePlanificada = new google.maps.Polyline({
+                                path: pathPlan,
+                                geodesic: true,
+                                strokeColor: '#2563eb',
+                                strokeOpacity: 0.7,
+                                strokeWeight: 4,
+                                map: mapRecorrido
+                            });
+                            pathPlan.forEach(pt => {
+                                bounds.extend(pt);
+                                hasBounds = true;
+                            });
+                        }
+                    }
+
+                    // b) Puntos de ruta inicio / fin
+                    if (d.ruta_planificada && d.ruta_planificada.puntos && d.ruta_planificada.puntos.length > 0) {
+                        const primerPunto = d.ruta_planificada.puntos[0];
+                        const ultimoPunto = d.ruta_planificada.puntos[d.ruta_planificada.puntos.length - 1];
+
+                        markerInicio = new google.maps.Marker({
+                            position: { lat: parseFloat(primerPunto.lat), lng: parseFloat(primerPunto.lng) },
+                            map: mapRecorrido,
+                            title: 'Punto de Inicio de Ruta',
+                            icon: {
+                                path: google.maps.SymbolPath.CIRCLE,
+                                scale: 8,
+                                fillColor: '#16a34a',
+                                fillOpacity: 1,
+                                strokeColor: '#ffffff',
+                                strokeWeight: 2
+                            }
+                        });
+
+                        markerFin = new google.maps.Marker({
+                            position: { lat: parseFloat(ultimoPunto.lat), lng: parseFloat(ultimoPunto.lng) },
+                            map: mapRecorrido,
+                            title: 'Punto de Finalización de Ruta',
+                            icon: {
+                                path: google.maps.SymbolPath.CIRCLE,
+                                scale: 8,
+                                fillColor: '#dc2626',
+                                fillOpacity: 1,
+                                strokeColor: '#ffffff',
+                                strokeWeight: 2
+                            }
+                        });
+
+                        bounds.extend(markerInicio.getPosition());
+                        bounds.extend(markerFin.getPosition());
+                        hasBounds = true;
+                    }
+
+                    // c) Recorrido real transmitido por el camión
+                    if (d.trazado_real && d.trazado_real.length > 0) {
+                        const pathReal = d.trazado_real.map(p => ({ lat: parseFloat(p.lat), lng: parseFloat(p.lng) }));
+                        polylineReal = new google.maps.Polyline({
+                            path: pathReal,
+                            geodesic: true,
+                            strokeColor: '#16a34a',
+                            strokeOpacity: 0.95,
+                            strokeWeight: 5,
+                            map: mapRecorrido
+                        });
+                        pathReal.forEach(pt => {
+                            bounds.extend(pt);
+                            hasBounds = true;
+                        });
+                    }
+
+                    // d) Marcador de Camión (Última ubicación)
+                    if (d.ultima_posicion) {
+                        const posCamion = { lat: parseFloat(d.ultima_posicion.lat), lng: parseFloat(d.ultima_posicion.lng) };
+                        bounds.extend(posCamion);
+                        hasBounds = true;
+
+                        markerCamion = new google.maps.Marker({
+                            position: posCamion,
+                            map: mapRecorrido,
+                            title: `Camión: ${veh}`,
+                            icon: {
+                                url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">
+                                        <circle cx="20" cy="20" r="18" fill="#15803d" stroke="#ffffff" stroke-width="3"/>
+                                        <text x="20" y="27" font-size="20" text-anchor="middle">🚛</text>
+                                    </svg>
+                                `),
+                                scaledSize: new google.maps.Size(40, 40),
+                                anchor: new google.maps.Point(20, 20)
+                            }
+                        });
+
+                        const infoContent = `
+                            <div style="font-family:sans-serif;padding:4px;min-width:180px;">
+                                <strong style="font-size:13px;color:#166534;">${veh}</strong><br>
+                                <span style="font-size:12px;color:#334155;">Conductor: ${cond}</span><br>
+                                <span style="font-size:12px;color:#0284c7;">Velocidad: <b>${d.ultima_posicion.velocidad_kmh} km/h</b></span><br>
+                                <small style="color:#64748b;">Actualizado: ${d.ultima_posicion.actualizado_en}</small>
+                            </div>
+                        `;
+
+                        markerCamion.addListener('click', () => {
+                            if (infoWindowCamion) {
+                                infoWindowCamion.setContent(infoContent);
+                                infoWindowCamion.open(mapRecorrido, markerCamion);
+                            }
+                        });
+
+                        if (esPolling && infoWindowCamion) {
+                            infoWindowCamion.setContent(infoContent);
+                        }
+                    }
+
+                    // 3. Ajuste de zoom y centrado
+                    if (!esPolling && hasBounds) {
+                        mapRecorrido.fitBounds(bounds, { top: 40, right: 40, bottom: 40, left: 40 });
+                    }
+
+                    // 4. Polling automático si está 'En Curso'
+                    if (d.es_en_curso) {
+                        if (!timerTrackingRecorrido) {
+                            timerTrackingRecorrido = setInterval(() => {
+                                if (currentDetalleRecorridoId) {
+                                    cargarRecorridoDia(currentDetalleRecorridoId, true);
+                                }
+                            }, 5000);
+                        }
+                    } else {
+                        if (timerTrackingRecorrido) {
+                            clearInterval(timerTrackingRecorrido);
+                            timerTrackingRecorrido = null;
+                        }
+                    }
+                },
+                error: function() {
+                    $('#recDiaEstadoBadge').html('<span style="color:#ef4444;">Error al cargar datos</span>');
+                }
+            });
+        }
+
+        // Acciones de botones del modal de recorrido
+        $(document).on('click', '.btn-ver-recorrido-dia', function () {
+            const detalleId = $(this).data('id');
+            currentDetalleRecorridoId = detalleId;
+            openModalRecorridoDia();
+            cargarRecorridoDia(detalleId, false);
+        });
+
+        $('#btnCentrarCamionRec').on('click', function () {
+            if (markerCamion && mapRecorrido) {
+                mapRecorrido.panTo(markerCamion.getPosition());
+                mapRecorrido.setZoom(16);
+                if (infoWindowCamion) {
+                    infoWindowCamion.open(mapRecorrido, markerCamion);
+                }
+            }
+        });
+
+        $('#btnRefrescarRecorrido').on('click', function () {
+            if (currentDetalleRecorridoId) {
+                cargarRecorridoDia(currentDetalleRecorridoId, false);
+            }
         });
 
         inicializarOpcionesTripulacionMasiva();

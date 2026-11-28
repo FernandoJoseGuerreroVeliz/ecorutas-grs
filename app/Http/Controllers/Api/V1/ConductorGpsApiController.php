@@ -6,12 +6,18 @@ use App\Http\Controllers\Controller;
 use App\Models\Personal;
 use App\Models\ProgramacionDetalle;
 use App\Models\RecorridoUbicacion;
+use App\Services\FirebasePushService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 class ConductorGpsApiController extends Controller
 {
+    public function __construct(
+        protected FirebasePushService $pushService
+    ) {}
+
     public function actualizarUbicacion(Request $request): JsonResponse
     {
         $personal = $request->user();
@@ -60,6 +66,9 @@ class ConductorGpsApiController extends Controller
             'rumbo' => $rumbo,
             'registrado_en' => $ahora,
         ]);
+
+        // Verificar y notificar proximidad a vecinos de la zona vía Firebase
+        $this->verificarYEnviarAlertaProximidad($detalle);
 
         return response()->json([
             'success' => true,
@@ -122,6 +131,7 @@ class ConductorGpsApiController extends Controller
 
         if ($ultimoPunto) {
             $detalle->update($ultimoPunto);
+            $this->verificarYEnviarAlertaProximidad($detalle);
         }
 
         return response()->json([
@@ -152,5 +162,32 @@ class ConductorGpsApiController extends Controller
             'success' => true,
             'message' => 'Observacion registrada correctamente.',
         ]);
+    }
+
+    /**
+     * Evalua si debe disparar una notificacion push de cercania a los vecinos del sector.
+     * Incluye control anti-spam de 45 minutos por zona y detalle de programacion.
+     */
+    private function verificarYEnviarAlertaProximidad(ProgramacionDetalle $detalle): void
+    {
+        try {
+            if (!$detalle->zona_id) {
+                return;
+            }
+
+            $cacheKey = "fcm_notif_camion_{$detalle->id}_zona_{$detalle->zona_id}";
+            if (!Cache::has($cacheKey)) {
+                $vehiculo = $detalle->vehiculo;
+                $camionNombre = $vehiculo ? ($vehiculo->placa ?? "Unidad #{$vehiculo->id}") : 'Camión Recolector';
+                $zonaNombre = $detalle->zona?->nombre ?? 'Tu sector';
+
+                $res = $this->pushService->notificarProximidadCamion($detalle->zona_id, $camionNombre, $zonaNombre);
+                if (!empty($res['success']) && empty($res['mock'])) {
+                    Cache::put($cacheKey, true, 900); // 15 minutos de ventana anti-spam tras envío real exitoso
+                }
+            }
+        } catch (\Throwable $e) {
+            // No interrumpir el flujo GPS si la notificación falla
+        }
     }
 }

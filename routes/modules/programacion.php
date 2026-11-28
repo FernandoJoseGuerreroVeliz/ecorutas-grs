@@ -31,12 +31,16 @@ Route::prefix('programacion')->name('programacion.')->group(function () {
     // Días programados (detalle, reprogramación y auditoría)
     Route::get('/dias/data', [ProgramacionController::class, 'datatableDias'])->name('dias.data');
     Route::get('/dias/export-excel', [ProgramacionController::class, 'exportExcelDias'])->name('dias.export-excel');
+    Route::get('/dias/imprimir', [ProgramacionController::class, 'imprimirDias'])->name('dias.imprimir');
     Route::post('/dias/masiva/validar-cambio', [ProgramacionController::class, 'validarCambioMasivoDias'])->name('dias.masiva.validar-cambio');
     Route::post('/dias/masiva/guardar-cambios', [ProgramacionController::class, 'guardarCambiosMasivoDias'])->name('dias.masiva.guardar-cambios');
     Route::get('/dias/{detalle}', [ProgramacionController::class, 'getDetalle'])->name('dias.detalle');
     Route::post('/dias/{detalle}/validar-cambio', [ProgramacionController::class, 'validarCambioDia'])->name('dias.validar-cambio');
     Route::post('/dias/{detalle}/guardar-cambios', [ProgramacionController::class, 'guardarCambiosDia'])->name('dias.guardar-cambios');
     Route::patch('/dias/{detalle}/estado', [ProgramacionController::class, 'cambiarEstadoDia'])->name('dias.estado');
+    Route::get('/dias/{detalle}/recorrido', [ProgramacionController::class, 'recorridoDia'])->name('dias.recorrido');
+    Route::get('/dias/{detalle}/monitoreo', [ProgramacionController::class, 'monitoreoDia'])->name('dias.monitoreo');
+    Route::patch('/dias/{detalle}/incidencias/{incidencia}/estado', [ProgramacionController::class, 'actualizarEstadoIncidencia'])->name('dias.incidencias.estado');
 
     // Turnos Operativos (CRUD completo)
     Route::get('/turnos', [TurnoController::class, 'index'])->name('turnos');

@@ -2,8 +2,11 @@
 
 use App\Http\Controllers\Api\V1\AuthApiController;
 use App\Http\Controllers\Api\V1\CiudadanoApiController;
+use App\Http\Controllers\Api\V1\CiudadanoComunidadApiController;
 use App\Http\Controllers\Api\V1\ConductorGpsApiController;
+use App\Http\Controllers\Api\V1\FcmTokenApiController;
 use App\Http\Controllers\Api\V1\TrabajadorAsistenciaApiController;
+use App\Http\Controllers\Api\V1\TrabajadorIncidenciaApiController;
 use App\Http\Controllers\Api\V1\TrabajadorTurnoApiController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -25,11 +28,20 @@ Route::prefix('v1')->group(function () {
         Route::get('/horarios/zona/{zonaId}', [CiudadanoApiController::class, 'horarioZona']);
         Route::get('/camiones-activos', [CiudadanoApiController::class, 'camionesActivos']);
         Route::get('/camiones-activos/{programacionDetalleId}', [CiudadanoApiController::class, 'camionDetalle']);
+
+        // Muro de la Comunidad Vecinal
+        Route::get('/comunidad', [CiudadanoComunidadApiController::class, 'index']);
+        Route::post('/comunidad', [CiudadanoComunidadApiController::class, 'store']);
+        Route::post('/comunidad/{id}/like', [CiudadanoComunidadApiController::class, 'like'])->whereNumber('id');
     });
 
-    // 3. Trazado optimizado en caché de Google Routes API (20 días de vigencia)
+    // 3. Registro de Tokens FCM (Push Notifications)
+    Route::post('/fcm/token', [FcmTokenApiController::class, 'registrarToken']);
+
+    // 4. Trazado optimizado en caché de Google Routes API (20 días de vigencia)
     Route::get('/rutas/{ruta}/trazado', function (\App\Models\Ruta $ruta, \App\Services\GoogleRoutesService $service) {
-        $resultado = $service->obtenerOActualizarCache($ruta);
+        $forzar = request()->boolean('forzar') || request()->boolean('regenerar');
+        $resultado = $service->obtenerOActualizarCache($ruta, $forzar);
 
         if ($resultado['cache']) {
             return response()->json([
@@ -75,6 +87,12 @@ Route::prefix('v1')->group(function () {
 
         Route::get('/trabajador/programaciones', [TrabajadorTurnoApiController::class, 'programaciones']);
         Route::get('/trabajador/programaciones/{detalleId}', [TrabajadorTurnoApiController::class, 'programacionDetalle'])->whereNumber('detalleId');
+
+        // Módulo Trabajador: Incidencias y Obstáculos en Ruta
+        Route::prefix('trabajador/incidencias')->group(function () {
+            Route::get('/', [TrabajadorIncidenciaApiController::class, 'index']);
+            Route::post('/', [TrabajadorIncidenciaApiController::class, 'store']);
+        });
 
         // Módulo Conductor: GPS y Seguimiento de Ruta
         Route::prefix('conductor')->group(function () {

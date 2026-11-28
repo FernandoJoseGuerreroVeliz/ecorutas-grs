@@ -19,7 +19,7 @@ class CiudadanoApiController extends Controller
         $zonas = Zona::where('estado', 'Activa')
             ->conGeoJson()
             ->with(['rutas' => function ($q) {
-                $q->where('estado', 'Activa')->with(['puntos' => function ($qp) {
+                $q->where('estado', 'Activa')->with(['cacheOptimizada', 'puntos' => function ($qp) {
                     $qp->conCoordenadas()->orderBy('orden');
                 }]);
             }])
@@ -32,21 +32,7 @@ class CiudadanoApiController extends Controller
                     'codigo' => $z->codigo ?? '',
                     'descripcion' => $z->descripcion ?? '',
                     'perimetro_geojson' => $z->perimetro_geojson,
-                    'rutas' => $z->rutas->map(fn ($r) => [
-                        'id' => $r->id,
-                        'nombre' => $r->nombre,
-                        'codigo' => $r->codigo ?? '',
-                        'distancia_m' => $r->distancia_m,
-                        'duracion_s' => $r->duracion_s,
-                        'puntos' => $r->puntos->map(fn ($p) => [
-                            'id' => $p->id,
-                            'orden' => $p->orden,
-                            'tipo' => $p->tipo,
-                            'direccion' => $p->direccion ?? '',
-                            'lat' => (float) $p->lat,
-                            'lng' => (float) $p->lng,
-                        ]),
-                    ]),
+                    'rutas' => $z->rutas->map(fn ($r) => $this->formatearRutaParaApi($r)),
                 ];
             });
 
@@ -90,7 +76,7 @@ class CiudadanoApiController extends Controller
 
         $zonaConGeo = Zona::conGeoJson()
             ->with(['rutas' => function ($q) {
-                $q->where('estado', 'Activa')->with(['puntos' => function ($qp) {
+                $q->where('estado', 'Activa')->with(['cacheOptimizada', 'puntos' => function ($qp) {
                     $qp->conCoordenadas()->orderBy('orden');
                 }]);
             }])
@@ -98,7 +84,14 @@ class CiudadanoApiController extends Controller
 
         $hoy = Carbon::today()->format('Y-m-d');
         $detalleHoy = ProgramacionDetalle::where('zona_id', $zonaDetectada->id)
-            ->whereDate('fecha', $hoy)
+            ->where('estado', '!=', 'Cancelado')
+            ->where(function ($q) use ($hoy) {
+                $q->whereDate('fecha', $hoy)
+                    ->orWhere('estado', 'En Curso');
+            })
+            ->orderByRaw("CASE WHEN estado = 'En Curso' THEN 0 WHEN estado IN ('Programado', 'Reprogramado') THEN 1 WHEN estado = 'Finalizado' THEN 2 ELSE 3 END")
+            ->orderByDesc('fecha')
+            ->orderByDesc('id')
             ->with(['vehiculo', 'conductor'])
             ->first();
 
@@ -110,21 +103,7 @@ class CiudadanoApiController extends Controller
                 'codigo' => $zonaConGeo->codigo ?? '',
                 'descripcion' => $zonaConGeo->descripcion ?? '',
                 'perimetro_geojson' => $zonaConGeo->perimetro_geojson,
-                'rutas' => $zonaConGeo->rutas->map(fn ($r) => [
-                    'id' => $r->id,
-                    'nombre' => $r->nombre,
-                    'codigo' => $r->codigo ?? '',
-                    'distancia_m' => $r->distancia_m,
-                    'duracion_s' => $r->duracion_s,
-                    'puntos' => $r->puntos->map(fn ($p) => [
-                        'id' => $p->id,
-                        'orden' => $p->orden,
-                        'tipo' => $p->tipo,
-                        'direccion' => $p->direccion ?? '',
-                        'lat' => (float) $p->lat,
-                        'lng' => (float) $p->lng,
-                    ]),
-                ]),
+                'rutas' => $zonaConGeo->rutas->map(fn ($r) => $this->formatearRutaParaApi($r)),
             ],
             'servicio_hoy' => $detalleHoy ? [
                 'programacion_detalle_id' => $detalleHoy->id,
@@ -135,7 +114,11 @@ class CiudadanoApiController extends Controller
                 'ultima_lat' => (float) $detalleHoy->ultima_lat,
                 'ultima_lng' => (float) $detalleHoy->ultima_lng,
                 'velocidad_kmh' => (float) $detalleHoy->velocidad_kmh,
-                'ubicacion_actualizada_en' => $detalleHoy->ubicacion_actualizada_en ? $detalleHoy->ubicacion_actualizada_en->diffForHumans() : null,
+                'ubicacion_actualizada_en' => $detalleHoy->ubicacion_actualizada_en
+                    ? ($detalleHoy->ubicacion_actualizada_en instanceof Carbon
+                        ? $detalleHoy->ubicacion_actualizada_en->diffForHumans()
+                        : Carbon::parse($detalleHoy->ubicacion_actualizada_en)->diffForHumans())
+                    : null,
             ] : null,
         ]);
     }
@@ -150,9 +133,9 @@ class CiudadanoApiController extends Controller
         $zonas = Zona::where('estado', 'Activa')->orderBy('nombre')->get();
 
         $data = $zonas->map(function ($zona) use ($hoy, $diaSemanaIso, $turnosMap) {
-            // Programaciones activas para extraer dias y turnos
+            // Programaciones activas y detalles vigentes/próximos para extraer días y turnos
             $programaciones = Programacion::where('zona_id', $zona->id)
-                ->where('estado', 'Programada')
+                ->where('estado', '!=', 'Cancelada')
                 ->get();
 
             $diasDias = [];
@@ -160,18 +143,51 @@ class CiudadanoApiController extends Controller
 
             foreach ($programaciones as $p) {
                 if (is_array($p->dias)) {
-                    $diasDias = array_unique(array_merge($diasDias, $p->dias));
+                    foreach ($p->dias as $dIso) {
+                        $val = (int) $dIso;
+                        if ($val >= 1 && $val <= 7) {
+                            $diasDias[] = $val;
+                        }
+                    }
                 }
-                if ($p->turno) {
-                    $turnosNombres[] = $p->turno;
+                if (!empty($p->turno)) {
+                    $turnosNombres[] = (string) $p->turno;
                 }
             }
-            $turnosNombres = array_unique($turnosNombres);
-            sort($diasDias);
 
-            // Detalle programado para hoy
+            // Incluir también días programados o reprogramados vigentes en ProgramacionDetalle
+            $detallesVigentes = ProgramacionDetalle::where('zona_id', $zona->id)
+                ->where('estado', '!=', 'Cancelado')
+                ->where(function ($q) use ($hoy) {
+                    $q->whereDate('fecha', '>=', $hoy)
+                        ->orWhere('estado', 'En Curso');
+                })
+                ->get(['fecha', 'turno']);
+
+            foreach ($detallesVigentes as $dv) {
+                if ($dv->fecha) {
+                    $fechaC = $dv->fecha instanceof Carbon ? $dv->fecha : Carbon::parse($dv->fecha);
+                    $diasDias[] = (int) $fechaC->dayOfWeekIso;
+                }
+                if (!empty($dv->turno)) {
+                    $turnosNombres[] = (string) $dv->turno;
+                }
+            }
+
+            $diasDias = array_values(array_unique($diasDias));
+            sort($diasDias);
+            $turnosNombres = array_values(array_unique(array_filter($turnosNombres)));
+
+            // Detalle programado para hoy o en curso activo (priorizando En Curso y activos sobre cancelados)
             $detalleHoy = ProgramacionDetalle::where('zona_id', $zona->id)
-                ->whereDate('fecha', $hoy)
+                ->where('estado', '!=', 'Cancelado')
+                ->where(function ($q) use ($hoy) {
+                    $q->whereDate('fecha', $hoy)
+                        ->orWhere('estado', 'En Curso');
+                })
+                ->orderByRaw("CASE WHEN estado = 'En Curso' THEN 0 WHEN estado IN ('Programado', 'Reprogramado') THEN 1 WHEN estado = 'Finalizado' THEN 2 ELSE 3 END")
+                ->orderByDesc('fecha')
+                ->orderByDesc('id')
                 ->first();
 
             $estadoHoy = 'Sin servicio hoy';
@@ -185,22 +201,22 @@ class CiudadanoApiController extends Controller
                 }
             }
 
-            $turnosInfo = array_map(function ($tNombre) use ($turnosMap) {
+            $turnosInfo = array_values(array_map(function ($tNombre) use ($turnosMap) {
                 $t = $turnosMap[$tNombre] ?? null;
                 return [
-                    'nombre' => $tNombre,
-                    'hora_inicio' => $t ? $t->hora_inicio : '06:00',
-                    'hora_fin' => $t ? $t->hora_fin : '14:00',
-                    'color' => $t ? $t->color : '#16a34a',
+                    'nombre' => (string) $tNombre,
+                    'hora_inicio' => $t ? (string) $t->hora_inicio : '06:00',
+                    'hora_fin' => $t ? (string) $t->hora_fin : '14:00',
+                    'color' => $t ? (string) $t->color : '#16a34a',
                 ];
-            }, $turnosNombres);
+            }, $turnosNombres));
 
             return [
-                'zona_id' => $zona->id,
-                'zona_nombre' => $zona->nombre,
-                'zona_codigo' => $zona->codigo ?? '',
+                'zona_id' => (int) $zona->id,
+                'zona_nombre' => (string) $zona->nombre,
+                'zona_codigo' => (string) ($zona->codigo ?? ''),
                 'dias_iso' => $diasDias, // [1, 2, 3, 4, 5]
-                'dias_labels' => array_map(fn ($d) => self::diaIsoALabel($d), $diasDias),
+                'dias_labels' => array_values(array_map(fn ($d) => self::diaIsoALabel((int) $d), $diasDias)),
                 'turnos' => $turnosInfo,
                 'estado_hoy' => $estadoHoy,
                 'tiene_servicio_hoy' => $detalleHoy !== null,
@@ -218,7 +234,7 @@ class CiudadanoApiController extends Controller
     {
         $zona = Zona::conGeoJson()
             ->with(['rutas' => function ($q) {
-                $q->where('estado', 'Activa')->with(['puntos' => function ($qp) {
+                $q->where('estado', 'Activa')->with(['cacheOptimizada', 'puntos' => function ($qp) {
                     $qp->conCoordenadas()->orderBy('orden');
                 }]);
             }])
@@ -230,54 +246,78 @@ class CiudadanoApiController extends Controller
 
         $hoy = Carbon::today()->format('Y-m-d');
         $detalleHoy = ProgramacionDetalle::where('zona_id', $zona->id)
-            ->whereDate('fecha', $hoy)
+            ->where('estado', '!=', 'Cancelado')
+            ->where(function ($q) use ($hoy) {
+                $q->whereDate('fecha', $hoy)
+                    ->orWhere('estado', 'En Curso');
+            })
+            ->orderByRaw("CASE WHEN estado = 'En Curso' THEN 0 WHEN estado IN ('Programado', 'Reprogramado') THEN 1 WHEN estado = 'Finalizado' THEN 2 ELSE 3 END")
+            ->orderByDesc('fecha')
+            ->orderByDesc('id')
             ->with(['vehiculo', 'conductor'])
             ->first();
 
         $turnosMap = Turno::all()->keyBy('nombre');
-        $programaciones = Programacion::where('zona_id', $zona->id)->where('estado', 'Programada')->get();
+        $programaciones = Programacion::where('zona_id', $zona->id)->where('estado', '!=', 'Cancelada')->get();
 
         $diasDias = [];
         $turnosNombres = [];
         foreach ($programaciones as $p) {
             if (is_array($p->dias)) {
-                $diasDias = array_unique(array_merge($diasDias, $p->dias));
+                foreach ($p->dias as $dIso) {
+                    $val = (int) $dIso;
+                    if ($val >= 1 && $val <= 7) {
+                        $diasDias[] = $val;
+                    }
+                }
             }
-            if ($p->turno) {
-                $turnosNombres[] = $p->turno;
+            if (!empty($p->turno)) {
+                $turnosNombres[] = (string) $p->turno;
             }
         }
+
+        $detallesVigentes = ProgramacionDetalle::where('zona_id', $zona->id)
+            ->where('estado', '!=', 'Cancelado')
+            ->where(function ($q) use ($hoy) {
+                $q->whereDate('fecha', '>=', $hoy)
+                    ->orWhere('estado', 'En Curso');
+            })
+            ->get(['fecha', 'turno']);
+
+        foreach ($detallesVigentes as $dv) {
+            if ($dv->fecha) {
+                $fechaC = $dv->fecha instanceof Carbon ? $dv->fecha : Carbon::parse($dv->fecha);
+                $diasDias[] = (int) $fechaC->dayOfWeekIso;
+            }
+            if (!empty($dv->turno)) {
+                $turnosNombres[] = (string) $dv->turno;
+            }
+        }
+
+        $diasDias = array_values(array_unique($diasDias));
         sort($diasDias);
+        $turnosNombres = array_values(array_unique(array_filter($turnosNombres)));
 
         return response()->json([
             'success' => true,
             'zona' => [
-                'id' => $zona->id,
-                'nombre' => $zona->nombre,
-                'codigo' => $zona->codigo ?? '',
-                'descripcion' => $zona->descripcion ?? '',
+                'id' => (int) $zona->id,
+                'nombre' => (string) $zona->nombre,
+                'codigo' => (string) ($zona->codigo ?? ''),
+                'descripcion' => (string) ($zona->descripcion ?? ''),
                 'perimetro_geojson' => $zona->perimetro_geojson,
                 'dias_iso' => $diasDias,
-                'dias_labels' => array_map(fn ($d) => self::diaIsoALabel($d), $diasDias),
-                'turnos' => array_map(function ($tNombre) use ($turnosMap) {
+                'dias_labels' => array_values(array_map(fn ($d) => self::diaIsoALabel((int) $d), $diasDias)),
+                'turnos' => array_values(array_map(function ($tNombre) use ($turnosMap) {
                     $t = $turnosMap[$tNombre] ?? null;
                     return [
-                        'nombre' => $tNombre,
-                        'hora_inicio' => $t ? $t->hora_inicio : '06:00',
-                        'hora_fin' => $t ? $t->hora_fin : '14:00',
-                        'color' => $t ? $t->color : '#16a34a',
+                        'nombre' => (string) $tNombre,
+                        'hora_inicio' => $t ? (string) $t->hora_inicio : '06:00',
+                        'hora_fin' => $t ? (string) $t->hora_fin : '14:00',
+                        'color' => $t ? (string) $t->color : '#16a34a',
                     ];
-                }, array_unique($turnosNombres)),
-                'rutas' => $zona->rutas->map(fn ($r) => [
-                    'id' => $r->id,
-                    'nombre' => $r->nombre,
-                    'puntos' => $r->puntos->map(fn ($p) => [
-                        'lat' => (float) $p->lat,
-                        'lng' => (float) $p->lng,
-                        'orden' => $p->orden,
-                        'tipo' => $p->tipo,
-                    ]),
-                ]),
+                }, $turnosNombres)),
+                'rutas' => $zona->rutas->map(fn ($r) => $this->formatearRutaParaApi($r)),
                 'servicio_hoy' => $detalleHoy ? [
                     'programacion_detalle_id' => $detalleHoy->id,
                     'turno' => $detalleHoy->turno,
@@ -293,42 +333,75 @@ class CiudadanoApiController extends Controller
 
     public function camionesActivos(Request $request): JsonResponse
     {
-        $hoy = Carbon::today()->format('Y-m-d');
+        try {
+            // Consultar cualquier camión cuyo recorrido esté "En Curso" en vivo
+            $query = ProgramacionDetalle::where('estado', 'En Curso')
+                ->with(['vehiculo', 'zona.rutas.puntos', 'conductor']);
 
-        $query = ProgramacionDetalle::whereDate('fecha', $hoy)
-            ->where('estado', 'En Curso')
-            ->whereNotNull('ultima_lat')
-            ->whereNotNull('ultima_lng')
-            ->with(['vehiculo', 'zona', 'conductor']);
+            if ($request->filled('zona_id')) {
+                $query->where('zona_id', $request->zona_id);
+            }
 
-        if ($request->filled('zona_id')) {
-            $query->where('zona_id', $request->zona_id);
+            $camiones = $query->get()->map(function ($d) {
+                $lat = $d->ultima_lat;
+                $lng = $d->ultima_lng;
+
+                // Si aún no ha transmitido coordenadas GPS, usar el punto de inicio de la ruta
+                if (!$lat || !$lng) {
+                    $primerPunto = $d->zona?->rutas?->first()?->puntos?->sortBy('orden')->first();
+                    $lat = $primerPunto?->lat;
+                    $lng = $primerPunto?->lng;
+                }
+
+                if (!$lat || !$lng) {
+                    return null;
+                }
+
+                $actualizadaEn = 'En inicio de ruta';
+                if ($d->ubicacion_actualizada_en) {
+                    $actualizadaEn = $d->ubicacion_actualizada_en instanceof Carbon
+                        ? $d->ubicacion_actualizada_en->diffForHumans()
+                        : Carbon::parse($d->ubicacion_actualizada_en)->diffForHumans();
+                }
+
+                $horaInicio = null;
+                if ($d->hora_inicio_recorrido) {
+                    $horaInicio = $d->hora_inicio_recorrido instanceof Carbon
+                        ? $d->hora_inicio_recorrido->format('h:i A')
+                        : Carbon::parse($d->hora_inicio_recorrido)->format('h:i A');
+                }
+
+                return [
+                    'programacion_detalle_id' => $d->id,
+                    'turno' => $d->turno,
+                    'vehiculo_id' => $d->vehiculo_id,
+                    'vehiculo_placa' => $d->vehiculo->placa ?? 'N/A',
+                    'vehiculo_modelo' => $d->vehiculo->modelo ?? '',
+                    'zona_id' => $d->zona_id,
+                    'zona_nombre' => $d->zona->nombre ?? '',
+                    'conductor_nombre' => $d->conductor ? $d->conductor->nombre_completo : '',
+                    'lat' => (float) $lat,
+                    'lng' => (float) $lng,
+                    'velocidad_kmh' => (float) ($d->velocidad_kmh ?? 0),
+                    'rumbo' => (float) ($d->rumbo ?? 0),
+                    'ubicacion_actualizada_en' => $actualizadaEn,
+                    'hora_inicio_recorrido' => $horaInicio,
+                ];
+            })->filter()->values();
+
+            return response()->json([
+                'success' => true,
+                'count' => $camiones->count(),
+                'data' => $camiones,
+            ]);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Error en camionesActivos: ' . $e->getMessage(), ['trace' => $e->getTraceAsString()]);
+            return response()->json([
+                'success' => false,
+                'message' => 'Error al obtener camiones activos: ' . $e->getMessage(),
+                'data' => [],
+            ], 500);
         }
-
-        $camiones = $query->get()->map(function ($d) {
-            return [
-                'programacion_detalle_id' => $d->id,
-                'turno' => $d->turno,
-                'vehiculo_id' => $d->vehiculo_id,
-                'vehiculo_placa' => $d->vehiculo->placa ?? 'N/A',
-                'vehiculo_modelo' => $d->vehiculo->modelo ?? '',
-                'zona_id' => $d->zona_id,
-                'zona_nombre' => $d->zona->nombre ?? '',
-                'conductor_nombre' => $d->conductor ? $d->conductor->nombre_completo : '',
-                'lat' => (float) $d->ultima_lat,
-                'lng' => (float) $d->ultima_lng,
-                'velocidad_kmh' => (float) $d->velocidad_kmh,
-                'rumbo' => (float) $d->rumbo,
-                'ubicacion_actualizada_en' => $d->ubicacion_actualizada_en ? $d->ubicacion_actualizada_en->diffForHumans() : 'Recientemente',
-                'hora_inicio_recorrido' => $d->hora_inicio_recorrido ? $d->hora_inicio_recorrido->format('h:i A') : null,
-            ];
-        });
-
-        return response()->json([
-            'success' => true,
-            'count' => $camiones->count(),
-            'data' => $camiones,
-        ]);
     }
 
     public function camionDetalle(int $programacionDetalleId): JsonResponse
@@ -343,7 +416,7 @@ class CiudadanoApiController extends Controller
         if ($detalle->zona_id) {
             $zonaConGeo = Zona::conGeoJson()
                 ->with(['rutas' => function ($q) {
-                    $q->where('estado', 'Activa')->with(['puntos' => function ($qp) {
+                    $q->where('estado', 'Activa')->with(['cacheOptimizada', 'puntos' => function ($qp) {
                         $qp->conCoordenadas()->orderBy('orden');
                     }]);
                 }])
@@ -363,24 +436,49 @@ class CiudadanoApiController extends Controller
                 'lng' => (float) $detalle->ultima_lng,
                 'velocidad_kmh' => (float) $detalle->velocidad_kmh,
                 'rumbo' => (float) $detalle->rumbo,
-                'ubicacion_actualizada_en' => $detalle->ubicacion_actualizada_en ? $detalle->ubicacion_actualizada_en->diffForHumans() : null,
+                'ubicacion_actualizada_en' => $detalle->ubicacion_actualizada_en
+                    ? ($detalle->ubicacion_actualizada_en instanceof Carbon
+                        ? $detalle->ubicacion_actualizada_en->diffForHumans()
+                        : Carbon::parse($detalle->ubicacion_actualizada_en)->diffForHumans())
+                    : null,
                 'zona' => $zonaConGeo ? [
                     'id' => $zonaConGeo->id,
                     'nombre' => $zonaConGeo->nombre,
                     'perimetro_geojson' => $zonaConGeo->perimetro_geojson,
-                    'rutas' => $zonaConGeo->rutas->map(fn ($r) => [
-                        'id' => $r->id,
-                        'nombre' => $r->nombre,
-                        'puntos' => $r->puntos->map(fn ($p) => [
-                            'lat' => (float) $p->lat,
-                            'lng' => (float) $p->lng,
-                            'orden' => $p->orden,
-                            'tipo' => $p->tipo,
-                        ]),
-                    ]),
+                    'rutas' => $zonaConGeo->rutas->map(fn ($r) => $this->formatearRutaParaApi($r)),
                 ] : null,
             ],
         ]);
+    }
+
+    private function formatearRutaParaApi(\App\Models\Ruta $r): array
+    {
+        $cache = $r->cacheOptimizada;
+        if (!$cache || empty($cache->trazado_polyline) || $cache->esta_expirada) {
+            try {
+                $res = app(\App\Services\GoogleRoutesService::class)->obtenerOActualizarCache($r);
+                $cache = $res['cache'] ?? $cache;
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning("No se pudo autogenerar caché para ruta {$r->id}: " . $e->getMessage());
+            }
+        }
+
+        return [
+            'id' => $r->id,
+            'nombre' => $r->nombre,
+            'codigo' => $r->codigo ?? '',
+            'distancia_m' => $cache?->distancia_total_m ?? $r->distancia_m,
+            'duracion_s' => $cache?->duracion_estimada_s ?? $r->duracion_s,
+            'polyline' => $cache?->trazado_polyline,
+            'puntos' => $r->puntos->map(fn ($p) => [
+                'id' => $p->id,
+                'orden' => $p->orden,
+                'tipo' => $p->tipo,
+                'direccion' => $p->direccion ?? '',
+                'lat' => (float) $p->lat,
+                'lng' => (float) $p->lng,
+            ]),
+        ];
     }
 
     private static function diaIsoALabel(int $dia): string

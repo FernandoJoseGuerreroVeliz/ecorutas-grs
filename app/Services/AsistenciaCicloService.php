@@ -31,6 +31,38 @@ class AsistenciaCicloService
         $manana = $ahora->copy()->addDay()->format('Y-m-d');
         $h = (int) $ahora->format('H');
 
+        // 0. Si el trabajador tiene actualmente una programación 'En Curso' (incluso si cruzó medianoche)
+        $detalleEnCurso = ProgramacionDetalle::where('estado', 'En Curso')
+            ->where(function ($q) use ($personal) {
+                $q->where('conductor_id', $personal->id)
+                    ->orWhereHas('ayudantes', function ($qa) use ($personal) {
+                        $qa->where('personal_id', $personal->id);
+                    });
+            })
+            ->orderByDesc('fecha')
+            ->orderByDesc('id')
+            ->first();
+
+        if ($detalleEnCurso) {
+            $turnoEnCurso = Turno::where('nombre', $detalleEnCurso->turno)->first();
+            $fechaDetalle = $detalleEnCurso->fecha ? $detalleEnCurso->fecha->format('Y-m-d') : $hoy;
+            $cruza = ($fechaDetalle !== $hoy) || (bool) ($turnoEnCurso?->cruza_medianoche ?? false);
+            $ini = $turnoEnCurso ? substr((string) $turnoEnCurso->hora_inicio, 0, 5) : '06:00';
+            $fin = $turnoEnCurso ? substr((string) $turnoEnCurso->hora_fin, 0, 5) : '22:00';
+
+            return [
+                'turno_nombre' => $turnoEnCurso?->nombre ?? ($detalleEnCurso->turno ?: 'Turno Actual'),
+                'fecha_ciclo' => $fechaDetalle,
+                'fecha_siguiente' => $hoy,
+                'cruza_medianoche' => $cruza,
+                'hora_inicio' => "{$ini}:00",
+                'hora_fin' => "{$fin}:00",
+                'horario_texto' => $turnoEnCurso
+                    ? "{$turnoEnCurso->hora_inicio_formateada} - {$turnoEnCurso->hora_fin_formateada}"
+                    : "{$ini} - {$fin}",
+            ];
+        }
+
         // 1. Madrugada de turno nocturno iniciado ayer (< 07:00 AM)
         if ($h < 7) {
             $detallesAyer = ProgramacionDetalle::whereDate('fecha', $ayer)
@@ -93,6 +125,27 @@ class AsistenciaCicloService
                         'horario_texto' => "{$turnoHoy->hora_inicio_formateada} - {$turnoHoy->hora_fin_formateada}",
                     ];
                 }
+            }
+        }
+
+        // 2.1 Si el trabajador tiene programación para hoy pero marca con anticipación
+        if ($detallesHoy->isNotEmpty()) {
+            $detalleAsignado = $detallesHoy->first();
+            $turnoHoy = Turno::where('nombre', $detalleAsignado->turno)->first();
+            if ($turnoHoy) {
+                $ini = substr((string) $turnoHoy->hora_inicio, 0, 5);
+                $fin = substr((string) $turnoHoy->hora_fin, 0, 5);
+                $cruza = (bool) $turnoHoy->cruza_medianoche;
+
+                return [
+                    'turno_nombre' => $turnoHoy->nombre,
+                    'fecha_ciclo' => $hoy,
+                    'fecha_siguiente' => $cruza ? $manana : $hoy,
+                    'cruza_medianoche' => $cruza,
+                    'hora_inicio' => "{$ini}:00",
+                    'hora_fin' => "{$fin}:00",
+                    'horario_texto' => "{$turnoHoy->hora_inicio_formateada} - {$turnoHoy->hora_fin_formateada}",
+                ];
             }
         }
 

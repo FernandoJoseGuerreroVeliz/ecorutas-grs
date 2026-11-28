@@ -13,22 +13,35 @@ Route::get('/', function () {
     return auth()->check() ? redirect()->route('dashboard') : redirect()->route('login');
 });
 
-// Ruta pública para servir imágenes por defecto o estáticas de storage si no existe symlink
-Route::get('/storage/images/{filename}', function (string $filename) {
-    $paths = [
-        storage_path('app/public/images/'.$filename),
-        storage_path('images/'.$filename),
-        public_path('images/'.$filename),
+// Ruta pública para servir imágenes y archivos de storage (incidencias, vehículos, etc.) y auto-restaurar desde BD tras redeploy
+Route::get('/storage/{path}', function (string $path) {
+    \App\Models\StorageFile::existeORestaurar($path);
+
+    $candidates = [
+        storage_path('app/public/'.$path),
+        storage_path('app/'.$path),
+        storage_path($path),
+        public_path('storage/'.$path),
+        public_path($path),
     ];
 
-    foreach ($paths as $path) {
-        if (file_exists($path)) {
-            return response()->file($path);
+    foreach ($candidates as $cand) {
+        if (file_exists($cand) && is_file($cand)) {
+            return response()->file($cand);
         }
     }
 
-    abort(404);
-})->where('filename', '[A-Za-z0-9_\-\.]+');
+    if (\Illuminate\Support\Facades\Storage::disk('public')->exists($path)) {
+        return \Illuminate\Support\Facades\Storage::disk('public')->response($path);
+    }
+
+    // Si es un archivo de imagen antiguo eliminado antes de la persistencia en BD, devolver PNG transparente 1x1 (evita errores 404 en consola)
+    $transparentPng = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=');
+    return response($transparentPng, 200, [
+        'Content-Type' => 'image/png',
+        'Cache-Control' => 'public, max-age=86400',
+    ]);
+})->where('path', '.*');
 
 // Rutas protegidas que requieren autenticación y validación de permisos por módulo
 Route::middleware(['auth', CheckModulePermission::class])->group(function () {

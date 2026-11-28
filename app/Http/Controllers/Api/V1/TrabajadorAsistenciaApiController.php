@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Asistencia;
 use App\Models\Contrato;
 use App\Models\Personal;
+use App\Models\ProgramacionDetalleTurnoPersonal;
 use App\Services\AsistenciaCicloService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -26,6 +27,13 @@ class TrabajadorAsistenciaApiController extends Controller
         $ciclo = AsistenciaCicloService::determinarCicloTurno($personal, $ahora);
         $asistenciasTurno = AsistenciaCicloService::obtenerAsistenciasTurno($personal->id, $ciclo);
         $estado = AsistenciaCicloService::calcularEstadoCiclo($asistenciasTurno, $personal->id);
+
+        if ($asistenciasTurno->isEmpty() && $estado['esta_dentro']) {
+            $ultimaGlobal = AsistenciaCicloService::obtenerUltimaAsistenciaGlobal($personal->id);
+            if ($ultimaGlobal) {
+                $asistenciasTurno = collect([$ultimaGlobal]);
+            }
+        }
 
         $registrosFormateados = $asistenciasTurno->map(function ($a) {
             return [
@@ -113,6 +121,19 @@ class TrabajadorAsistenciaApiController extends Controller
             'notas' => 'Marcación registrada desde app móvil',
         ]);
 
+        if ($tipoARegistrar === 'Entrada') {
+            ProgramacionDetalleTurnoPersonal::where('personal_id', $personal->id)
+                ->where('estado', 'Pendiente')
+                ->whereHas('detalle', function ($q) {
+                    $q->where('estado', 'En Curso')
+                        ->whereDate('fecha', today());
+                })
+                ->update([
+                    'estado' => 'En Curso',
+                    'hora_inicio' => $ahora,
+                ]);
+        }
+
         $nuevoSiguienteTipo = ($tipoARegistrar === 'Entrada') ? 'Salida' : 'Entrada';
 
         return response()->json([
@@ -137,10 +158,14 @@ class TrabajadorAsistenciaApiController extends Controller
             return response()->json(['success' => false, 'message' => 'Acceso exclusivo para trabajadores.'], 403);
         }
 
-        $ciclo = AsistenciaCicloService::determinarCicloTurno($personal, Carbon::now());
-        $asistenciasTurno = AsistenciaCicloService::obtenerAsistenciasTurno($personal->id, $ciclo);
+        $asistencias = Asistencia::where('personal_id', $personal->id)
+            ->orderByDesc('fecha')
+            ->orderByDesc('hora')
+            ->orderByDesc('id')
+            ->limit(60)
+            ->get();
 
-        $data = $asistenciasTurno->map(function ($a) {
+        $data = $asistencias->map(function ($a) {
             return [
                 'id' => $a->id,
                 'fecha' => $a->fecha ? $a->fecha->format('d/m/Y') : '',

@@ -1,12 +1,25 @@
 <x-app-layout>
-    <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
-            {{ __('Profile') }}
-        </h2>
-    </x-slot>
+    <style>
+        .eco-profile-input:focus {
+            border-color: #6B8F47 !important;
+            box-shadow: 0 0 0 3px rgba(107, 143, 71, 0.18) !important;
+            outline: none !important;
+        }
+    </style>
+
+    <div class="dashboard-banner" style="margin-bottom: 1.5rem;">
+        <div class="banner-content">
+            <div class="banner-status-pill">
+                <span class="status-dot"></span>
+                <span>CONFIGURACIÓN DE CUENTA</span>
+            </div>
+            <h1 class="banner-title">Mi Perfil</h1>
+            <p class="banner-subtitle">Administra tu información personal, contraseña de acceso, sesiones activas y seguridad de la cuenta</p>
+        </div>
+    </div>
 
     <div>
-        <div class="max-w-7xl mx-auto py-10 sm:px-6 lg:px-8">
+        <div class="max-w-7xl mx-auto py-4 sm:px-2 lg:px-4">
             @if (Laravel\Fortify\Features::canUpdateProfileInformation())
                 @livewire('profile.update-profile-information-form')
 

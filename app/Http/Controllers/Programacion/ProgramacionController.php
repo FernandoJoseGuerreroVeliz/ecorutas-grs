@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Contrato;
 use App\Models\Feriado;
 use App\Models\GrupoPersonal;
+use App\Models\IncidenciaRuta;
 use App\Models\Personal;
 use App\Models\Programacion;
 use App\Models\ProgramacionDetalle;
@@ -137,6 +138,8 @@ class ProgramacionController extends Controller
             'turnos' => Turno::mapaTurnos(),
             'dias' => GrupoPersonal::DIAS,
             'motivosPredefinidos' => $motivosPredefinidos,
+            'googleKey' => config('services.google_maps.key'),
+            'googleMapId' => config('services.google_maps.map_id'),
         ]);
     }
 
@@ -298,6 +301,9 @@ class ProgramacionController extends Controller
             })
             ->orderColumn('fecha', fn ($query, $order) => $query->orderBy('fecha', $order))
             ->addColumn('estado_badge', function (ProgramacionDetalle $d) {
+                if ($d->estado === 'En Curso') {
+                    return '<span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 6px; font-size: 0.76rem; font-weight: 800; background: #dcfce7; color: #166534; border: 1px solid #86efac;"><span style="width: 8px; height: 8px; border-radius: 50%; background: #16a34a; box-shadow: 0 0 0 2px rgba(22,163,74,0.3); display: inline-block;"></span>En Curso</span>';
+                }
                 $badges = [
                     'Programado' => 'background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;',
                     'Reprogramado' => 'background: #fffbeb; color: #b45309; border: 1px solid #fde68a;',
@@ -332,19 +338,228 @@ class ProgramacionController extends Controller
             })
             ->addColumn('acciones', function (ProgramacionDetalle $d) {
                 $verBtn = '<button type="button" class="btn-action-view btn-ver-detalle-dia" data-id="'.$d->id.'" title="Ver detalles del grupo e historial"><i class="fa-solid fa-eye"></i></button>';
+                $recorridoUrl = route('programacion.dias.monitoreo', $d->id);
+                $recorridoBtn = '<a href="'.$recorridoUrl.'" target="_blank" class="btn-action-view" title="Abrir Centro de Control en Vivo" style="background: #e0f2fe; color: #0284c7; border: 1px solid #bae6fd; text-decoration: none; display: inline-flex; align-items: center; justify-content: center;"><i class="fa-solid fa-map-location-dot"></i></a>';
+
+                $mostrarRecorrido = in_array($d->estado, ['En Curso', 'Finalizado'], true);
 
                 if (in_array($d->estado, ['Finalizado', 'Cancelado'], true)) {
-                    return '<div style="display: flex; gap: 0.35rem; justify-content: center; align-items: center;">'.$verBtn.'</div>';
+                    $botones = $verBtn . ($mostrarRecorrido ? $recorridoBtn : '');
+                    return '<div style="display: flex; gap: 0.35rem; justify-content: center; align-items: center;">'.$botones.'</div>';
                 }
 
                 $editBtn = '<button type="button" class="btn-action-edit btn-modificar-dia" data-id="'.$d->id.'" title="Modificar programación de este día"><i class="fa-solid fa-pen-to-square"></i></button>';
                 $finalizarBtn = '<button type="button" class="btn-vac-approve btn-finalizar-dia-btn" data-id="'.$d->id.'" data-fecha="'.$d->fecha->format('d/m/Y').'" title="Finalizar día"><i class="fa-solid fa-flag-checkered"></i></button>';
                 $cancelarBtn = '<button type="button" class="btn-action-delete btn-cancelar-dia-btn" data-id="'.$d->id.'" data-fecha="'.$d->fecha->format('d/m/Y').'" title="Cancelar día"><i class="fa-solid fa-ban"></i></button>';
 
-                return '<div style="display: flex; gap: 0.35rem; justify-content: center; align-items: center;">'.$verBtn.$editBtn.$finalizarBtn.$cancelarBtn.'</div>';
+                $botones = $verBtn . ($mostrarRecorrido ? $recorridoBtn : '') . $editBtn . $finalizarBtn . $cancelarBtn;
+
+                return '<div style="display: flex; gap: 0.35rem; justify-content: center; align-items: center;">'.$botones.'</div>';
             })
             ->rawColumns(['checkbox', 'fecha', 'estado_badge', 'turno_badge', 'vehiculo_label', 'ayudantes_nombres', 'acciones'])
             ->make(true);
+    }
+
+    /**
+     * Devuelve los datos del recorrido GPS en vivo o histórico para el visor de mapa.
+     */
+    public function recorridoDia(ProgramacionDetalle $detalle): JsonResponse
+    {
+        try {
+            // Auto-enlazar incidencias huérfanas creadas por la cuadrilla asignada en esta fecha
+            $crewIds = collect([$detalle->conductor_id])
+                ->concat($detalle->ayudantes()->pluck('personals.id'))
+                ->filter()
+                ->unique()
+                ->values();
+
+            $fechaStr = $detalle->fecha instanceof Carbon ? $detalle->fecha->toDateString() : Carbon::parse($detalle->fecha)->toDateString();
+
+            if ($crewIds->isNotEmpty()) {
+                IncidenciaRuta::whereNull('programacion_detalle_id')
+                    ->whereIn('personal_id', $crewIds)
+                    ->whereDate('created_at', $fechaStr)
+                    ->update(['programacion_detalle_id' => $detalle->id]);
+            }
+
+            $detalle->load([
+                'programacion:id,codigo,grupo_nombre',
+                'zona.rutas.cacheOptimizada',
+                'zona.rutas.puntos',
+                'vehiculo:id,placa,modelo',
+                'conductor:id,nombres,apellidos,telefono',
+                'ayudantes:id,nombres,apellidos',
+                'incidencias' => fn ($q) => $q->orderBy('created_at', 'desc')->with('personal'),
+                'ubicaciones' => fn ($q) => $q->orderBy('registrado_en', 'asc'),
+            ]);
+
+            $zona = $detalle->zona;
+            $ruta = $zona?->rutas?->first();
+            $cache = $ruta?->cacheOptimizada;
+            if ($ruta && (!$cache || empty($cache->trazado_polyline) || $cache->esta_expirada)) {
+                try {
+                    $res = app(\App\Services\GoogleRoutesService::class)->obtenerOActualizarCache($ruta);
+                    $cache = $res['cache'] ?? $cache;
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning("No se pudo autogenerar caché en recorridoDia para ruta {$ruta->id}: " . $e->getMessage());
+                }
+            }
+
+            $ubicaciones = $detalle->ubicaciones ?? collect();
+            $puntosRecorridos = $ubicaciones->map(fn ($pt) => [
+                'lat' => (float) $pt->lat,
+                'lng' => (float) $pt->lng,
+                'velocidad_kmh' => (float) ($pt->velocidad_kmh ?? 0),
+                'rumbo' => (float) ($pt->rumbo ?? 0),
+                'hora' => $pt->registrado_en ? Carbon::parse($pt->registrado_en)->format('h:i:s A') : null,
+            ]);
+
+            $incidencias = ($detalle->incidencias ?? collect())->map(fn ($inc) => [
+                'id' => $inc->id,
+                'tipo' => $inc->tipo,
+                'descripcion' => $inc->descripcion,
+                'lat' => $inc->lat ? (float) $inc->lat : null,
+                'lng' => $inc->lng ? (float) $inc->lng : null,
+                'foto_url' => $inc->foto_url,
+                'estado' => $inc->estado ?? 'en_revision',
+                'es_critica' => (bool) $inc->es_critica,
+                'resuelta' => (bool) $inc->resuelta,
+                'autor_nombre' => $inc->autor_nombre ?: ($inc->personal ? $inc->personal->nombre_completo : 'Personal en Ruta'),
+                'creado_en' => $inc->created_at ? $inc->created_at->format('d/m/Y - h:i A') : '',
+                'hace_tiempo' => $inc->created_at ? $inc->created_at->diffForHumans() : '',
+            ]);
+
+            $tieneSos = ($detalle->incidencias ?? collect())
+                ->where('es_critica', true)
+                ->where('resuelta', false)
+                ->isNotEmpty();
+
+            $fechaFormateada = $detalle->fecha instanceof Carbon
+                ? $detalle->fecha->format('d/m/Y')
+                : Carbon::parse($detalle->fecha)->format('d/m/Y');
+
+            $puntosPlanificados = $cache?->puntos_ordenados;
+            if (empty($puntosPlanificados) && $ruta && $ruta->puntos) {
+                $puntosPlanificados = $ruta->puntos->map(fn ($p) => [
+                    'lat' => (float) $p->lat,
+                    'lng' => (float) $p->lng,
+                    'orden' => $p->orden,
+                    'tipo' => $p->tipo,
+                ])->values()->all();
+            }
+
+            return response()->json([
+                'success' => true,
+                'detalle' => [
+                    'id' => $detalle->id,
+                    'fecha' => $fechaFormateada,
+                    'turno' => $detalle->turno,
+                    'estado' => $detalle->estado,
+                    'es_en_curso' => $detalle->estado === 'En Curso',
+                    'es_finalizado' => $detalle->estado === 'Finalizado',
+                    'hora_inicio' => $detalle->hora_inicio_recorrido ? Carbon::parse($detalle->hora_inicio_recorrido)->format('h:i A') : '—',
+                    'hora_fin' => $detalle->hora_fin_recorrido ? Carbon::parse($detalle->hora_fin_recorrido)->format('h:i A') : '—',
+                    'ultima_posicion' => ($detalle->ultima_lat && $detalle->ultima_lng) ? [
+                        'lat' => (float) $detalle->ultima_lat,
+                        'lng' => (float) $detalle->ultima_lng,
+                        'velocidad_kmh' => (float) ($detalle->velocidad_kmh ?? 0),
+                        'rumbo' => (float) ($detalle->rumbo ?? 0),
+                        'actualizado_en' => $detalle->ubicacion_actualizada_en ? Carbon::parse($detalle->ubicacion_actualizada_en)->diffForHumans() : 'Sin transmisión',
+                    ] : null,
+                    'vehiculo' => $detalle->vehiculo ? [
+                        'placa' => $detalle->vehiculo->placa,
+                        'modelo' => $detalle->vehiculo->modelo,
+                    ] : null,
+                    'conductor' => $detalle->conductor ? [
+                        'nombre' => $detalle->conductor->nombre_completo,
+                        'telefono' => $detalle->conductor->telefono,
+                    ] : null,
+                    'zona' => $zona ? [
+                        'id' => $zona->id,
+                        'nombre' => $zona->nombre,
+                    ] : null,
+                    'ruta_planificada' => $ruta ? [
+                        'codigo' => $ruta->codigo ?? '',
+                        'nombre' => $ruta->nombre ?? '',
+                        'polyline' => $cache?->trazado_polyline,
+                        'distancia_m' => $cache?->distancia_total_m ?? $ruta->distancia_m,
+                        'duracion_s' => $cache?->duracion_estimada_s ?? $ruta->duracion_s,
+                        'puntos' => $puntosPlanificados,
+                    ] : null,
+                    'incidencias' => $incidencias,
+                    'tiene_sos_activo' => $tieneSos,
+                    'trazado_real' => $puntosRecorridos,
+                    'total_puntos_recorridos' => $puntosRecorridos->count(),
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Error en recorridoDia: ' . $e->getMessage(), ['trace' => $e->getTraceAsString()]);
+            return response()->json([
+                'success' => false,
+                'message' => 'Error al cargar el recorrido: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Muestra la pantalla dedicada a pantalla completa para el monitoreo del recorrido en vivo.
+     */
+    public function monitoreoDia(ProgramacionDetalle $detalle): View
+    {
+        // Auto-enlazar incidencias huérfanas creadas por la cuadrilla asignada en esta fecha
+        $crewIds = collect([$detalle->conductor_id])
+            ->concat($detalle->ayudantes()->pluck('personals.id'))
+            ->filter()
+            ->unique()
+            ->values();
+
+        $fechaStr = $detalle->fecha instanceof Carbon ? $detalle->fecha->toDateString() : Carbon::parse($detalle->fecha)->toDateString();
+
+        if ($crewIds->isNotEmpty()) {
+            IncidenciaRuta::whereNull('programacion_detalle_id')
+                ->whereIn('personal_id', $crewIds)
+                ->whereDate('created_at', $fechaStr)
+                ->update(['programacion_detalle_id' => $detalle->id]);
+        }
+
+        $detalle->load([
+            'programacion:id,codigo,grupo_nombre',
+            'zona.rutas.cacheOptimizada',
+            'zona.rutas.puntos',
+            'vehiculo:id,placa,modelo,capacidad',
+            'conductor:id,nombres,apellidos,dni,telefono',
+            'ayudantes:id,nombres,apellidos,dni',
+            'incidencias' => fn ($q) => $q->orderBy('created_at', 'desc')->with('personal'),
+            'ubicaciones' => fn ($q) => $q->orderBy('registrado_en', 'asc'),
+        ]);
+
+        return view('programacion.monitoreo', [
+            'detalle' => $detalle,
+            'googleKey' => config('services.google_maps.key'),
+            'googleMapId' => config('services.google_maps.map_id'),
+        ]);
+    }
+
+    /**
+     * Actualiza el estado de una incidencia/novedad desde el panel de monitoreo en vivo.
+     */
+    public function actualizarEstadoIncidencia(Request $request, ProgramacionDetalle $detalle, IncidenciaRuta $incidencia): JsonResponse
+    {
+        $validated = $request->validate([
+            'estado' => 'required|string|in:en_revision,atendida,descartada',
+        ]);
+
+        $incidencia->update([
+            'estado' => $validated['estado'],
+            'resuelta' => $validated['estado'] === 'atendida',
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Estado de la novedad actualizado.',
+            'estado' => $validated['estado'],
+            'resuelta' => $incidencia->resuelta,
+        ]);
     }
 
     public function exportExcelDias(Request $request): StreamedResponse
@@ -355,7 +570,7 @@ class ProgramacionController extends Controller
             'vehiculo:id,placa,modelo',
             'conductor:id,nombres,apellidos,dni',
             'ayudantes:id,nombres,apellidos,dni',
-            'cambios.motivo',
+            'cambios',
         ]);
 
         if ($request->filled('ids')) {
@@ -469,7 +684,7 @@ class ProgramacionController extends Controller
                 $cambiosText = '';
                 if ($d->cambios && $d->cambios->isNotEmpty()) {
                     $primer = $d->cambios->first();
-                    $motivo = $primer->motivo->nombre ?? $primer->motivo_nombre ?? '';
+                    $motivo = is_string($primer->motivo) ? $primer->motivo : ($primer->motivo->nombre ?? ($primer->motivo_nombre ?? ''));
                     $cambiosText = 'Reprogramado'.($motivo ? ": {$motivo}" : '').($primer->observacion ? " ({$primer->observacion})" : '');
                 } elseif ($d->observaciones) {
                     $cambiosText = $d->observaciones;
@@ -548,7 +763,7 @@ class ProgramacionController extends Controller
                 $cambiosText = '';
                 if ($d->cambios && $d->cambios->isNotEmpty()) {
                     $primer = $d->cambios->first();
-                    $motivo = $primer->motivo->nombre ?? $primer->motivo_nombre ?? '';
+                    $motivo = is_string($primer->motivo) ? $primer->motivo : ($primer->motivo->nombre ?? ($primer->motivo_nombre ?? ''));
                     $cambiosText = 'Reprogramado'.($motivo ? ": {$motivo}" : '').($primer->observacion ? " ({$primer->observacion})" : '');
                 } elseif ($d->observaciones) {
                     $cambiosText = $d->observaciones;
@@ -578,6 +793,79 @@ class ProgramacionController extends Controller
             'Content-Type' => 'text/csv; charset=UTF-8',
             'Cache-Control' => 'max-age=0',
         ]);
+    }
+
+    public function imprimirDias(Request $request): View
+    {
+        $query = ProgramacionDetalle::with([
+            'programacion:id,codigo,grupo_nombre',
+            'zona:id,nombre,codigo',
+            'vehiculo:id,placa,modelo',
+            'conductor:id,nombres,apellidos,dni',
+            'ayudantes:id,nombres,apellidos,dni',
+            'cambios',
+        ]);
+
+        $filtrosAplicados = [];
+
+        if ($request->filled('ids')) {
+            $ids = array_filter(array_map('intval', explode(',', (string) $request->ids)));
+            if (!empty($ids)) {
+                $query->whereIn('id', $ids);
+                $filtrosAplicados[] = 'Registros seleccionados: ' . count($ids);
+            }
+        } else {
+            if ($request->filled('estado') && $request->estado !== 'Todos') {
+                $query->where('estado', $request->estado);
+                $filtrosAplicados[] = 'Estado: ' . $request->estado;
+            }
+
+            if ($request->filled('turno') && $request->turno !== 'Todos') {
+                $query->where('turno', $request->turno);
+                $filtrosAplicados[] = 'Turno: ' . $request->turno;
+            }
+
+            if ($request->filled('zona_id') && $request->zona_id !== 'Todas') {
+                $query->where('zona_id', (int) $request->zona_id);
+                $zonaNombre = Zona::find((int) $request->zona_id)?->nombre ?? $request->zona_id;
+                $filtrosAplicados[] = 'Zona: ' . $zonaNombre;
+            }
+
+            if ($request->filled('fecha_desde')) {
+                $query->whereDate('fecha', '>=', $request->fecha_desde);
+                $filtrosAplicados[] = 'Desde: ' . Carbon::parse($request->fecha_desde)->format('d/m/Y');
+            }
+
+            if ($request->filled('fecha_hasta')) {
+                $query->whereDate('fecha', '<=', $request->fecha_hasta);
+                $filtrosAplicados[] = 'Hasta: ' . Carbon::parse($request->fecha_hasta)->format('d/m/Y');
+            }
+
+            if ($request->filled('programacion_id')) {
+                $query->where('programacion_id', (int) $request->programacion_id);
+            }
+
+            if ($request->filled('search')) {
+                $search = trim((string) $request->search);
+                $pattern = '%'.strtolower($search).'%';
+                $filtrosAplicados[] = 'Búsqueda: "' . $search . '"';
+                $query->where(function ($q) use ($pattern) {
+                    $q->whereRaw('LOWER(estado) LIKE ?', [$pattern])
+                        ->orWhereRaw('LOWER(turno) LIKE ?', [$pattern])
+                        ->orWhereHas('zona', fn ($zq) => $zq->whereRaw('LOWER(nombre) LIKE ?', [$pattern]))
+                        ->orWhereHas('vehiculo', fn ($vq) => $vq->whereRaw('LOWER(placa) LIKE ?', [$pattern])->orWhereRaw('LOWER(modelo) LIKE ?', [$pattern]))
+                        ->orWhereHas('conductor', fn ($cq) => $cq->whereRaw('LOWER(nombres) LIKE ?', [$pattern])->orWhereRaw('LOWER(apellidos) LIKE ?', [$pattern])->orWhereRaw('LOWER(dni) LIKE ?', [$pattern]))
+                        ->orWhereHas('ayudantes', fn ($aq) => $aq->whereRaw('LOWER(nombres) LIKE ?', [$pattern])->orWhereRaw('LOWER(apellidos) LIKE ?', [$pattern])->orWhereRaw('LOWER(dni) LIKE ?', [$pattern]))
+                        ->orWhereHas('programacion', fn ($pq) => $pq->whereRaw('LOWER(codigo) LIKE ?', [$pattern])->orWhereRaw('LOWER(grupo_nombre) LIKE ?', [$pattern]));
+                });
+            }
+        }
+
+        $dias = $query->orderBy('fecha', 'asc')->orderBy('id', 'asc')->get();
+        $diasSemana = [1 => 'Lunes', 2 => 'Martes', 3 => 'Miércoles', 4 => 'Jueves', 5 => 'Viernes', 6 => 'Sábado', 7 => 'Domingo'];
+        $mapaTurnos = Turno::mapaTurnos();
+
+        return view('programacion.imprimir', compact('dias', 'diasSemana', 'mapaTurnos', 'filtrosAplicados'));
     }
 
     public function getDetalleLote(Programacion $programacion): JsonResponse

@@ -70,9 +70,20 @@ class GoogleRoutesService
             ];
         }
 
-        // 5. Consultar a Google Routes API (computeRoutes)
+        // 5. Consultar a Google Routes API o fallback a OSRM
         try {
-            $resultadoGoogle = $this->consultarGoogleRoutesApi($coordsArray);
+            $resultadoRuta = null;
+            $statusMsg = 'ACTUALIZADA_CON_GOOGLE';
+            $infoMsg = 'Trazado optimizado obtenido con éxito de Google Routes API y almacenado por 20 días.';
+
+            try {
+                $resultadoRuta = $this->consultarGoogleRoutesApi($coordsArray);
+            } catch (\Throwable $eGoogle) {
+                Log::info("Google Routes no disponible ({$eGoogle->getMessage()}), usando OSRM para ruta {$ruta->id}");
+                $resultadoRuta = $this->consultarOsrm($coordsArray);
+                $statusMsg = 'ACTUALIZADA_CON_OSRM';
+                $infoMsg = 'Trazado exacto por calles obtenido mediante Open Source Routing Machine (OSRM).';
+            }
 
             $ahora = Carbon::now();
             $expiraEn = $ahora->copy()->addDays(self::DIAS_EXPIRACION);
@@ -81,9 +92,9 @@ class GoogleRoutesService
             $cache = RutaOptimizadaCache::updateOrCreate(
                 ['ruta_id' => $ruta->id],
                 [
-                    'trazado_polyline' => $resultadoGoogle['polyline'],
-                    'distancia_total_m' => $resultadoGoogle['distancia_m'],
-                    'duracion_estimada_s' => $resultadoGoogle['duracion_s'],
+                    'trazado_polyline' => $resultadoRuta['polyline'],
+                    'distancia_total_m' => $resultadoRuta['distancia_m'],
+                    'duracion_estimada_s' => $resultadoRuta['duracion_s'],
                     'hash_puntos' => $hashActual,
                     'puntos_ordenados' => $coordsArray,
                     'consultado_en' => $ahora,
@@ -93,14 +104,14 @@ class GoogleRoutesService
 
             // Actualizar también la distancia y duración resumen en la tabla `rutas`
             $ruta->update([
-                'distancia_m' => $resultadoGoogle['distancia_m'],
-                'duracion_s' => $resultadoGoogle['duracion_s'],
+                'distancia_m' => $resultadoRuta['distancia_m'],
+                'duracion_s' => $resultadoRuta['duracion_s'],
             ]);
 
             return [
                 'cache' => $cache,
-                'status' => 'ACTUALIZADA_CON_GOOGLE',
-                'mensaje' => 'Trazado optimizado obtenido con éxito de Google Routes API y almacenado por 20 días.',
+                'status' => $statusMsg,
+                'mensaje' => $infoMsg,
             ];
         } catch (\Throwable $e) {
             $msg = $e->getMessage();
@@ -240,5 +251,26 @@ class GoogleRoutesService
         }
 
         return $resultado;
+    }
+
+    /**
+     * Fallback gratuito a Open Source Routing Machine (OSRM) para trazar sobre las calles reales.
+     */
+    private function consultarOsrm(array $coords): array
+    {
+        $coordsString = implode(';', array_map(fn ($c) => "{$c['lng']},{$c['lat']}", $coords));
+        $url = "https://router.project-osrm.org/route/v1/driving/{$coordsString}?overview=full&geometries=polyline";
+
+        $response = Http::timeout(10)->get($url);
+        if (!$response->successful() || empty($response->json('routes.0'))) {
+            throw new \RuntimeException('OSRM no devolvió trazado para los puntos indicados.');
+        }
+
+        $route = $response->json('routes.0');
+        return [
+            'polyline' => $route['geometry'] ?? '',
+            'distancia_m' => (int) round($route['distance'] ?? 0),
+            'duracion_s' => (int) round($route['duration'] ?? 0),
+        ];
     }
 }
