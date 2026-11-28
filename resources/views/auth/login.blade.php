@@ -48,13 +48,6 @@
                     Iniciar Sesión
                 </x-button>
             </div>
-
-            <div class="mt-6 text-center text-sm text-gray-600 dark:text-gray-400">
-                ¿No tienes una cuenta?
-                <a href="{{ route('register') }}" class="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">
-                    Crear cuenta
-                </a>
-            </div>
         </form>
     </x-authentication-card>
 </x-guest-layout>
