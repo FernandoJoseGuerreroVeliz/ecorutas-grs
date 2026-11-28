@@ -79,5 +79,7 @@ http://localhost:8000
 ## Notas técnicas
 
 - En el primer arranque, el contenedor crea `.env` desde `.env.example` si no existe, pero las variables principales (`DB_*`, `APP_URL`, `GOOGLE_MAPS_API_KEY`, `GOOGLE_MAPS_MAP_ID`) se inyectan directamente desde `docker-compose.yml`.
+- Las variables principales incluidas (`DB_*`, `APP_URL`, `GOOGLE_MAPS_API_KEY`, `GOOGLE_MAPS_MAP_ID`, entre otras) son únicamente de referencia; en caso de presentar problemas con la visualización de los mapas o la conexión a la base de datos, se deben revisar y reemplazar por las credenciales y claves activas correspondientes.
+- **Advertencia de seguridad:** Las credenciales, claves de aplicación y llaves de API deben mantenerse en secreto y no exponerse directamente en `docker-compose.yml` ni en repositorios públicos. La configuración actual con variables embebidas en Docker Compose se preparó únicamente con fines de instalación rápida y demostración para el curso de Tópicos; para un entorno real o de producción, el flujo debe adaptarse para gestionar los secretos mediante un archivo `.env` privado (ignorado en Git) o un gestor de secretos.
 - `FIREBASE_SERVER_KEY` es opcional; si no se configura, las notificaciones push se registran en los logs sin interrumpir el sistema.
 - Si ejecutaste `npm run dev` de forma local antes de construir la imagen Docker, elimina el archivo `public/hot` antes de correr `docker compose up -d --build` para que los estilos compilados carguen correctamente.
